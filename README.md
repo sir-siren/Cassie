@@ -75,7 +75,7 @@ mise run package
 
 ### 5. Automated GitHub Releases
 
-Push a semantic version tag (for example `v2.4.0`) after adding `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's GitHub Actions secrets. See **[DEVELOPMENT.md](DEVELOPMENT.md)** for the full Android CLI, local emulator, and release signing guide.
+Push a semantic version tag (for example `v2.4.1`) after adding `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's GitHub Actions secrets. See **[DEVELOPMENT.md](DEVELOPMENT.md)** for the full Android CLI, local emulator, and release signing guide.
 
 ## 📱 Navigation & Quick Controls
 
@@ -91,7 +91,7 @@ Push a semantic version tag (for example `v2.4.0`) after adding `KEYSTORE_BASE64
 
 | Category             | Constant / Setting                        | Default Value                     | Location                                                                 |
 | :------------------- | :---------------------------------------- | :-------------------------------- | :----------------------------------------------------------------------- |
-| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `2.4.0` (`20400`) / API `24`–`36` | `app/build.gradle.kts`                                                   |
+| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `2.4.1` (`20401`) / API `24`–`36` | `app/build.gradle.kts`                                                   |
 | **Denominations**    | Notes (`₹500`–`₹10`) & Coins (`₹20`–`₹1`) | `6` notes, `5` coins              | `app/src/main/java/com/example/core/model/DomainModels.kt`               |
 | **Precision Engine** | Counter / Calculator math types           | `BigInteger` / `BigDecimal`       | `app/src/main/java/com/example/domain/`                                  |
 | **Typography**       | Bundled variable font family              | `Google Sans Flex` only           | `app/src/main/java/com/example/core/designsystem/Type.kt`                |

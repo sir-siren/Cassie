@@ -15,14 +15,14 @@ android {
     applicationId = "com.cashcounter.ledger"
     minSdk = 24
     targetSdk = 36
-    val rawVersionName = (System.getenv("APP_VERSION_NAME") ?: "2.4.0").trim().removePrefix("v").removePrefix("V")
+    val rawVersionName = (System.getenv("APP_VERSION_NAME") ?: "2.4.1").trim().removePrefix("v").removePrefix("V")
     val semVerMatch = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)$").matchEntire(rawVersionName)
-    val resolvedVersionName = if (semVerMatch != null) rawVersionName else "2.4.0"
+    val resolvedVersionName = if (semVerMatch != null) rawVersionName else "2.4.1"
     val resolvedVersionCode = if (semVerMatch != null) {
       val (maj, min, pat) = semVerMatch.destructured
       (maj.toInt() * 10_000) + (min.toInt() * 100) + pat.toInt()
     } else {
-      20_400
+      20_401
     }
     versionCode = resolvedVersionCode
     versionName = resolvedVersionName
@@ -45,7 +45,8 @@ android {
       keyPassword = System.getenv("KEY_PASSWORD")
     }
     create("debugConfig") {
-      storeFile = file("${rootDir}/debug.keystore")
+      // CI creates this file at the repository root before running the debug build.
+      storeFile = rootProject.file("debug.keystore")
       storePassword = "android"
       keyAlias = "androiddebugkey"
       keyPassword = "android"
@@ -68,14 +69,17 @@ android {
       signingConfig = signingConfigs.getByName("debugConfig")
     }
   }
+
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
   }
+
   buildFeatures {
     compose = true
     buildConfig = true
   }
+
   testOptions {
     unitTests {
       isIncludeAndroidResources = true
@@ -90,6 +94,7 @@ android {
       }
     }
   }
+
   lint {
     // Dependency & AGP versions are intentionally pinned as a verified compatible group.
     disable += setOf(
@@ -98,6 +103,7 @@ android {
       "NewerVersionAvailable",
     )
   }
+
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
