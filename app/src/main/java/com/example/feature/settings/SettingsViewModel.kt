@@ -1,0 +1,184 @@
+package com.example.feature.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
+import com.example.core.model.CalculationRecord
+import com.example.core.model.CashCountRecord
+import com.example.core.model.CsvExportPayload
+import com.example.core.model.Currencies
+import com.example.core.model.WordsLanguage
+import com.example.domain.calculator.repository.CalculatorHistoryRepository
+import com.example.domain.counter.repository.CashCountRepository
+import com.example.domain.history.format.HistoryCsvExporter
+import com.example.domain.settings.repository.PreferencesRepository
+import com.example.domain.update.model.ReleaseInfo
+import com.example.domain.update.model.UpdateState
+import com.example.domain.update.repository.AppUpdateRepository
+import com.example.domain.update.repository.UpdateCheckResult
+import com.example.domain.update.repository.UpdateDownloadResult
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class SettingsViewModel(
+    private val preferencesRepository: PreferencesRepository,
+    private val cashCountRepository: CashCountRepository,
+    private val calculatorHistoryRepository: CalculatorHistoryRepository,
+    private val wipeAllAction: suspend () -> Unit,
+    private val appUpdateRepository: AppUpdateRepository? = null,
+    private val githubRepoSlug: String = BuildConfig.GITHUB_REPO,
+    private val currentVersionName: String = BuildConfig.VERSION_NAME,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : ViewModel() {
+
+    private val updateStateFlow = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    private var updateJob: Job? = null
+
+    val uiState: StateFlow<SettingsUiState> = combine(
+        preferencesRepository.settings,
+        cashCountRepository.observeCount(),
+        calculatorHistoryRepository.observeCount(),
+        updateStateFlow,
+    ) { settings, countTotal, calcTotal, updateState ->
+        SettingsUiState(
+            settings = settings,
+            currency = Currencies.INR,
+            savedCountsTotal = countTotal,
+            savedCalculationsTotal = calcTotal,
+            updateState = updateState,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(30_000L),
+        initialValue = SettingsUiState(),
+    )
+
+    fun setThemeMode(mode: String) {
+        viewModelScope.launch {
+            preferencesRepository.updateSettings { it.copy(themeMode = mode) }
+        }
+    }
+
+    fun setShowCoins(show: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.updateSettings { it.copy(showCoins = show) }
+        }
+    }
+
+    fun setWordsLanguage(language: WordsLanguage) {
+        viewModelScope.launch {
+            preferencesRepository.updateSettings { it.copy(wordsLanguage = language) }
+        }
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.updateSettings { it.copy(hapticsEnabled = enabled) }
+        }
+    }
+
+    fun setPrivacyScreenEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.updateSettings { it.copy(privacyScreenEnabled = enabled) }
+        }
+    }
+
+    fun setAppLockEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.updateSettings { it.copy(appLockEnabled = enabled) }
+        }
+    }
+
+    fun completeOnboarding() {
+        viewModelScope.launch {
+            preferencesRepository.updateSettings { it.copy(onboardingCompleted = true) }
+        }
+    }
+
+    fun checkForUpdates() {
+        val repo = appUpdateRepository
+        if (repo == null || githubRepoSlug.isBlank()) {
+            updateStateFlow.value = UpdateState.NotConfigured
+            return
+        }
+        updateJob?.cancel()
+        updateJob = viewModelScope.launch {
+            updateStateFlow.value = UpdateState.Checking
+            updateStateFlow.value = when (val res = repo.checkForUpdate(githubRepoSlug, currentVersionName)) {
+                is UpdateCheckResult.UpdateAvailable -> UpdateState.UpdateAvailable(res.release)
+                is UpdateCheckResult.UpToDate -> UpdateState.UpToDate(res.currentVersion)
+                UpdateCheckResult.NotConfigured -> UpdateState.NotConfigured
+                is UpdateCheckResult.Failure -> UpdateState.Error(res.message)
+            }
+        }
+    }
+
+    fun downloadUpdate(release: ReleaseInfo) {
+        val repo = appUpdateRepository ?: return
+        updateJob?.cancel()
+        updateJob = viewModelScope.launch {
+            updateStateFlow.value = UpdateState.Downloading(release = release, progressPercent = 0)
+            val result = repo.downloadUpdate(release) { pct ->
+                updateStateFlow.value = UpdateState.Downloading(release = release, progressPercent = pct)
+            }
+            updateStateFlow.value = when (result) {
+                is UpdateDownloadResult.Success -> UpdateState.ReadyToInstall(
+                    release = release,
+                    apkFilePath = result.apkFilePath,
+                    checksumVerified = result.checksumVerified,
+                )
+                is UpdateDownloadResult.Failure -> UpdateState.Error(result.message)
+            }
+        }
+    }
+
+    suspend fun buildCsvExportPayload(): CsvExportPayload = withContext(defaultDispatcher) {
+        val records = cashCountRepository.getAllSnapshot()
+        CsvExportPayload(
+            recordCount = records.size,
+            csvContent = HistoryCsvExporter.exportToCsv(records),
+            suggestedFileName = HistoryCsvExporter.suggestedFileName(),
+        )
+    }
+
+    suspend fun getAllCashCountsForPdf(): List<CashCountRecord> =
+        cashCountRepository.getAllSnapshot()
+
+    suspend fun getAllCalculationsForPdf(): List<CalculationRecord> =
+        calculatorHistoryRepository.getAllSnapshot()
+
+    fun wipeAllData(onCompleted: () -> Unit) {
+        viewModelScope.launch {
+            wipeAllAction()
+            onCompleted()
+        }
+    }
+
+    class Factory(
+        private val preferencesRepository: PreferencesRepository,
+        private val cashCountRepository: CashCountRepository,
+        private val calculatorHistoryRepository: CalculatorHistoryRepository,
+        private val wipeAllAction: suspend () -> Unit,
+        private val appUpdateRepository: AppUpdateRepository? = null,
+        private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = SettingsViewModel(
+            preferencesRepository = preferencesRepository,
+            cashCountRepository = cashCountRepository,
+            calculatorHistoryRepository = calculatorHistoryRepository,
+            wipeAllAction = wipeAllAction,
+            appUpdateRepository = appUpdateRepository,
+            defaultDispatcher = defaultDispatcher,
+        ) as T
+    }
+}

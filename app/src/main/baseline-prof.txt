@@ -1,0 +1,32 @@
+# Caisse Baseline Profile (Startup & Critical User Journeys)
+# Compiled ahead-of-time via androidx.profileinstaller on API 24+.
+# Regenerate on a physical device via Macrobenchmark when critical flows change (see DEVELOPMENT.md).
+
+HSPLcom/example/CaisseApplication;->**(**)**
+HSPLcom/example/MainActivity;->**(**)**
+HSPLcom/example/AppKt;->**(**)**
+HSPLcom/example/di/AppContainer;->**(**)**
+HSPLcom/example/navigation/**;->**(**)**
+HSPLcom/example/core/designsystem/**;->**(**)**
+HSPLcom/example/core/ui/**;->**(**)**
+HSPLcom/example/core/model/**;->**(**)**
+HSPLcom/example/core/common/**;->**(**)**
+HSPLcom/example/core/database/**;->**(**)**
+HSPLcom/example/core/datastore/**;->**(**)**
+HSPLcom/example/core/security/**;->**(**)**
+HSPLcom/example/core/export/**;->**(**)**
+HSPLcom/example/domain/**;->**(**)**
+HSPLcom/example/data/**;->**(**)**
+HSPLcom/example/feature/counter/**;->**(**)**
+HSPLcom/example/feature/calculator/**;->**(**)**
+HSPLcom/example/feature/history/**;->**(**)**
+HSPLcom/example/feature/settings/**;->**(**)**
+Lcom/example/CaisseApplication;
+Lcom/example/MainActivity;
+Lcom/example/di/AppContainer;
+Lcom/example/feature/counter/CashCounterViewModel;
+Lcom/example/feature/calculator/CalculatorViewModel;
+Lcom/example/feature/history/HistoryViewModel;
+Lcom/example/feature/settings/SettingsViewModel;
+Lcom/example/core/database/AppDatabase;
+Lcom/example/core/datastore/PreferencesStore;

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report
+    url: https://github.com/OWNER/REPO/security/advisories/new
+    about: Please report security issues privately using GitHub Security Advisories (see .github/SECURITY.md).
+  - name: Development & Build Guide
+    url: https://github.com/OWNER/REPO/blob/main/DEVELOPMENT.md
+    about: Step-by-step Android CLI, mise, local testing, and signed release build instructions.

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Scoped strictly to cacheDir/updates/ for verified in-app APK updates -->
+    <cache-path
+        name="apk_updates"
+        path="updates/" />
+</paths>

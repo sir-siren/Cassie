@@ -1,0 +1,64 @@
+# Caisse — Android Build, Test, Lint & Production Release Configuration (mise)
+# Run `mise tasks` to list all available commands.
+
+[tools]
+java = "temurin-17"
+gradle = "latest"
+
+[env]
+GRADLE_OPTS = "-Dorg.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8"
+CAISSE_VERSION = "2.4.0"
+
+[tasks.build]
+description = "Build the Caisse debug APK"
+run = "gradle :app:assembleDebug --console=plain"
+
+[tasks.release]
+description = "Build the signed, R8-minified Caisse release APK"
+run = "gradle :app:assembleRelease --console=plain"
+
+[tasks.bundle]
+description = "Build the signed, R8-minified Caisse Android App Bundle (.aab)"
+run = "gradle :app:bundleRelease --console=plain"
+
+[tasks.test]
+description = "Run all JVM unit and Robolectric UI tests"
+run = "gradle :app:testDebugUnitTest --console=plain"
+
+[tasks.lint]
+description = "Run Android Lint static analysis on debug build"
+run = "gradle :app:lintDebug --console=plain"
+
+[tasks.check]
+description = "Run full local quality gate: unit tests, Android Lint, and debug build"
+depends = ["test", "lint", "build"]
+
+[tasks.package]
+description = "Run tests + lint, build signed release APK & AAB, and package versioned artifacts + SHA-256 checksums into ./real/"
+run = """
+set -euo pipefail
+VERSION="${CAISSE_VERSION:-2.4.0}"
+gradle :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:bundleRelease --console=plain
+mkdir -p real
+cp -f app/build/outputs/apk/release/app-release.apk "real/caisse-v${VERSION}-release.apk"
+cp -f app/build/outputs/bundle/release/app-release.aab "real/caisse-v${VERSION}-release.aab"
+cp -f app/build/outputs/mapping/release/mapping.txt "real/caisse-v${VERSION}-mapping.txt"
+(cd real && sha256sum "caisse-v${VERSION}-release.apk" "caisse-v${VERSION}-release.aab" "caisse-v${VERSION}-mapping.txt" > SHA256SUMS.txt)
+echo ""
+echo "=== Caisse v${VERSION} Production Artifacts in ./real/ ==="
+ls -lh "real/caisse-v${VERSION}-release.apk" "real/caisse-v${VERSION}-release.aab" "real/caisse-v${VERSION}-mapping.txt" real/SHA256SUMS.txt
+cat real/SHA256SUMS.txt
+"""
+
+[tasks.android-describe]
+description = "Inspect Android project modules and build targets via Android CLI"
+run = "android describe"
+
+[tasks.android-analyze]
+description = "Analyze the packaged release APK & AAB sizes and DEX metrics via Android CLI"
+run = """
+set -euo pipefail
+VERSION="${CAISSE_VERSION:-2.4.0}"
+android analyze "real/caisse-v${VERSION}-release.apk"
+android analyze "real/caisse-v${VERSION}-release.aab"
+"""

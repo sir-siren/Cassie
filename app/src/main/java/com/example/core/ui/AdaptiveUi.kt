@@ -1,0 +1,263 @@
+package com.example.core.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.core.designsystem.Coin10Swatch
+import com.example.core.designsystem.Coin1Swatch
+import com.example.core.designsystem.Coin20Swatch
+import com.example.core.designsystem.Coin2Swatch
+import com.example.core.designsystem.Coin5Swatch
+import com.example.core.designsystem.ExpressiveCookieBadge
+import com.example.core.designsystem.ExpressiveTheme
+import com.example.core.designsystem.GoogleSansFlexNumeric
+import com.example.core.designsystem.LocalLedgerPalette
+import com.example.core.designsystem.Note100Swatch
+import com.example.core.designsystem.Note10Swatch
+import com.example.core.designsystem.Note200Swatch
+import com.example.core.designsystem.Note20Swatch
+import com.example.core.designsystem.Note500Swatch
+import com.example.core.designsystem.Note50Swatch
+
+/**
+ * Optional extra bottom clearance for scrollable lists when docked overlays are used.
+ * With the standard Material 3 NavigationBar in Scaffold, this resolves to 0.dp.
+ */
+val LocalBottomBarClearance = compositionLocalOf { 0.dp }
+
+enum class WindowSizeTier {
+    COMPACT,
+    MEDIUM,
+    EXPANDED,
+    ;
+
+    val isDualPane: Boolean get() = this != COMPACT
+
+    companion object {
+        fun fromWidth(width: Dp): WindowSizeTier = when {
+            width >= 840.dp -> EXPANDED
+            width >= 600.dp -> MEDIUM
+            else -> COMPACT
+        }
+    }
+}
+
+@Composable
+fun LedgerCard(
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    borderColor: Color = LocalLedgerPalette.current.border,
+    shape: Shape = ExpressiveTheme.shapes.extraLarge,
+    contentPadding: Dp = 16.dp,
+    tonalElevation: Dp = ExpressiveTheme.elevation.level0,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+        tonalElevation = tonalElevation,
+        shadowElevation = if (LocalLedgerPalette.current.isDark) 0.dp else 1.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(contentPadding),
+            content = content,
+        )
+    }
+}
+
+/**
+ * Polished M3 OutlinedTextField colors with high-contrast Light & Dark Theme borders and surfaces.
+ */
+@Composable
+fun caisseTextFieldColors(): TextFieldColors {
+    val cs = MaterialTheme.colorScheme
+    return OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = cs.surfaceContainerLowest,
+        unfocusedContainerColor = cs.surfaceContainerLow,
+        focusedBorderColor = cs.primary,
+        unfocusedBorderColor = cs.outlineVariant,
+        focusedLabelColor = cs.primary,
+        unfocusedLabelColor = cs.onSurfaceVariant,
+        focusedTextColor = cs.onSurface,
+        unfocusedTextColor = cs.onSurface,
+        cursorColor = cs.primary,
+    )
+}
+
+/**
+ * Auto-sizing tabular currency amount text powered by Compose's native [TextAutoSize.StepBased].
+ * NEVER truncates with an ellipsis: smoothly scales down font size and wraps cleanly if needed.
+ */
+@Composable
+fun AutoSizeAmountText(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    maxFontSize: TextUnit = 20.sp,
+    minFontSize: TextUnit = 13.sp,
+    fontWeight: FontWeight = FontWeight.Bold,
+    maxLines: Int = 2,
+    textAlign: TextAlign = TextAlign.Start,
+    style: TextStyle = ExpressiveTheme.typography.numericBody,
+) {
+    BasicText(
+        text = text,
+        modifier = modifier,
+        style = style.copy(
+            fontFamily = GoogleSansFlexNumeric,
+            color = color,
+            fontSize = maxFontSize,
+            fontWeight = fontWeight,
+            textAlign = textAlign,
+            fontFeatureSettings = "tnum",
+        ),
+        maxLines = maxLines,
+        softWrap = maxLines > 1,
+        overflow = TextOverflow.Clip,
+        autoSize = TextAutoSize.StepBased(
+            minFontSize = minFontSize,
+            maxFontSize = maxFontSize,
+            stepSize = 1.sp,
+        ),
+    )
+}
+
+@Composable
+fun TabularAmountText(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    fontSize: TextUnit = 16.sp,
+    minFontSize: TextUnit = 12.sp,
+    fontWeight: FontWeight = FontWeight.SemiBold,
+    textAlign: TextAlign = TextAlign.Start,
+) {
+    AutoSizeAmountText(
+        text = text,
+        modifier = modifier,
+        color = color,
+        maxFontSize = fontSize,
+        minFontSize = minFontSize,
+        fontWeight = fontWeight,
+        maxLines = 2,
+        textAlign = textAlign,
+    )
+}
+
+@Composable
+fun EmptyStateBox(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 32.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        ExpressiveCookieBadge(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            shape = ExpressiveTheme.shapes.cookie12,
+            modifier = Modifier.size(72.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(30.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = title,
+            style = ExpressiveTheme.typography.titleMediumEmphasized,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+fun denominationAccentColor(value: Long, isCoin: Boolean): Color {
+    if (isCoin) {
+        return when (value) {
+            20L -> Coin20Swatch
+            10L -> Coin10Swatch
+            5L -> Coin5Swatch
+            2L -> Coin2Swatch
+            1L -> Coin1Swatch
+            else -> Coin20Swatch
+        }
+    }
+    return when (value) {
+        500L -> Note500Swatch
+        200L -> Note200Swatch
+        100L -> Note100Swatch
+        50L -> Note50Swatch
+        20L -> Note20Swatch
+        10L -> Note10Swatch
+        else -> Note500Swatch
+    }
+}
+
+object ShareUtils {
+    fun copyToClipboard(context: Context, label: String, text: String, toastMessage: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText(label, text))
+        Toast.makeText(context, toastMessage, Toast.LENGTH_SHORT).show()
+    }
+
+    fun shareText(context: Context, subject: String, text: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(Intent.createChooser(intent, subject))
+    }
+}

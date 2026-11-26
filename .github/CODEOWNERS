@@ -1,0 +1,18 @@
+# Code Owners for Caisse
+# Replace @repo-owner with your GitHub username or team handle.
+
+# Default owner for the entire repository
+* @repo-owner
+
+# Build system, dependencies, and CI/CD release pipelines
+/.github/ @repo-owner
+/gradle/ @repo-owner
+/app/build.gradle.kts @repo-owner
+/mise.toml @repo-owner
+
+# Security, local database migrations, and in-app updater
+/app/src/main/java/com/example/core/security/ @repo-owner
+/app/src/main/java/com/example/core/database/ @repo-owner
+/app/src/main/java/com/example/core/update/ @repo-owner
+/app/src/main/java/com/example/data/update/ @repo-owner
+/app/src/main/java/com/example/domain/update/ @repo-owner

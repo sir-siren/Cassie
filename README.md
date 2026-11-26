@@ -1,11 +1,121 @@
 <div align="center">
+    <h1 align="center">
+        <img src="./.github/logo.svg" alt="Caisse Logo" width="28" height="28" />
+        Caisse
+    </h1>
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**An offline-first Indian Rupee (₹) cash counter, till reconciler, and business calculator built with Kotlin, Jetpack Compose, Material 3, Room, and SQLCipher.**
 
-  <h1>Built with AI Studio</h2>
+<p align="center">
+    <a href="https://kotlinlang.org">
+        <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.4-E2D1F9?style=flat&logo=kotlin&logoColor=1F1B24" />
+    </a>
+    <a href="https://developer.android.com/compose">
+        <img alt="Jetpack Compose" src="https://img.shields.io/badge/Compose-2026.05-CDEAC0?style=flat&logo=jetpackcompose&logoColor=112214" />
+    </a>
+    <a href="https://m3.material.io">
+        <img alt="Material 3" src="https://img.shields.io/badge/Material_3-Expressive-B5EAD7?style=flat&logo=materialdesign&logoColor=0F241A" />
+    </a>
+    <a href="https://developer.android.com/training/data-storage/room">
+        <img alt="Room" src="https://img.shields.io/badge/Room-2.8.5-BEE1E6?style=flat&logo=sqlite&logoColor=102027" />
+    </a>
+    <a href="https://developer.android.com">
+        <img alt="Android API 24-36" src="https://img.shields.io/badge/Android-API_24--36-FDE2E4?style=flat&logo=android&logoColor=2B1417" />
+    </a>
+    <a href="LICENSE">
+        <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-FFF1BA?style=flat" />
+    </a>
+</p>
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+</div>
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+Caisse is a fast, private Android cash register and denomination counter built for Indian Rupee (₹) notes and coins. Count unlimited cash bundles without arbitrary caps, check your drawer against an expected POS target to catch excess or shortage immediately, run exact GST calculations, and keep your entire cash slip history stored privately on your device — with zero ads, zero accounts, and one-tap in-app updates via GitHub Releases.
+
+## ✨ Features
+
+- **Unlimited cash counting with separated notes & coins.** Dedicated color-coded containers for INR notes (`₹500`–`₹10`) and metallic coins (`₹20`–`₹1`), backed by arbitrary-precision `BigInteger` math, bundle step presets (`+1`, `+10`, `+50`, `+100`), press-and-hold repeat steppers, and auto-sizing totals that never truncate.
+- **Instant till reconciliation.** Enter an expected POS or shift target directly on the live hero card to see an immediate **Exact Match**, **Excess**, or **Shortage** variance banner — or send a calculated total straight from the Calculator via **Set Target**.
+- **Amount in words in 5 formats.** Converts live totals into Indian English (Lakhs & Crores), International English, Hindi (`हिन्दी`), Malayalam (`മലയാളം`), and Tamil (`தமிழ்`).
+- **Decimal-exact business calculator.** Powered by `BigDecimal` with smart percentage arithmetic (`1000+18% = 1180`), one-tap `+18% GST`, `Round ₹`, a persistent calculation tape, and multi-page A4 PDF export.
+- **Fast local history & grouped exports.** Filter saved cash slips across **Today**, **7 Days**, and **30 Days** windows, search by party, remark, or shift tag, reload any slip into the counter, or export **Cash PDF**, **Cash CSV**, and **Calc PDF** from a single connected button group in Settings.
+- **Private by design with in-place updates.** Optional Biometric / PIN App Lock, `FLAG_SECURE` Privacy Screen, clean Google Sans Flex typography across Light & Dark themes, adaptive tablet/foldable layouts, and a built-in **Check for Updates** flow that verifies SHA-256 checksums before updating in place.
+
+## 🚀 Usage
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/<your-username>/caisse.git
+cd caisse
+```
+
+### 2. Install toolchain (Java 17 & Gradle)
+
+```bash
+mise install
+```
+
+### 3. Run unit tests, UI tests, and Android Lint
+
+```bash
+mise run check
+# or directly:
+gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+```
+
+### 4. Build a signed production release (APK + AAB + SHA-256)
+
+```bash
+KEYSTORE_PATH=/path/to/caisse-upload.jks \
+STORE_PASSWORD='***' \
+KEY_PASSWORD='***' \
+GITHUB_REPO='<your-username>/caisse' \
+mise run package
+```
+
+### 5. Automated GitHub Releases
+
+Push a semantic version tag (for example `v2.4.0`) after adding `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's GitHub Actions secrets. See **[DEVELOPMENT.md](DEVELOPMENT.md)** for the full Android CLI, local emulator, and release signing guide.
+
+## 📱 Navigation & Quick Controls
+
+| Tab / Area           | Interaction                                             | Description                                                      |
+| :------------------- | :------------------------------------------------------ | :--------------------------------------------------------------- |
+| **Counter**          | Tap `+` / `−`, hold to accelerate, or pick `+10/+50/+100` | Counts INR notes & coins with live total and amount in words     |
+| **Expected Cash**    | Tap **Expected Cash** on the Counter hero card          | Compares counted cash against a target for Excess/Shortage       |
+| **Calculator**       | Tap `+18% GST`, `Round ₹`, or **Set Target**            | Exact decimal math, persistent tape, and push target to Counter  |
+| **History**          | Switch **Today / 7 Days / 30 Days** or tap any slip     | Inspect breakdowns, reload into Counter, or export single A4 PDF |
+| **Settings**         | Use **Export History** group or **Check for Updates**   | One-tap Cash PDF / Cash CSV / Calc PDF exports & GitHub updates  |
+
+## 📊 Technical Specs & Constants
+
+| Category             | Constant / Setting                    | Default Value                           | Location                                                              |
+| :------------------- | :------------------------------------ | :-------------------------------------- | :-------------------------------------------------------------------- |
+| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`  | `2.4.0` (`6`) / API `24`–`36`           | `app/build.gradle.kts`                                                |
+| **Denominations**    | Notes (`₹500`–`₹10`) & Coins (`₹20`–`₹1`) | `6` notes, `5` coins                    | `app/src/main/java/com/example/core/model/DomainModels.kt`            |
+| **Precision Engine** | Counter / Calculator math types       | `BigInteger` / `BigDecimal`             | `app/src/main/java/com/example/domain/`                               |
+| **Typography**       | Bundled variable font family          | `Google Sans Flex` only                 | `app/src/main/java/com/example/core/designsystem/Type.kt`             |
+| **History Paging**   | `PAGE_SIZE`                           | `50` slips per page                     | `app/src/main/java/com/example/feature/history/HistoryViewModel.kt`   |
+| **Formatter Cache**  | Bounded LRU cache                     | `128` formatted entries                 | `app/src/main/java/com/example/core/common/CurrencyFormatter.kt`      |
+| **Database Schema**  | Room + SQLCipher (`AppDatabase`)      | `version = 3` (`MIGRATION_2_3`)         | `app/src/main/java/com/example/core/database/AppDatabase.kt`          |
+| **Release Updater**  | Host allowlist + integrity check      | Official GitHub HTTPS + `SHA-256`       | `app/src/main/java/com/example/data/update/GitHubAppUpdateRepository.kt` |
+
+## 🔧 Customization
+
+If you want to tweak things yourself, here's where to look:
+
+- **Emerald theme palette, container swatches, and shapes:** `app/src/main/java/com/example/core/designsystem/`
+- **Typography scale & Google Sans Flex variation axes:** `app/src/main/java/com/example/core/designsystem/Type.kt`
+- **Denominations, shift tags, and amount-in-words languages:** `app/src/main/java/com/example/core/model/DomainModels.kt` & `domain/counter/math/NumberToWordsConverter.kt`
+- **Calculator engine & quick actions (`+18% GST`, rounding):** `app/src/main/java/com/example/domain/calculator/math/CalculatorEngine.kt`
+- **Performance budgets, local dev, and CI release guide:** `docs/performance-budgets.md` & `DEVELOPMENT.md`
+
+## 📄 License
+
+MIT licensed. See the [LICENSE](LICENSE) file for the details.
+
+<div align="center">
+
+**If you enjoy it, a star on GitHub goes a long way.** ⭐
 
 </div>

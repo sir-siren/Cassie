@@ -1,0 +1,398 @@
+package com.example.feature
+
+import android.content.Context
+import android.os.Looper
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.example.CashLedgerAppContent
+import com.example.core.database.AppDatabase
+import com.example.core.designsystem.CashLedgerTheme
+import com.example.core.model.ShiftTag
+import com.example.core.model.TillVarianceStatus
+import com.example.core.model.UserSettings
+import com.example.core.model.WordsLanguage
+import com.example.core.testing.FakePreferencesRepository
+import com.example.data.calculator.RoomCalculatorHistoryRepository
+import com.example.data.counter.RoomCashCountRepository
+import com.example.feature.calculator.CalculatorViewModel
+import com.example.feature.counter.CashCounterViewModel
+import com.example.feature.history.HistoryViewModel
+import com.example.feature.history.SummaryWindow
+import com.example.feature.settings.SettingsViewModel
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import java.math.BigInteger
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w411dp-h915dp-xxhdpi")
+class CaisseUiAndE2eTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private lateinit var db: AppDatabase
+    private lateinit var cashRepo: RoomCashCountRepository
+    private lateinit var calcRepo: RoomCalculatorHistoryRepository
+    private lateinit var prefsRepo: FakePreferencesRepository
+    private lateinit var counterVm: CashCounterViewModel
+    private lateinit var calcVm: CalculatorViewModel
+    private lateinit var historyVm: HistoryViewModel
+    private lateinit var settingsVm: SettingsViewModel
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        cashRepo = RoomCashCountRepository { db }
+        calcRepo = RoomCalculatorHistoryRepository { db }
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    private fun waitForCondition(timeoutMillis: Long = 5_000L, condition: () -> Boolean) {
+        composeRule.waitUntil(timeoutMillis) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            condition()
+        }
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+    }
+
+    private fun assertNoTechnicalStorageJargonDisplayed() {
+        val forbidden = listOf("SQLite", "SQLCipher", "AES-256", "Keystore", "Encrypted")
+        forbidden.forEach { term ->
+            assertEquals(
+                "UI must not display '$term'",
+                0,
+                composeRule.onAllNodesWithText(term, substring = true, ignoreCase = true)
+                    .fetchSemanticsNodes().size,
+            )
+        }
+    }
+
+    private fun mountApp(initialSettings: UserSettings) {
+        prefsRepo = FakePreferencesRepository(initialSettings)
+        counterVm = CashCounterViewModel(cashRepo, prefsRepo)
+        calcVm = CalculatorViewModel(calcRepo, prefsRepo)
+        historyVm = HistoryViewModel(cashRepo, prefsRepo)
+        settingsVm = SettingsViewModel(
+            preferencesRepository = prefsRepo,
+            cashCountRepository = cashRepo,
+            calculatorHistoryRepository = calcRepo,
+            wipeAllAction = {
+                cashRepo.clearAll()
+                calcRepo.clearAll()
+                prefsRepo.clearDraft()
+            },
+        )
+        composeRule.setContent {
+            val settings by prefsRepo.state.collectAsStateWithLifecycle()
+            CashLedgerTheme(
+                themeMode = settings.themeMode,
+                hapticsEnabled = settings.hapticsEnabled,
+            ) {
+                CashLedgerAppContent(
+                    settings = settings,
+                    counterViewModel = counterVm,
+                    calculatorViewModel = calcVm,
+                    historyViewModel = historyVm,
+                    settingsViewModel = settingsVm,
+                )
+            }
+        }
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun counterUnlimitedInputSeparateNotesAndCoinsContainersAndStandardNavbar() {
+        mountApp(UserSettings(themeMode = "LIGHT", onboardingCompleted = true))
+
+        // Standard docked Material 3 bottom navbar (not floating) and Caisse brand header
+        composeRule.onNodeWithTag("bottom_navbar").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("floating_bottom_navbar").fetchSemanticsNodes().size)
+        composeRule.onNodeWithText("Calculator").assertIsDisplayed()
+        composeRule.onNodeWithText("Caisse").assertIsDisplayed()
+        composeRule.onNodeWithTag("counter_notes_container").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("currency_status_badge").fetchSemanticsNodes().size)
+        assertNoTechnicalStorageJargonDisplayed()
+
+        // Enter 50,000 notes of ₹500 -> ₹2,50,00,000
+        composeRule.onNodeWithTag("denom_input_N500").performTextInput("50000")
+        waitForCondition {
+            counterVm.uiState.value.grandTotal == BigInteger.valueOf(25_000_000L)
+        }
+        composeRule.onNodeWithTag("counter_grand_total_text")
+            .assertIsDisplayed()
+            .assertTextContains("₹2,50,00,000")
+        composeRule.onNodeWithTag("counter_notes_count_text")
+            .assertIsDisplayed()
+            .assertTextContains("50,000")
+
+        // Enter 12,500,000 notes of ₹500 (far above old 100,000 limit!) -> ₹6,25,00,00,000
+        composeRule.onNodeWithTag("denom_input_N500").performTextClearance()
+        composeRule.onNodeWithTag("denom_input_N500").performTextInput("12500000")
+        waitForCondition {
+            counterVm.uiState.value.grandTotal == BigInteger("6250000000")
+        }
+        composeRule.onNodeWithTag("counter_grand_total_text")
+            .assertIsDisplayed()
+            .assertTextContains("₹6,25,00,00,000")
+
+        // Add ₹200 x 5, then clear ₹500 row -> ₹500 resets while ₹200 stays ₹1,000
+        composeRule.onNodeWithTag("denom_input_N200").performTextInput("5")
+        waitForCondition {
+            counterVm.uiState.value.noteRows.firstOrNull { it.spec.id == "N200" }?.count == BigInteger.valueOf(5L)
+        }
+        composeRule.onNodeWithTag("denom_clear_N500").performScrollTo().performClick()
+        waitForCondition { counterVm.uiState.value.grandTotal == BigInteger.valueOf(1_000L) }
+        composeRule.onNodeWithTag("counter_grand_total_text").assertTextContains("₹1,000")
+
+        // Scroll to separate Coins container -> verify ₹20 Coin and ₹10 Coin work independently
+        composeRule.onNodeWithTag("counter_denomination_list").performScrollToKey("coins_container")
+        composeRule.onNodeWithTag("counter_coins_container").assertIsDisplayed()
+        composeRule.onNodeWithTag("denom_inc_C20").performScrollTo().performClick()
+        composeRule.onNodeWithTag("denom_inc_C10").performScrollTo().performClick()
+        waitForCondition { counterVm.uiState.value.grandTotal == BigInteger.valueOf(1_030L) }
+        assertEquals(BigInteger.valueOf(30L), counterVm.uiState.value.coinsTotal)
+        assertEquals(BigInteger.valueOf(1_000L), counterVm.uiState.value.notesTotal)
+
+        // Scroll to Register Entry footer
+        composeRule.onNodeWithTag("counter_denomination_list").performScrollToKey("counter_footer")
+        composeRule.onNodeWithTag("register_entry_card").assertIsDisplayed()
+        composeRule.onNodeWithText("REGISTER ENTRY").assertIsDisplayed()
+    }
+
+    @Test
+    fun calculatorRemovesPrecisionBadgeSupportsGstAndOffersPdfExportInTape() {
+        mountApp(UserSettings(themeMode = "DARK", onboardingCompleted = true))
+
+        // Put a count in Counter to test Reset Counts quick action
+        composeRule.onNodeWithTag("denom_input_N500").performTextInput("4")
+        waitForCondition { counterVm.uiState.value.grandTotal == BigInteger.valueOf(2_000L) }
+
+        // Navigate to Calculator
+        composeRule.onNodeWithTag("nav_calculator").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+
+        // Word "PRECISION" must NOT appear anywhere in Calculator
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithText("PRECISION", substring = true, ignoreCase = true)
+                .fetchSemanticsNodes().size,
+        )
+        assertNoTechnicalStorageJargonDisplayed()
+
+        // Verify Quick Actions Row
+        composeRule.onNodeWithTag("calc_quick_actions_row").assertIsDisplayed()
+        composeRule.onNodeWithTag("calc_quick_clear_all").assertIsDisplayed()
+        composeRule.onNodeWithTag("calc_quick_reset_counts").assertIsDisplayed()
+        composeRule.onNodeWithTag("calc_quick_gst").assertIsDisplayed()
+        composeRule.onNodeWithTag("calc_quick_round").assertIsDisplayed()
+
+        // Enter 1000 and tap +18% GST -> 1,180
+        composeRule.onNodeWithTag("calc_key_1").performClick()
+        composeRule.onNodeWithTag("calc_key_0").performClick()
+        composeRule.onNodeWithTag("calc_key_0").performClick()
+        composeRule.onNodeWithTag("calc_key_0").performClick()
+        waitForCondition { calcVm.uiState.value.numericValue != null }
+        composeRule.onNodeWithTag("calc_quick_gst").performClick()
+        waitForCondition { calcVm.uiState.value.expression == "1180" && calcVm.uiState.value.history.isNotEmpty() }
+        composeRule.onNodeWithTag("calc_display_text").assertTextContains("1,180")
+
+        // Open Calculation Tape sheet -> verify PDF export button is displayed and no SQLite text exists
+        composeRule.onNodeWithTag("calc_tape_button").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calc_export_pdf_button").assertIsDisplayed()
+        assertNoTechnicalStorageJargonDisplayed()
+    }
+
+    @Test
+    fun fullEndToEndSmokeTest_onboardingSaveHistoryNoCsvInHistorySettingsCsvAndPdfExports() {
+        // Start as brand new user -> Onboarding must appear with zero technical storage jargon
+        mountApp(UserSettings(themeMode = "DARK", onboardingCompleted = false))
+        composeRule.onNodeWithTag("onboarding_screen").assertIsDisplayed()
+        assertNoTechnicalStorageJargonDisplayed()
+
+        // Walk through 3-step onboarding and verify page 2 also has zero SQLite/encryption text
+        composeRule.onNodeWithTag("onboarding_next").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        assertNoTechnicalStorageJargonDisplayed()
+
+        composeRule.onNodeWithTag("onboarding_next").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("onboarding_get_started").performClick()
+        waitForCondition { prefsRepo.state.value.onboardingCompleted }
+
+        // Counter tab -> enter 10 x ₹500 = ₹5,000
+        composeRule.onNodeWithTag("denom_input_N500").performTextInput("10")
+        waitForCondition { counterVm.uiState.value.grandTotal == BigInteger.valueOf(5_000L) }
+
+        // Scroll to Register Entry, fill party name, and tap Save
+        composeRule.onNodeWithTag("counter_denomination_list").performScrollToKey("counter_footer")
+        composeRule.onNodeWithTag("counter_party_input").performTextInput("Kochi Jewelers")
+        waitForCondition { counterVm.uiState.value.partyName == "Kochi Jewelers" }
+        composeRule.onNodeWithTag("counter_save_button").performScrollTo().performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+
+        // Switch to History tab -> verify saved slip, NO CSV export button in History, and no encryption text
+        composeRule.onNodeWithTag("nav_history").performClick()
+        waitForCondition { historyVm.uiState.value.totalCount == 1 }
+        assertEquals(0, composeRule.onAllNodesWithTag("history_export_csv_button").fetchSemanticsNodes().size)
+        composeRule.onNodeWithText("Kochi Jewelers").assertIsDisplayed()
+        assertNoTechnicalStorageJargonDisplayed()
+
+        // Switch to Settings tab -> verify zero encryption/SQLite/cipher copy, 5 languages, CSV + PDF exports
+        composeRule.onNodeWithTag("nav_settings").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        assertNoTechnicalStorageJargonDisplayed()
+
+        composeRule.onNodeWithTag("settings_theme_light").performScrollTo().performClick()
+        waitForCondition { prefsRepo.state.value.themeMode == "LIGHT" }
+
+        composeRule.onNodeWithTag("settings_words_en_in").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_words_en_intl").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_words_hi").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_words_ml").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_words_ta").performScrollTo().performClick()
+        waitForCondition { prefsRepo.state.value.wordsLanguage == WordsLanguage.TA }
+
+        composeRule.onNodeWithTag("settings_list").performScrollToKey("settings_privacy")
+        composeRule.onNodeWithTag("settings_export_button_group").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_export_cash_pdf_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_export_csv_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_export_pdf_button").assertIsDisplayed()
+        assertNoTechnicalStorageJargonDisplayed()
+
+        // Return to Counter -> verify Tamil words render in Light Theme
+        composeRule.onNodeWithTag("nav_counter").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("counter_denomination_list").performScrollToKey("notes_container")
+        composeRule.onNodeWithTag("denom_input_N500").performTextClearance()
+        composeRule.onNodeWithTag("denom_input_N500").performTextInput("2")
+        waitForCondition {
+            counterVm.uiState.value.grandTotal == BigInteger.valueOf(1_000L) &&
+                counterVm.uiState.value.amountInWords.contains("ஆயிரம்")
+        }
+        assertTrue(counterVm.uiState.value.amountInWords.contains("ரூபாய்"))
+    }
+
+    @Test
+    fun v22FeaturesE2e_reconciliationBundlePresetsBridgeShiftTagsHistoryWindowsAndAppLock() {
+        mountApp(UserSettings(themeMode = "LIGHT", onboardingCompleted = true))
+
+        // 1. Select +10 bundle preset and increment ₹500 -> ₹5,000
+        composeRule.onNodeWithTag("notes_bundle_10").performScrollTo().performClick()
+        waitForCondition { counterVm.uiState.value.noteStepSize == 10 }
+        composeRule.onNodeWithTag("denom_inc_N500").performScrollTo().performClick()
+        waitForCondition { counterVm.uiState.value.grandTotal == BigInteger.valueOf(5_000L) }
+        composeRule.onNodeWithTag("counter_grand_total_text").assertTextContains("₹5,000")
+
+        // 2. Open Till Reconciliation and enter ₹5,000 target -> Exact Match
+        composeRule.onNodeWithTag("counter_reconcile_toggle").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("counter_expected_input").performTextInput("5000")
+        waitForCondition {
+            counterVm.uiState.value.varianceStatus == TillVarianceStatus.EXACT_MATCH
+        }
+        composeRule.onNodeWithTag("counter_variance_banner")
+            .assertIsDisplayed()
+            .assertTextContains("Exact Match", substring = true)
+
+        // 3. Verify Send to Calc button is removed from Counter, then switch to Calculator and enter 5000
+        assertEquals(0, composeRule.onAllNodesWithTag("counter_send_to_calc_button").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("nav_calculator").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calc_key_5").performClick()
+        composeRule.onNodeWithTag("calc_key_0").performClick()
+        composeRule.onNodeWithTag("calc_key_0").performClick()
+        composeRule.onNodeWithTag("calc_key_0").performClick()
+        waitForCondition { calcVm.uiState.value.expression == "5000" }
+        composeRule.onNodeWithTag("calc_display_text").assertTextContains("5000")
+
+        // 4. Add +18% GST (= 5900) and send back to Counter as Till Target via Calc -> Counter bridge
+        composeRule.onNodeWithTag("calc_quick_gst").performClick()
+        waitForCondition { calcVm.uiState.value.expression == "5900" }
+        composeRule.onNodeWithTag("calc_send_to_counter_button").performClick()
+        waitForCondition { counterVm.uiState.value.expectedAmount == BigInteger.valueOf(5_900L) }
+        composeRule.onNodeWithTag("counter_variance_banner")
+            .assertIsDisplayed()
+            .assertTextContains("Shortage", substring = true)
+
+        // 5. Scroll to Register Entry, select Morning Shift tag, verify Slip PDF button, and Save
+        composeRule.onNodeWithTag("counter_denomination_list").performScrollToKey("counter_footer")
+        composeRule.onNodeWithTag("shift_tag_morning").performScrollTo().performClick()
+        waitForCondition { counterVm.uiState.value.shiftTag == ShiftTag.MORNING }
+        composeRule.onNodeWithTag("counter_export_pdf_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("counter_party_input").performTextInput("Desk A")
+        waitForCondition { counterVm.uiState.value.partyName == "Desk A" }
+        composeRule.onNodeWithTag("counter_save_button").performScrollTo().performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+
+        // 6. Switch to History -> verify Today / 7 Days / 30 Days switcher and open detail sheet for Slip PDF
+        composeRule.onNodeWithTag("nav_history").performClick()
+        waitForCondition { historyVm.uiState.value.totalCount == 1 }
+        composeRule.onNodeWithTag("history_window_seven_days").assertIsDisplayed().performClick()
+        waitForCondition {
+            historyVm.uiState.value.filterState.summaryWindow == SummaryWindow.SEVEN_DAYS
+        }
+        composeRule.onNodeWithTag("history_window_thirty_days").assertIsDisplayed()
+        composeRule.onNodeWithText("Morning Shift").assertIsDisplayed()
+
+        val savedId = historyVm.uiState.value.dayGroups.first().items.first().record.id
+        composeRule.onNodeWithTag("history_record_$savedId").performClick()
+        waitForCondition { historyVm.uiState.value.selectedRecord != null }
+        composeRule.onNodeWithTag("history_detail_pdf_button").performScrollTo().assertIsDisplayed()
+        assertNoTechnicalStorageJargonDisplayed()
+        historyVm.selectRecord(null)
+        waitForCondition { historyVm.uiState.value.selectedRecord == null }
+
+        // 7. Switch to Settings -> verify App Lock toggle & Cash History PDF export button
+        composeRule.onNodeWithTag("nav_settings").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_list").performScrollToKey("settings_privacy")
+        composeRule.onNodeWithTag("settings_app_lock_switch").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_export_cash_pdf_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_list").performScrollToKey("settings_updates")
+        composeRule.onNodeWithTag("settings_check_updates_button").assertIsDisplayed()
+        assertNoTechnicalStorageJargonDisplayed()
+    }
+}
