@@ -6,20 +6,21 @@ This guide provides exact, step-by-step instructions for setting up a local deve
 
 ## 1. Prerequisites
 
-| Requirement | Version / Details |
-| :--- | :--- |
-| **OS** | macOS (Apple Silicon / Intel), Linux (`x86_64` / `arm64`), or Windows 10/11 |
-| **JDK** | Temurin JDK 17 (managed automatically by `mise.toml`) |
-| **Gradle** | Latest compatible Gradle 8.x/9.x (managed by `mise.toml` — use `gradle`, not `./gradlew`) |
-| **Android SDK** | Platform API 36 (`compileSdk = 36`, `targetSdk = 36`), Build Tools 36.x, Platform-Tools (`adb`) |
-| **Android CLI** | Official Google `android` CLI (`https://developer.android.com/tools/agents/android-cli`) |
-| **mise** *(recommended)* | Polyglot tool/task runner (`https://mise.jdx.dev`) |
+| Requirement              | Version / Details                                                                               |
+| :----------------------- | :---------------------------------------------------------------------------------------------- |
+| **OS**                   | macOS (Apple Silicon / Intel), Linux (`x86_64` / `arm64`), or Windows 10/11                     |
+| **JDK**                  | Temurin JDK 17 (managed automatically by `mise.toml`)                                           |
+| **Gradle**               | Latest compatible Gradle 8.x/9.x (managed by `mise.toml` — use `gradle`, not `./gradlew`)       |
+| **Android SDK**          | Platform API 36 (`compileSdk = 36`, `targetSdk = 36`), Build Tools 36.x, Platform-Tools (`adb`) |
+| **Android CLI**          | Official Google `android` CLI (`https://developer.android.com/tools/agents/android-cli`)        |
+| **mise** _(recommended)_ | Polyglot tool/task runner (`https://mise.jdx.dev`)                                              |
 
 ---
 
 ## 2. Install Tooling (Android CLI + mise + SDK)
 
 ### 2.1 Install the Official Android CLI
+
 Follow the official installation guide at **[developer.android.com/tools/agents/android-cli](https://developer.android.com/tools/agents/android-cli)** for your platform (Linux, macOS, or Windows), then verify and initialize the CLI:
 
 ```bash
@@ -36,6 +37,7 @@ android describe
 > **Tip:** Ensure `ANDROID_SDK_ROOT` (or `ANDROID_HOME`) points to your Android SDK directory. **Do not** create a `local.properties` file containing secrets or machine-specific paths that might be accidentally committed.
 
 ### 2.2 Install Java 17 & Gradle via `mise`
+
 ```bash
 # Trust and install the pinned toolchain from mise.toml
 mise trust
@@ -51,6 +53,7 @@ gradle -version
 ## 3. Local Development Workflow with Android CLI
 
 ### 3.1 Inspect Project Metadata
+
 Use the Android CLI to inspect modules, build variants, and output locations as structured metadata:
 
 ```bash
@@ -58,6 +61,7 @@ android describe
 ```
 
 ### 3.2 Start an Emulator or Connect a Physical Device
+
 ```bash
 # List available AVDs (emulators) and connected physical devices
 android emulator list
@@ -68,6 +72,7 @@ android emulator start <avd-name>
 ```
 
 ### 3.3 Build, Install & Run Debug Builds
+
 You can build and deploy either through **Android CLI** or **mise / Gradle**:
 
 ```bash
@@ -82,6 +87,7 @@ mise run build
 ```
 
 ### 3.4 Headless Compose Previews & UI Inspection
+
 Inspect Compose `@Preview` screens headlessly without opening Android Studio:
 
 ```bash
@@ -112,6 +118,7 @@ mise run check
 ```
 
 Inspect detailed reports after running:
+
 - **Test report:** `app/build/reports/tests/testDebugUnitTest/index.html`
 - **Lint report:** `app/build/reports/lint-results-debug.html` (and `.txt`)
 
@@ -137,12 +144,14 @@ android analyze real/caisse-v2.4.0-release.aab
 ## 6. Full Production Build (Signed, R8-Minified APK & AAB)
 
 Caisse's `release` build type enables:
+
 - **R8 code shrinking, obfuscation & optimization** (`isMinifyEnabled = true`)
 - **Resource shrinking** (`isShrinkResources = true`)
 - **Baseline Profile compilation** (`app/src/main/baseline-prof.txt` + `androidx.profileinstaller`)
 - **Environment-variable signing** (`KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD`, key alias `upload`)
 
 ### Step 1: Generate a Production Upload Keystore (First Time Only)
+
 Store your upload keystore **outside the repository** (never commit `.jks` / `.p12` files or passwords to Git):
 
 ```bash
@@ -157,11 +166,14 @@ keytool -genkeypair -v \
 ```
 
 ### Step 2: Bump Version Code & Semantic Version
+
 Before cutting a new release, update `versionCode` (strictly increasing integer) and `versionName` (SemVer `MAJOR.MINOR.PATCH`) in:
+
 1. `app/build.gradle.kts` (`defaultConfig.versionCode` and `defaultConfig.versionName`)
 2. `mise.toml` (`[env] CAISSE_VERSION = "..."`)
 
 ### Step 3: Export Signing Credentials via Environment Variables
+
 ```bash
 export KEYSTORE_PATH="$HOME/secrets/caisse-upload-key.jks"
 export STORE_PASSWORD="<your-keystore-password>"
@@ -169,6 +181,7 @@ export KEY_PASSWORD="<your-key-password>"
 ```
 
 ### Step 4: Build & Package Production Artifacts into `./real/`
+
 Run the all-in-one packaging task (executes unit tests, Android Lint, signed release APK, signed release AAB, copies the R8 mapping file, and generates `SHA256SUMS.txt`):
 
 ```bash
@@ -193,6 +206,7 @@ cp -f app/build/outputs/mapping/release/mapping.txt real/caisse-v2.4.0-mapping.t
 ```
 
 ### Step 5: Verify Production Output & Signature
+
 ```bash
 # Verify SHA-256 checksums
 (cd real && sha256sum -c SHA256SUMS.txt)
@@ -205,12 +219,13 @@ mise run android-analyze
 ```
 
 ### Output Artifacts in `./real/`
-| Artifact | Purpose |
-| :--- | :--- |
-| `real/caisse-v2.4.0-release.apk` | Signed, R8-minified universal release APK for direct sideloading / QA |
-| `real/caisse-v2.4.0-release.aab` | Signed Android App Bundle for Google Play Console upload |
+
+| Artifact                         | Purpose                                                                       |
+| :------------------------------- | :---------------------------------------------------------------------------- |
+| `real/caisse-v2.4.0-release.apk` | Signed, R8-minified universal release APK for direct sideloading / QA         |
+| `real/caisse-v2.4.0-release.aab` | Signed Android App Bundle for Google Play Console upload                      |
 | `real/caisse-v2.4.0-mapping.txt` | R8 deobfuscation mapping file — upload to Play Console for crash stack traces |
-| `real/SHA256SUMS.txt` | SHA-256 integrity digests for release verification |
+| `real/SHA256SUMS.txt`            | SHA-256 integrity digests for release verification                            |
 
 ---
 
@@ -219,20 +234,21 @@ mise run android-analyze
 Caisse includes two ready-to-use GitHub Actions workflows (`.github/workflows/ci.yml` and `.github/workflows/release.yml`) and a built-in **App Updates** card in Settings so users can upgrade in place without uninstalling or losing data.
 
 ### One-Time GitHub Repository Setup
+
 1. **Generate one permanent upload keystore** (using Step 1 above) and encode it to base64:
-   ```bash
-   base64 -w 0 "$HOME/secrets/caisse-upload-key.jks"
-   ```
-   *(On macOS use `base64 -i "$HOME/secrets/caisse-upload-key.jks" | tr -d '\n'`.)*
+    ```bash
+    base64 -w 0 "$HOME/secrets/caisse-upload-key.jks"
+    ```
+    _(On macOS use `base64 -i "$HOME/secrets/caisse-upload-key.jks" | tr -d '\n'`.)_
 2. In your GitHub repo, open **Settings → Secrets and variables → Actions → New repository secret** and add:
-   - `KEYSTORE_BASE64`: the base64 output from step 1
-   - `STORE_PASSWORD`: your keystore password
-   - `KEY_PASSWORD`: your key password (alias `upload`)
+    - `KEYSTORE_BASE64`: the base64 output from step 1
+    - `STORE_PASSWORD`: your keystore password
+    - `KEY_PASSWORD`: your key password (alias `upload`)
 3. **Publish a new version:** bump `versionCode` + `versionName` in `app/build.gradle.kts`, push to `main`, and push a matching SemVer tag:
-   ```bash
-   git tag v2.4.0
-   git push origin v2.4.0
-   ```
+    ```bash
+    git tag v2.4.0
+    git push origin v2.4.0
+    ```
 4. GitHub Actions automatically runs all tests & Android Lint, signs the release APK and AAB with your permanent keystore, bakes `BuildConfig.GITHUB_REPO` (`owner/repo`) into the APK, generates `SHA256SUMS.txt`, and publishes the GitHub Release.
 5. On any phone with a GitHub-Actions-signed Caisse APK installed, open **Settings → App Updates → Check for Updates** to download, SHA-256-verify, and install the newer version right over the existing app!
 

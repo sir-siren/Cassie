@@ -6,8 +6,8 @@ Security fixes and signed release updates are provided for the latest minor rele
 
 | Version | Supported |
 | :------ | :-------- |
-| `2.4.x` | ✅ Yes     |
-| `< 2.4` | ❌ No      |
+| `2.4.x` | ✅ Yes    |
+| `< 2.4` | ❌ No     |
 
 ## Reporting a Vulnerability
 

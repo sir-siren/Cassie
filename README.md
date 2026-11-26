@@ -79,26 +79,26 @@ Push a semantic version tag (for example `v2.4.0`) after adding `KEYSTORE_BASE64
 
 ## 📱 Navigation & Quick Controls
 
-| Tab / Area           | Interaction                                             | Description                                                      |
-| :------------------- | :------------------------------------------------------ | :--------------------------------------------------------------- |
-| **Counter**          | Tap `+` / `−`, hold to accelerate, or pick `+10/+50/+100` | Counts INR notes & coins with live total and amount in words     |
-| **Expected Cash**    | Tap **Expected Cash** on the Counter hero card          | Compares counted cash against a target for Excess/Shortage       |
-| **Calculator**       | Tap `+18% GST`, `Round ₹`, or **Set Target**            | Exact decimal math, persistent tape, and push target to Counter  |
-| **History**          | Switch **Today / 7 Days / 30 Days** or tap any slip     | Inspect breakdowns, reload into Counter, or export single A4 PDF |
-| **Settings**         | Use **Export History** group or **Check for Updates**   | One-tap Cash PDF / Cash CSV / Calc PDF exports & GitHub updates  |
+| Tab / Area        | Interaction                                               | Description                                                      |
+| :---------------- | :-------------------------------------------------------- | :--------------------------------------------------------------- |
+| **Counter**       | Tap `+` / `−`, hold to accelerate, or pick `+10/+50/+100` | Counts INR notes & coins with live total and amount in words     |
+| **Expected Cash** | Tap **Expected Cash** on the Counter hero card            | Compares counted cash against a target for Excess/Shortage       |
+| **Calculator**    | Tap `+18% GST`, `Round ₹`, or **Set Target**              | Exact decimal math, persistent tape, and push target to Counter  |
+| **History**       | Switch **Today / 7 Days / 30 Days** or tap any slip       | Inspect breakdowns, reload into Counter, or export single A4 PDF |
+| **Settings**      | Use **Export History** group or **Check for Updates**     | One-tap Cash PDF / Cash CSV / Calc PDF exports & GitHub updates  |
 
 ## 📊 Technical Specs & Constants
 
-| Category             | Constant / Setting                    | Default Value                           | Location                                                              |
-| :------------------- | :------------------------------------ | :-------------------------------------- | :-------------------------------------------------------------------- |
-| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`  | `2.4.0` (`20400`) / API `24`–`36`       | `app/build.gradle.kts`                                                |
-| **Denominations**    | Notes (`₹500`–`₹10`) & Coins (`₹20`–`₹1`) | `6` notes, `5` coins                    | `app/src/main/java/com/example/core/model/DomainModels.kt`            |
-| **Precision Engine** | Counter / Calculator math types       | `BigInteger` / `BigDecimal`             | `app/src/main/java/com/example/domain/`                               |
-| **Typography**       | Bundled variable font family          | `Google Sans Flex` only                 | `app/src/main/java/com/example/core/designsystem/Type.kt`             |
-| **History Paging**   | `PAGE_SIZE`                           | `50` slips per page                     | `app/src/main/java/com/example/feature/history/HistoryViewModel.kt`   |
-| **Formatter Cache**  | Bounded LRU cache                     | `128` formatted entries                 | `app/src/main/java/com/example/core/common/CurrencyFormatter.kt`      |
-| **Database Schema**  | Room + SQLCipher (`AppDatabase`)      | `version = 3` (`MIGRATION_2_3`)         | `app/src/main/java/com/example/core/database/AppDatabase.kt`          |
-| **Release Updater**  | Host allowlist + integrity check      | Official GitHub HTTPS + `SHA-256`       | `app/src/main/java/com/example/data/update/GitHubAppUpdateRepository.kt` |
+| Category             | Constant / Setting                        | Default Value                     | Location                                                                 |
+| :------------------- | :---------------------------------------- | :-------------------------------- | :----------------------------------------------------------------------- |
+| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `2.4.0` (`20400`) / API `24`–`36` | `app/build.gradle.kts`                                                   |
+| **Denominations**    | Notes (`₹500`–`₹10`) & Coins (`₹20`–`₹1`) | `6` notes, `5` coins              | `app/src/main/java/com/example/core/model/DomainModels.kt`               |
+| **Precision Engine** | Counter / Calculator math types           | `BigInteger` / `BigDecimal`       | `app/src/main/java/com/example/domain/`                                  |
+| **Typography**       | Bundled variable font family              | `Google Sans Flex` only           | `app/src/main/java/com/example/core/designsystem/Type.kt`                |
+| **History Paging**   | `PAGE_SIZE`                               | `50` slips per page               | `app/src/main/java/com/example/feature/history/HistoryViewModel.kt`      |
+| **Formatter Cache**  | Bounded LRU cache                         | `128` formatted entries           | `app/src/main/java/com/example/core/common/CurrencyFormatter.kt`         |
+| **Database Schema**  | Room + SQLCipher (`AppDatabase`)          | `version = 3` (`MIGRATION_2_3`)   | `app/src/main/java/com/example/core/database/AppDatabase.kt`             |
+| **Release Updater**  | Host allowlist + integrity check          | Official GitHub HTTPS + `SHA-256` | `app/src/main/java/com/example/data/update/GitHubAppUpdateRepository.kt` |
 
 ## 🔧 Customization
 

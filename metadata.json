@@ -1,6 +1,6 @@
 {
-  "name": "Caisse",
-  "description": "Fast Material 3 Expressive cash denomination counter, precision calculator, and AES-256 encrypted history vault.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+    "name": "Caisse",
+    "description": "Fast Material 3 Expressive cash denomination counter, precision calculator, and AES-256 encrypted history vault.",
+    "requestFramePermissions": [],
+    "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
