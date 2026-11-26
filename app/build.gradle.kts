@@ -15,11 +15,20 @@ android {
     applicationId = "com.cashcounter.ledger"
     minSdk = 24
     targetSdk = 36
-    versionCode = 6
-    versionName = "2.4.0"
+    val rawVersionName = (System.getenv("APP_VERSION_NAME") ?: "2.4.0").trim().removePrefix("v").removePrefix("V")
+    val semVerMatch = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)$").matchEntire(rawVersionName)
+    val resolvedVersionName = if (semVerMatch != null) rawVersionName else "2.4.0"
+    val resolvedVersionCode = if (semVerMatch != null) {
+      val (maj, min, pat) = semVerMatch.destructured
+      (maj.toInt() * 10_000) + (min.toInt() * 100) + pat.toInt()
+    } else {
+      20_400
+    }
+    versionCode = resolvedVersionCode
+    versionName = resolvedVersionName
 
-    val rawGithubRepo = (System.getenv("GITHUB_REPO") ?: (project.findProperty("GITHUB_REPO") as? String) ?: "").trim()
-    val safeGithubRepo = if (Regex("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$").matches(rawGithubRepo)) rawGithubRepo else ""
+    val rawGithubRepo = (System.getenv("GITHUB_REPO") ?: (project.findProperty("GITHUB_REPO") as? String) ?: "sir-siren/Cassie").trim()
+    val safeGithubRepo = if (Regex("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$").matches(rawGithubRepo)) rawGithubRepo else "sir-siren/Cassie"
     buildConfigField("String", "GITHUB_REPO", "\"$safeGithubRepo\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

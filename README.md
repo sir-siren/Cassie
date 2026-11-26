@@ -45,8 +45,8 @@ Caisse is a fast, private Android cash register and denomination counter built f
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/<your-username>/caisse.git
-cd caisse
+git clone https://github.com/sir-siren/Cassie.git
+cd Cassie
 ```
 
 ### 2. Install toolchain (Java 17 & Gradle)
@@ -69,7 +69,7 @@ gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 KEYSTORE_PATH=/path/to/caisse-upload.jks \
 STORE_PASSWORD='***' \
 KEY_PASSWORD='***' \
-GITHUB_REPO='<your-username>/caisse' \
+GITHUB_REPO='sir-siren/Cassie' \
 mise run package
 ```
 
@@ -91,7 +91,7 @@ Push a semantic version tag (for example `v2.4.0`) after adding `KEYSTORE_BASE64
 
 | Category             | Constant / Setting                    | Default Value                           | Location                                                              |
 | :------------------- | :------------------------------------ | :-------------------------------------- | :-------------------------------------------------------------------- |
-| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`  | `2.4.0` (`6`) / API `24`–`36`           | `app/build.gradle.kts`                                                |
+| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`  | `2.4.0` (`20400`) / API `24`–`36`       | `app/build.gradle.kts`                                                |
 | **Denominations**    | Notes (`₹500`–`₹10`) & Coins (`₹20`–`₹1`) | `6` notes, `5` coins                    | `app/src/main/java/com/example/core/model/DomainModels.kt`            |
 | **Precision Engine** | Counter / Calculator math types       | `BigInteger` / `BigDecimal`             | `app/src/main/java/com/example/domain/`                               |
 | **Typography**       | Bundled variable font family          | `Google Sans Flex` only                 | `app/src/main/java/com/example/core/designsystem/Type.kt`             |

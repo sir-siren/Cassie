@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +26,7 @@ import com.example.core.ui.WindowSizeTier
 import com.example.core.update.ApkInstallLaunchResult
 import com.example.core.update.ApkInstaller
 import com.example.domain.history.format.HistoryCsvExporter
+import com.example.domain.update.model.UpdateState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,6 +49,34 @@ fun SettingsRoute(
     val hapticsEnabled = LocalHapticsEnabled.current
     val scope = rememberCoroutineScope()
     var showWipeConfirm by remember { mutableStateOf(false) }
+    var lastAutoInstalledTag by remember { mutableStateOf<String?>(null) }
+
+    val launchApkInstaller: (String) -> Unit = remember(context, view, hapticsEnabled) {
+        { apkPath ->
+            CaisseHaptics.confirm(view, hapticsEnabled)
+            when (val res = ApkInstaller.installApk(context, apkPath)) {
+                ApkInstallLaunchResult.LaunchedInstaller -> Unit
+                ApkInstallLaunchResult.NeedsInstallPermission -> {
+                    Toast.makeText(
+                        context,
+                        "Allow 'Install unknown apps' for Caisse, then tap Install again",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+                is ApkInstallLaunchResult.Error -> {
+                    Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val readyUpdate = state.updateState as? UpdateState.ReadyToInstall
+    LaunchedEffect(readyUpdate?.release?.tagName, readyUpdate?.apkFilePath) {
+        if (readyUpdate != null && lastAutoInstalledTag != readyUpdate.release.tagName) {
+            lastAutoInstalledTag = readyUpdate.release.tagName
+            launchApkInstaller(readyUpdate.apkFilePath)
+        }
+    }
 
     val csvExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv"),
@@ -204,22 +234,7 @@ fun SettingsRoute(
             CaisseHaptics.confirm(view, hapticsEnabled)
             viewModel.downloadUpdate(release)
         },
-        onInstallUpdate = { apkPath ->
-            CaisseHaptics.confirm(view, hapticsEnabled)
-            when (val res = ApkInstaller.installApk(context, apkPath)) {
-                ApkInstallLaunchResult.LaunchedInstaller -> Unit
-                ApkInstallLaunchResult.NeedsInstallPermission -> {
-                    Toast.makeText(
-                        context,
-                        "Allow 'Install unknown apps' for Caisse, then tap Install again",
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }
-                is ApkInstallLaunchResult.Error -> {
-                    Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
-                }
-            }
-        },
+        onInstallUpdate = launchApkInstaller,
         modifier = modifier,
     )
 }

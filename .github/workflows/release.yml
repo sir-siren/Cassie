@@ -71,6 +71,7 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           GITHUB_REPO: ${{ github.repository }}
+          APP_VERSION_NAME: ${{ steps.meta.outputs.version }}
         run: |
           gradle :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:bundleRelease --console=plain
 

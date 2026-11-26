@@ -213,12 +213,19 @@ class GitHubAppUpdateRepository(
             if (!UpdateValidator.isAllowedGitHubUrl(currentUrl)) {
                 throw IOException("Blocked redirect to untrusted host.")
             }
-            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+            val parsedUrl = URL(currentUrl)
+            val isGitHubApi = parsedUrl.host.equals("api.github.com", ignoreCase = true)
+            val conn = (parsedUrl.openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
                 requestMethod = "GET"
-                setRequestProperty("Accept", "application/vnd.github+json")
+                if (isGitHubApi) {
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                } else {
+                    setRequestProperty("Accept", "*/*")
+                }
                 setRequestProperty("User-Agent", "Caisse-Android-Updater")
             }
             val code = conn.responseCode
