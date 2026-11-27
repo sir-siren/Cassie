@@ -3,217 +3,25 @@ package com.example.core.designsystem
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
 /**
- * Unified Google Sans Flex Variable Font Families — used exclusively across the entire app.
- * Uses optical size (opsz), width (wdth), weight (wght), slant (slnt), and roundedness (ROND)
- * axes with graceful fallback on Android 7 (API 24-25).
+ * Unified Google Sans Flex Font Family — used exclusively across the entire app.
+ * Declaring only the base Regular resource allows Android/Compose FontSynthesis to render
+ * true crisp Bold and ExtraBold weights across all headings, totals, badges, and buttons.
  */
-@OptIn(ExperimentalTextApi::class)
-val GoogleSansFlexDisplay = FontFamily(
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight.Normal,
-        style = FontStyle.Normal,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(460),
-            FontVariation.width(102f),
-            FontVariation.opticalSizing(32.sp),
-            FontVariation.Setting("ROND", 24f),
-        ),
-    ),
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight.Medium,
-        style = FontStyle.Normal,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(560),
-            FontVariation.width(103f),
-            FontVariation.opticalSizing(30.sp),
-            FontVariation.Setting("ROND", 28f),
-        ),
-    ),
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight.SemiBold,
-        style = FontStyle.Normal,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(680),
-            FontVariation.width(104f),
-            FontVariation.opticalSizing(32.sp),
-            FontVariation.Setting("ROND", 32f),
-        ),
-    ),
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight.Bold,
-        style = FontStyle.Normal,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(780),
-            FontVariation.width(105f),
-            FontVariation.opticalSizing(36.sp),
-            FontVariation.Setting("ROND", 36f),
-        ),
-    ),
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight.Bold,
-        style = FontStyle.Italic,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(760),
-            FontVariation.width(104f),
-            FontVariation.opticalSizing(32.sp),
-            FontVariation.slant(-8f),
-            FontVariation.Setting("ROND", 32f),
-        ),
-    ),
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight.ExtraBold,
-        style = FontStyle.Normal,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(880),
-            FontVariation.width(106f),
-            FontVariation.opticalSizing(44.sp),
-            FontVariation.Setting("ROND", 40f),
-        ),
-    ),
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight.ExtraBold,
-        style = FontStyle.Italic,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(860),
-            FontVariation.width(105f),
-            FontVariation.opticalSizing(40.sp),
-            FontVariation.slant(-8f),
-            FontVariation.Setting("ROND", 36f),
-        ),
-    ),
+val GoogleSansFlex = FontFamily(
+    Font(resId = R.font.google_sans_flex, weight = FontWeight.Normal),
 )
 
-@OptIn(ExperimentalTextApi::class)
-val GoogleSansFlexBody = FontFamily(
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight.Normal,
-        style = FontStyle.Normal,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(420),
-            FontVariation.width(100f),
-            FontVariation.opticalSizing(16.sp),
-        ),
-    ),
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight.Medium,
-        style = FontStyle.Normal,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(520),
-            FontVariation.width(100f),
-            FontVariation.opticalSizing(16.sp),
-        ),
-    ),
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight.Medium,
-        style = FontStyle.Italic,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(500),
-            FontVariation.width(100f),
-            FontVariation.opticalSizing(14.sp),
-            FontVariation.slant(-7f),
-        ),
-    ),
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight.SemiBold,
-        style = FontStyle.Normal,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(640),
-            FontVariation.width(101f),
-            FontVariation.opticalSizing(16.sp),
-        ),
-    ),
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight.SemiBold,
-        style = FontStyle.Italic,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(620),
-            FontVariation.width(101f),
-            FontVariation.opticalSizing(15.sp),
-            FontVariation.slant(-7f),
-        ),
-    ),
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight.Bold,
-        style = FontStyle.Normal,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(740),
-            FontVariation.width(102f),
-            FontVariation.opticalSizing(18.sp),
-        ),
-    ),
-)
-
-@OptIn(ExperimentalTextApi::class)
-val GoogleSansFlexNumeric = FontFamily(
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight.Medium,
-        style = FontStyle.Normal,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(560),
-            FontVariation.width(96f),
-            FontVariation.opticalSizing(20.sp),
-            FontVariation.Setting("ROND", 18f),
-        ),
-    ),
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight.SemiBold,
-        style = FontStyle.Normal,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(700),
-            FontVariation.width(97f),
-            FontVariation.opticalSizing(26.sp),
-            FontVariation.Setting("ROND", 22f),
-        ),
-    ),
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight.Bold,
-        style = FontStyle.Normal,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(840),
-            FontVariation.width(98f),
-            FontVariation.opticalSizing(38.sp),
-            FontVariation.Setting("ROND", 28f),
-        ),
-    ),
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight.ExtraBold,
-        style = FontStyle.Normal,
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(920),
-            FontVariation.width(100f),
-            FontVariation.opticalSizing(48.sp),
-            FontVariation.Setting("ROND", 32f),
-        ),
-    ),
-)
+val GoogleSansFlexDisplay: FontFamily = GoogleSansFlex
+val GoogleSansFlexBody: FontFamily = GoogleSansFlex
+val GoogleSansFlexNumeric: FontFamily = GoogleSansFlex
 
 /**
  * Material 3 Baseline 15-Token Typography powered exclusively by Google Sans Flex.
@@ -263,7 +71,7 @@ val LedgerTypography = Typography(
     ),
     titleLarge = TextStyle(
         fontFamily = GoogleSansFlexDisplay,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
         letterSpacing = (-0.2).sp,
@@ -322,7 +130,7 @@ val LedgerTypography = Typography(
 )
 
 /**
- * Material 3 Expressive Typography Tokens + Tabular Variable Numeric Scale,
+ * Material 3 Expressive Typography Tokens + Tabular Numeric Scale,
  * 100% powered by Google Sans Flex.
  */
 @Immutable
@@ -332,7 +140,7 @@ data class ExpressiveTypography(
         fontWeight = FontWeight.ExtraBold,
         fontSize = 28.sp,
         lineHeight = 32.sp,
-        letterSpacing = (-0.6).sp,
+        letterSpacing = (-0.5).sp,
     ),
     val editorialHeadline: TextStyle = TextStyle(
         fontFamily = GoogleSansFlexDisplay,
@@ -457,7 +265,7 @@ data class ExpressiveTypography(
         lineHeight = 13.sp,
         letterSpacing = 0.6.sp,
     ),
-    // Bold Oversized Tabular Variable Numeric Scale (zero-jitter live counters & calculator)
+    // Bold Oversized Tabular Numeric Scale (zero-jitter live counters & calculator)
     val numericDisplay: TextStyle = TextStyle(
         fontFamily = GoogleSansFlexNumeric,
         fontWeight = FontWeight.ExtraBold,

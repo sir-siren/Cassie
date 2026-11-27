@@ -30,11 +30,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -276,6 +280,7 @@ fun DenominationRow(
 ) {
     val spec = row.spec
     val isActive = row.isActive
+    var isFocused by remember { mutableStateOf(false) }
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val palette = ExpressiveTheme.palette
@@ -437,14 +442,14 @@ fun DenominationRow(
 
                 Surface(
                     shape = ExpressiveTheme.shapes.large,
-                    color = if (isActive) {
+                    color = if (isActive || isFocused) {
                         sectionTotalBg.copy(alpha = if (palette.isDark) 0.42f else 0.55f)
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerLow
                     },
                     border = BorderStroke(
-                        width = if (isActive) 1.5.dp else 1.dp,
-                        color = if (isActive) {
+                        width = if (isFocused) 1.75.dp else if (isActive) 1.5.dp else 1.dp,
+                        color = if (isActive || isFocused) {
                             sectionAccent
                         } else {
                             sectionBorder.copy(alpha = 0.7f)
@@ -458,6 +463,7 @@ fun DenominationRow(
                         val baseInputMod = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 10.dp)
+                            .onFocusChanged { isFocused = it.isFocused }
                             .testTag("denom_input_${spec.id}")
                         BasicTextField(
                             value = row.countText,
@@ -490,7 +496,7 @@ fun DenominationRow(
                                     modifier = Modifier.fillMaxWidth(),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    if (row.countText.isEmpty()) {
+                                    if (row.countText.isEmpty() && !isFocused) {
                                         Text(
                                             text = "0",
                                             style = ExpressiveTheme.typography.numericTitle.copy(

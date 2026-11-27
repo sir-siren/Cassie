@@ -98,6 +98,7 @@ class GitHubAppUpdateRepository(
         }.getOrElse { err ->
             val msg = when {
                 err.message?.contains("404") == true -> "No published GitHub release found yet."
+                err.message?.contains("403") == true -> "GitHub rate limit reached. Please try again in a few minutes."
                 err is IOException -> "Unable to reach GitHub. Check your internet connection."
                 else -> "Could not check for updates right now."
             }
@@ -233,7 +234,7 @@ class GitHubAppUpdateRepository(
                 val location = conn.getHeaderField("Location").orEmpty()
                 conn.disconnect()
                 if (location.isBlank()) throw IOException("Empty redirect location.")
-                currentUrl = location
+                currentUrl = URL(parsedUrl, location).toString()
             } else if (code in 200..299) {
                 return conn
             } else {

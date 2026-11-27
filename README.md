@@ -11,7 +11,7 @@
         <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.4-E2D1F9?style=flat&logo=kotlin&logoColor=1F1B24" />
     </a>
     <a href="https://developer.android.com/compose">
-        <img alt="Jetpack Compose" src="https://img.shields.io/badge/Compose-2026.05-CDEAC0?style=flat&logo=jetpackcompose&logoColor=112214" />
+        <img alt="Jetpack Compose" src="https://img.shields.io/badge/Compose-2026.06-CDEAC0?style=flat&logo=jetpackcompose&logoColor=112214" />
     </a>
     <a href="https://m3.material.io">
         <img alt="Material 3" src="https://img.shields.io/badge/Material_3-Expressive-B5EAD7?style=flat&logo=materialdesign&logoColor=0F241A" />
@@ -49,7 +49,7 @@ git clone https://github.com/sir-siren/Cassie.git
 cd Cassie
 ```
 
-### 2. Install toolchain (Java 17 & Gradle)
+### 2. Install toolchain (Java 21 & Gradle)
 
 ```bash
 mise install
@@ -75,7 +75,7 @@ mise run package
 
 ### 5. Automated GitHub Releases
 
-Push a semantic version tag (for example `v2.4.1`) after adding `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's GitHub Actions secrets. See **[DEVELOPMENT.md](DEVELOPMENT.md)** for the full Android CLI, local emulator, and release signing guide.
+Push a semantic version tag (for example `v2.4.1`) after adding `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's GitHub Actions secrets. See **[docs/action_release.md](docs/action_release.md)** for the full step-by-step GitHub Actions release & in-app update setup guide, and **[DEVELOPMENT.md](DEVELOPMENT.md)** for local Android CLI development.
 
 ## 📱 Navigation & Quick Controls
 
@@ -108,7 +108,7 @@ If you want to tweak things yourself, here's where to look:
 - **Typography scale & Google Sans Flex variation axes:** `app/src/main/java/com/example/core/designsystem/Type.kt`
 - **Denominations, shift tags, and amount-in-words languages:** `app/src/main/java/com/example/core/model/DomainModels.kt` & `domain/counter/math/NumberToWordsConverter.kt`
 - **Calculator engine & quick actions (`+18% GST`, rounding):** `app/src/main/java/com/example/domain/calculator/math/CalculatorEngine.kt`
-- **Performance budgets, local dev, and CI release guide:** `docs/performance-budgets.md` & `DEVELOPMENT.md`
+- **Performance budgets, local dev, and CI release guide:** `docs/performance-budgets.md`, `docs/action_release.md`, & `DEVELOPMENT.md`
 
 ## 📄 License
 

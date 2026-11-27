@@ -1,9 +1,10 @@
 package com.example.feature.counter.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,7 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -25,10 +27,15 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.example.core.designsystem.ExpressiveConnectedButtonGroup
 import com.example.core.designsystem.ExpressiveMorphButton
@@ -41,6 +48,7 @@ import com.example.core.ui.LedgerCard
 import com.example.core.ui.LocalHapticsEnabled
 import com.example.core.ui.caisseTextFieldColors
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RegisterEntryCard(
     flowType: CashFlowType,
@@ -62,6 +70,8 @@ fun RegisterEntryCard(
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val palette = ExpressiveTheme.palette
+    val focusManager = LocalFocusManager.current
+    val remarkFocusRequester = remember { FocusRequester() }
 
     LedgerCard(
         containerColor = palette.registerContainerBg,
@@ -99,11 +109,10 @@ fun RegisterEntryCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ShiftTag.selectable.forEach { tag ->
                 val selected = shiftTag == tag
@@ -152,6 +161,10 @@ fun RegisterEntryCard(
             onValueChange = onPartyChange,
             label = { Text("Party / Customer (Optional)") },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            keyboardActions = KeyboardActions(
+                onNext = { runCatching { remarkFocusRequester.requestFocus() } },
+            ),
             shape = ExpressiveTheme.shapes.large,
             colors = fieldColors,
             modifier = Modifier
@@ -164,10 +177,15 @@ fun RegisterEntryCard(
             onValueChange = onRemarkChange,
             label = { Text("Remark / Shift Note (Optional)") },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(
+                onDone = { focusManager.clearFocus() },
+            ),
             shape = ExpressiveTheme.shapes.large,
             colors = fieldColors,
             modifier = Modifier
                 .fillMaxWidth()
+                .focusRequester(remarkFocusRequester)
                 .testTag("counter_remark_input"),
         )
 

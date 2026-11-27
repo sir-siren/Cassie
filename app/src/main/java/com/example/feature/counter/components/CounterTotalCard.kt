@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.KeyboardHide
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -45,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.designsystem.ExpressiveCookieBadge
@@ -72,9 +76,86 @@ fun CounterTotalCard(
     onExpectedChange: (String) -> Unit,
     onClearExpected: () -> Unit,
     modifier: Modifier = Modifier,
+    isCompactTypingMode: Boolean = false,
+    onExpectedFocusChanged: (Boolean) -> Unit = {},
+    onDismissKeyboard: () -> Unit = {},
 ) {
     val palette = ExpressiveTheme.palette
     val glowColor = palette.heroGlow
+
+    if (isCompactTypingMode) {
+        Surface(
+            modifier = modifier
+                .fillMaxWidth()
+                .testTag("counter_compact_total_bar"),
+            shape = ExpressiveTheme.shapes.large,
+            color = palette.heroCardBg,
+            shadowElevation = if (palette.isDark) 0.dp else ExpressiveTheme.elevation.level1,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    AutoSizeAmountText(
+                        text = state.formattedGrandTotal,
+                        color = palette.heroAmountColor,
+                        maxFontSize = 22.sp,
+                        minFontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        style = ExpressiveTheme.typography.numericHeadline,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("counter_grand_total_text"),
+                    )
+                    val subtitleLine = when (state.varianceStatus) {
+                        TillVarianceStatus.EXACT_MATCH -> "${state.formattedTotalPieces} pcs • Exact Match"
+                        TillVarianceStatus.EXCESS -> "${state.formattedTotalPieces} pcs • Excess ${state.formattedVariance}"
+                        TillVarianceStatus.SHORTAGE -> "${state.formattedTotalPieces} pcs • Shortage ${state.formattedVariance}"
+                        TillVarianceStatus.NONE -> "${state.formattedTotalPieces} pcs • ${state.amountInWords}"
+                    }
+                    Text(
+                        text = subtitleLine,
+                        style = ExpressiveTheme.typography.labelSmallEmphasized,
+                        color = palette.heroCardFg.copy(alpha = 0.88f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Surface(
+                    onClick = onDismissKeyboard,
+                    shape = ExpressiveTheme.shapes.full,
+                    color = palette.heroBadgeBg,
+                    contentColor = palette.heroBadgeFg,
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 36.dp)
+                        .testTag("counter_hide_keyboard_button"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.KeyboardHide,
+                            contentDescription = "Hide keyboard",
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = "Done",
+                            style = ExpressiveTheme.typography.labelSmallEmphasized,
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -229,6 +310,9 @@ fun CounterTotalCard(
                                     keyboardType = KeyboardType.Number,
                                     imeAction = ImeAction.Done,
                                 ),
+                                keyboardActions = KeyboardActions(
+                                    onDone = { onDismissKeyboard() },
+                                ),
                                 textStyle = TextStyle(
                                     fontFamily = GoogleSansFlexNumeric,
                                     fontWeight = FontWeight.ExtraBold,
@@ -239,6 +323,7 @@ fun CounterTotalCard(
                                 cursorBrush = SolidColor(palette.heroAmountColor),
                                 modifier = Modifier
                                     .weight(1f)
+                                    .onFocusChanged { onExpectedFocusChanged(it.isFocused) }
                                     .testTag("counter_expected_input"),
                                 decorationBox = { inner ->
                                     Box(contentAlignment = Alignment.CenterStart) {

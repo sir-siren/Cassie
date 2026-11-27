@@ -1,5 +1,11 @@
 package com.example.feature.counter
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -8,10 +14,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,11 +37,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
@@ -74,12 +87,30 @@ fun CounterScreen(
     modifier: Modifier = Modifier,
 ) {
     val bottomClearance = LocalBottomBarClearance.current
+    val density = LocalDensity.current
+    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    var isExpectedFocused by remember { mutableStateOf(false) }
+
+    val dismissKeyboard: () -> Unit = remember(focusManager, keyboardController) {
+        {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+        }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
-        CounterTopBar(
-            hasValues = state.totalPieces.signum() > 0 || state.expectedAmount != null,
-            onClearAll = onClearAll,
-        )
+        AnimatedVisibility(
+            visible = windowTier.isDualPane || !isImeVisible,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            CounterTopBar(
+                hasValues = state.totalPieces.signum() > 0 || state.expectedAmount != null,
+                onClearAll = onClearAll,
+            )
+        }
 
         if (windowTier.isDualPane) {
             Row(
@@ -119,6 +150,7 @@ fun CounterScreen(
                         onToggleTargetInput = onToggleTargetInput,
                         onExpectedChange = onExpectedChange,
                         onClearExpected = onClearExpected,
+                        onDismissKeyboard = dismissKeyboard,
                     )
                     RegisterEntryCard(
                         flowType = state.flowType,
@@ -140,15 +172,24 @@ fun CounterScreen(
                 }
             }
         } else {
+            val useCompactHero = isImeVisible && !isExpectedFocused
             Column(modifier = Modifier.fillMaxSize()) {
                 CounterTotalCard(
                     state = state,
                     isExpanded = false,
                     showTargetInput = showTargetInput,
+                    isCompactTypingMode = useCompactHero,
                     onToggleTargetInput = onToggleTargetInput,
                     onExpectedChange = onExpectedChange,
                     onClearExpected = onClearExpected,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    onExpectedFocusChanged = { isExpectedFocused = it },
+                    onDismissKeyboard = dismissKeyboard,
+                    modifier = Modifier
+                        .animateContentSize()
+                        .padding(
+                            horizontal = 14.dp,
+                            vertical = if (useCompactHero) 4.dp else 6.dp,
+                        ),
                 )
                 DenominationList(
                     noteRows = state.noteRows,

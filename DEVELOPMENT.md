@@ -9,9 +9,9 @@ This guide provides exact, step-by-step instructions for setting up a local deve
 | Requirement              | Version / Details                                                                               |
 | :----------------------- | :---------------------------------------------------------------------------------------------- |
 | **OS**                   | macOS (Apple Silicon / Intel), Linux (`x86_64` / `arm64`), or Windows 10/11                     |
-| **JDK**                  | Temurin JDK 17 (managed automatically by `mise.toml`)                                           |
-| **Gradle**               | Latest compatible Gradle 8.x/9.x (managed by `mise.toml` — use `gradle`, not `./gradlew`)       |
-| **Android SDK**          | Platform API 36 (`compileSdk = 36`, `targetSdk = 36`), Build Tools 36.x, Platform-Tools (`adb`) |
+| **JDK**                  | Temurin JDK 21 (managed automatically by `mise.toml`)                                           |
+| **Gradle**               | Gradle 9.3.1 (managed by `mise.toml` — use `gradle`, not `./gradlew`)                           |
+| **Android SDK**          | Platform API 36.1 (`compileSdk = 36.1`, `targetSdk = 36`), Build Tools 36.x, Platform-Tools (`adb`) |
 | **Android CLI**          | Official Google `android` CLI (`https://developer.android.com/tools/agents/android-cli`)        |
 | **mise** _(recommended)_ | Polyglot tool/task runner (`https://mise.jdx.dev`)                                              |
 
@@ -36,7 +36,7 @@ android describe
 
 > **Tip:** Ensure `ANDROID_SDK_ROOT` (or `ANDROID_HOME`) points to your Android SDK directory. **Do not** create a `local.properties` file containing secrets or machine-specific paths that might be accidentally committed.
 
-### 2.2 Install Java 17 & Gradle via `mise`
+### 2.2 Install Java 21 & Gradle via `mise`
 
 ```bash
 # Trust and install the pinned toolchain from mise.toml
@@ -133,8 +133,8 @@ To validate real-world performance against `docs/performance-budgets.md`:
 android profiler
 
 # Analyze APK / AAB download size, DEX methods, and resource footprint
-android analyze real/caisse-v2.4.1-release.apk
-android analyze real/caisse-v2.4.1-release.aab
+android analyze release/caisse-v2.4.1-release.apk
+android analyze release/caisse-v2.4.1-release.aab
 ```
 
 > **Note:** Always profile **release** or **benchmark** builds (`isMinifyEnabled = true`, Baseline Profiles installed via `profileinstaller`) on a real device — never extrapolate release frame times from a debug build.
@@ -180,7 +180,7 @@ export STORE_PASSWORD="<your-keystore-password>"
 export KEY_PASSWORD="<your-key-password>"
 ```
 
-### Step 4: Build & Package Production Artifacts into `./real/`
+### Step 4: Build & Package Production Artifacts into `./release/`
 
 Run the all-in-one packaging task (executes unit tests, Android Lint, signed release APK, signed release AAB, copies the R8 mapping file, and generates `SHA256SUMS.txt`):
 
@@ -197,41 +197,41 @@ gradle :app:testDebugUnitTest :app:lintDebug --console=plain
 # 2. Build signed, R8-minified APK and Play Store AAB
 gradle :app:assembleRelease :app:bundleRelease --console=plain
 
-# 3. Package versioned release artifacts into ./real/
-mkdir -p real
-cp -f app/build/outputs/apk/release/app-release.apk real/caisse-v2.4.1-release.apk
-cp -f app/build/outputs/bundle/release/app-release.aab real/caisse-v2.4.1-release.aab
-cp -f app/build/outputs/mapping/release/mapping.txt real/caisse-v2.4.1-mapping.txt
-(cd real && sha256sum caisse-v2.4.1-release.apk caisse-v2.4.1-release.aab caisse-v2.4.1-mapping.txt > SHA256SUMS.txt)
+# 3. Package versioned release artifacts into ./release/
+mkdir -p release
+cp -f app/build/outputs/apk/release/app-release.apk release/caisse-v2.4.1-release.apk
+cp -f app/build/outputs/bundle/release/app-release.aab release/caisse-v2.4.1-release.aab
+cp -f app/build/outputs/mapping/release/mapping.txt release/caisse-v2.4.1-mapping.txt
+(cd release && sha256sum caisse-v2.4.1-release.apk caisse-v2.4.1-release.aab caisse-v2.4.1-mapping.txt > SHA256SUMS.txt)
 ```
 
 ### Step 5: Verify Production Output & Signature
 
 ```bash
 # Verify SHA-256 checksums
-(cd real && sha256sum -c SHA256SUMS.txt)
+(cd release && sha256sum -c SHA256SUMS.txt)
 
 # Verify APK signature (requires Android SDK build-tools on PATH)
-apksigner verify --verbose --print-certs real/caisse-v2.4.1-release.apk
+apksigner verify --verbose --print-certs release/caisse-v2.4.1-release.apk
 
 # Analyze binary sizes & DEX count with Android CLI
 mise run android-analyze
 ```
 
-### Output Artifacts in `./real/`
+### Output Artifacts in `./release/`
 
-| Artifact                         | Purpose                                                                       |
-| :------------------------------- | :---------------------------------------------------------------------------- |
-| `real/caisse-v2.4.1-release.apk` | Signed, R8-minified universal release APK for direct sideloading / QA         |
-| `real/caisse-v2.4.1-release.aab` | Signed Android App Bundle for Google Play Console upload                      |
-| `real/caisse-v2.4.1-mapping.txt` | R8 deobfuscation mapping file — upload to Play Console for crash stack traces |
-| `real/SHA256SUMS.txt`            | SHA-256 integrity digests for release verification                            |
+| Artifact                            | Purpose                                                                       |
+| :---------------------------------- | :---------------------------------------------------------------------------- |
+| `release/caisse-v2.4.1-release.apk` | Signed, R8-minified universal release APK for direct sideloading / QA         |
+| `release/caisse-v2.4.1-release.aab` | Signed Android App Bundle for Google Play Console upload                      |
+| `release/caisse-v2.4.1-mapping.txt` | R8 deobfuscation mapping file — upload to Play Console for crash stack traces |
+| `release/SHA256SUMS.txt`            | SHA-256 integrity digests for release verification                            |
 
 ---
 
 ## 7. Automated GitHub Actions Releases & In-App Updates
 
-Caisse includes two ready-to-use GitHub Actions workflows (`.github/workflows/ci.yml` and `.github/workflows/release.yml`) and a built-in **App Updates** card in Settings so users can upgrade in place without uninstalling or losing data.
+Caisse includes two ready-to-use GitHub Actions workflows (`.github/workflows/ci.yml` and `.github/workflows/release.yml`) and a built-in **App Updates** card in Settings so users can upgrade in place without uninstalling or losing data. See **[docs/action_release.md](docs/action_release.md)** for the full step-by-step setup and troubleshooting guide.
 
 ### One-Time GitHub Repository Setup
 
