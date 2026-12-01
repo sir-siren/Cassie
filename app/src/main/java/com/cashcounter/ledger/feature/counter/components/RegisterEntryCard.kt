@@ -13,15 +13,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -37,6 +36,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ConnectedActionItem
 import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedActionBar
 import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedButtonGroup
@@ -49,6 +49,9 @@ import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LedgerCard
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.caisseTextFieldColors
+import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
+
+private val Radius8 = RoundedCornerShape(8.dp)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -76,10 +79,23 @@ fun RegisterEntryCard(
     val focusManager = LocalFocusManager.current
     val remarkFocusRequester = remember { FocusRequester() }
 
+    val partyField = rememberCursorSafeTextFieldState(
+        externalValue = partyName,
+        key = "counter_party",
+        sanitize = { it.take(60) },
+        onValueChange = onPartyChange,
+    )
+    val remarkField = rememberCursorSafeTextFieldState(
+        externalValue = remark,
+        key = "counter_remark",
+        sanitize = { it.take(120) },
+        onValueChange = onRemarkChange,
+    )
+
     LedgerCard(
         containerColor = palette.registerContainerBg,
         borderColor = palette.registerContainerBorder,
-        shape = ExpressiveTheme.shapes.extraLarge,
+        shape = Radius8,
         contentPadding = 16.dp,
         modifier = Modifier.testTag("register_entry_card"),
     ) {
@@ -124,7 +140,7 @@ fun RegisterEntryCard(
                         CaisseHaptics.tick(view, hapticsEnabled)
                         onShiftTagChange(tag)
                     },
-                    shape = ExpressiveTheme.shapes.full,
+                    shape = Radius8,
                     color = if (selected) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
@@ -135,7 +151,14 @@ fun RegisterEntryCard(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    border = if (!selected) BorderStroke(0.75.dp, palette.border.copy(alpha = 0.6f)) else null,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                        } else {
+                            palette.border.copy(alpha = 0.6f)
+                        },
+                    ),
                     modifier = Modifier
                         .defaultMinSize(minHeight = 36.dp)
                         .testTag("shift_tag_${tag.name.lowercase()}"),
@@ -160,15 +183,31 @@ fun RegisterEntryCard(
 
         Spacer(modifier = Modifier.height(12.dp))
         OutlinedTextField(
-            value = partyName,
-            onValueChange = onPartyChange,
+            value = partyField.value,
+            onValueChange = partyField.onValueChange,
             label = { Text("Party / Customer (Optional)") },
             singleLine = true,
+            trailingIcon = if (partyField.value.text.isNotEmpty()) {
+                {
+                    IconButton(onClick = {
+                        CaisseHaptics.click(view, hapticsEnabled)
+                        partyField.clear()
+                    }) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Clear party name",
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            } else {
+                null
+            },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(
                 onNext = { runCatching { remarkFocusRequester.requestFocus() } },
             ),
-            shape = ExpressiveTheme.shapes.large,
+            shape = Radius8,
             colors = fieldColors,
             modifier = Modifier
                 .fillMaxWidth()
@@ -176,15 +215,31 @@ fun RegisterEntryCard(
         )
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(
-            value = remark,
-            onValueChange = onRemarkChange,
+            value = remarkField.value,
+            onValueChange = remarkField.onValueChange,
             label = { Text("Remark / Shift Note (Optional)") },
             singleLine = true,
+            trailingIcon = if (remarkField.value.text.isNotEmpty()) {
+                {
+                    IconButton(onClick = {
+                        CaisseHaptics.click(view, hapticsEnabled)
+                        remarkField.clear()
+                    }) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Clear remark",
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            } else {
+                null
+            },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(
                 onDone = { focusManager.clearFocus() },
             ),
-            shape = ExpressiveTheme.shapes.large,
+            shape = Radius8,
             colors = fieldColors,
             modifier = Modifier
                 .fillMaxWidth()
@@ -204,7 +259,7 @@ fun RegisterEntryCard(
                 .fillMaxWidth()
                 .testTag("counter_save_button"),
         ) {
-            Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(19.dp))
+            Icon(CaisseIcons.Save, contentDescription = null, modifier = Modifier.size(19.dp))
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = if (editingRecordId > 0L) "Update Saved Slip" else "Save to History",
@@ -217,7 +272,7 @@ fun RegisterEntryCard(
             items = listOf(
                 ConnectedActionItem(
                     label = "Copy",
-                    icon = Icons.Filled.ContentCopy,
+                    icon = CaisseIcons.ContentCopy,
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     testTag = "counter_copy_button",
@@ -235,7 +290,7 @@ fun RegisterEntryCard(
                 ),
                 ConnectedActionItem(
                     label = "Card",
-                    icon = Icons.Filled.Image,
+                    icon = CaisseIcons.Image,
                     containerColor = palette.notesBadgeBg,
                     contentColor = palette.notesBadgeFg,
                     testTag = "counter_share_image_button",
@@ -244,7 +299,7 @@ fun RegisterEntryCard(
                 ),
                 ConnectedActionItem(
                     label = "PDF",
-                    icon = Icons.Filled.PictureAsPdf,
+                    icon = CaisseIcons.PictureAsPdf,
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     testTag = "counter_export_pdf_button",

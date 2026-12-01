@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,11 +76,12 @@ class SettingsViewModel(
             savedCalculationsTotal = calcTotal,
             updateState = updateState,
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(30_000L),
-        initialValue = SettingsUiState(),
-    )
+    }.flowOn(defaultDispatcher)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(30_000L),
+            initialValue = SettingsUiState(),
+        )
 
     fun setThemeMode(mode: String) {
         viewModelScope.launch {
@@ -196,15 +198,14 @@ class SettingsViewModel(
                     existingCalcKeys.add("${calc.timestamp}|${calc.expression}|${calc.result}")
                 }
 
-                var slipsAdded = 0
-                var calcsAdded = 0
+                val slipsToInsert = ArrayList<CashCountRecord>(decoded.bundle.cashCounts.size)
+                val calcsToInsert = ArrayList<CalculationRecord>(decoded.bundle.calculations.size)
                 var skipped = 0
 
                 for (rec in decoded.bundle.cashCounts) {
                     val key = "${rec.timestamp}|${rec.grandTotal}|${rec.flowType.name}|${rec.partyName}"
                     if (existingSlipKeys.add(key)) {
-                        cashCountRepository.save(rec.copy(id = 0L))
-                        slipsAdded++
+                        slipsToInsert.add(rec.copy(id = 0L))
                     } else {
                         skipped++
                     }
@@ -213,16 +214,22 @@ class SettingsViewModel(
                 for (calc in decoded.bundle.calculations) {
                     val key = "${calc.timestamp}|${calc.expression}|${calc.result}"
                     if (existingCalcKeys.add(key)) {
-                        calculatorHistoryRepository.save(calc.copy(id = 0L))
-                        calcsAdded++
+                        calcsToInsert.add(calc.copy(id = 0L))
                     } else {
                         skipped++
                     }
                 }
 
+                if (slipsToInsert.isNotEmpty()) {
+                    cashCountRepository.saveAll(slipsToInsert)
+                }
+                if (calcsToInsert.isNotEmpty()) {
+                    calculatorHistoryRepository.saveAll(calcsToInsert)
+                }
+
                 BackupRestoreSummary.Restored(
-                    cashSlipsAdded = slipsAdded,
-                    calculationsAdded = calcsAdded,
+                    cashSlipsAdded = slipsToInsert.size,
+                    calculationsAdded = calcsToInsert.size,
                     duplicatesSkipped = skipped,
                 )
             }

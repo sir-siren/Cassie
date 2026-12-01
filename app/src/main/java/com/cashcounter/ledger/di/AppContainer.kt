@@ -23,7 +23,11 @@ import kotlinx.coroutines.withContext
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
+    @Volatile
+    private var cryptoVaultInitialized = false
+
     val cryptoVault: CryptoVault by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        cryptoVaultInitialized = true
         CryptoVault(appContext)
     }
 
@@ -53,6 +57,12 @@ class AppContainer(context: Context) {
 
     suspend fun warmUpInBackground() = withContext(Dispatchers.IO) {
         runCatching { database.openHelper.readableDatabase }
+    }
+
+    fun onMemoryTrim() {
+        if (cryptoVaultInitialized) {
+            cryptoVault.clearCachedKey()
+        }
     }
 
     suspend fun wipeAllEncryptedData() = withContext(Dispatchers.IO) {

@@ -142,6 +142,16 @@ class CaisseUiAndE2eTest {
         composeRule.onNodeWithText("Caisse").assertIsDisplayed()
         composeRule.onNodeWithTag("counter_notes_container").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("currency_status_badge").fetchSemanticsNodes().size)
+        // Verify removed drawer switcher, opening float, and dock tag/step buttons are absent
+        assertEquals(0, composeRule.onAllNodesWithTag("counter_drawer_bar").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("counter_float_toggle").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("counter_dock_step").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("counter_dock_details").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Main Till").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Counter 2").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Float").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("counter_thumb_dock").assertIsDisplayed()
+        composeRule.onNodeWithTag("counter_quick_save_button").assertIsDisplayed()
         assertNoTechnicalStorageJargonDisplayed()
 
         // Enter 50,000 notes of ₹500 -> ₹2,50,00,000
@@ -238,10 +248,15 @@ class CaisseUiAndE2eTest {
 
     @Test
     fun fullEndToEndSmokeTest_onboardingSaveHistoryNoCsvInHistorySettingsCsvAndPdfExports() {
-        // Start as brand new user -> Onboarding must appear with zero technical storage jargon
+        // Start as brand new user -> Onboarding must appear with zero technical storage jargon or 120fps hype
         mountApp(UserSettings(themeMode = "DARK", onboardingCompleted = false))
         composeRule.onNodeWithTag("onboarding_screen").assertIsDisplayed()
         assertNoTechnicalStorageJargonDisplayed()
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithText("fps", substring = true, ignoreCase = true)
+                .fetchSemanticsNodes().size,
+        )
 
         // Walk through 3-step onboarding and verify page 2 also has zero SQLite/encryption text
         composeRule.onNodeWithTag("onboarding_next").performClick()
@@ -255,8 +270,9 @@ class CaisseUiAndE2eTest {
         composeRule.onNodeWithTag("onboarding_get_started").performClick()
         waitForCondition { prefsRepo.state.value.onboardingCompleted }
 
-        // Counter tab -> enter 10 x ₹500 = ₹5,000
-        composeRule.onNodeWithTag("denom_input_N500").performTextInput("10")
+        // Counter tab -> rapid sequential keystrokes must stay in order at end without cursor jumping
+        composeRule.onNodeWithTag("denom_input_N500").performTextInput("1")
+        composeRule.onNodeWithTag("denom_input_N500").performTextInput("0")
         waitForCondition { counterVm.uiState.value.grandTotal == BigInteger.valueOf(5_000L) }
 
         // Scroll to Register Entry, fill party name, and tap Save

@@ -9,6 +9,9 @@ interface CalculatorHistoryRepository {
     fun observeCount(): Flow<Int>
     suspend fun getAllSnapshot(): List<CalculationRecord>
     suspend fun save(record: CalculationRecord): Long
+    suspend fun saveAll(records: List<CalculationRecord>) {
+        for (rec in records) save(rec)
+    }
     suspend fun delete(id: Long)
     suspend fun clearAll()
 }

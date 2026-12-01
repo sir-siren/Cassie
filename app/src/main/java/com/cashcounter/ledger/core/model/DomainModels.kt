@@ -136,15 +136,13 @@ data class CalculationRecord(
     val timestamp: Long = System.currentTimeMillis(),
 )
 
-enum class CashDrawerProfile(val id: String, val label: String) {
-    MAIN("main", "Main Till"),
-    COUNTER_2("counter_2", "Counter 2"),
-    SAFE("safe", "Safe");
-
-    companion object {
-        fun fromId(raw: String): CashDrawerProfile =
-            entries.firstOrNull { it.id.equals(raw.trim(), ignoreCase = true) } ?: MAIN
-    }
+@Immutable
+data class FlowPeriodSummary(
+    val cashIn: BigInteger = BigInteger.ZERO,
+    val cashOut: BigInteger = BigInteger.ZERO,
+    val slipCount: Int = 0,
+) {
+    val net: BigInteger get() = cashIn.subtract(cashOut)
 }
 
 @Immutable
@@ -156,15 +154,11 @@ data class UserSettings(
     val privacyScreenEnabled: Boolean = false,
     val appLockEnabled: Boolean = false,
     val onboardingCompleted: Boolean = false,
-    val openingFloatAmount: String = "",
-    val deductOpeningFloat: Boolean = false,
-    val activeDrawerId: String = CashDrawerProfile.MAIN.id,
 )
 
 @Immutable
 data class DraftSnapshot(
     val counts: Map<String, BigInteger> = emptyMap(),
-    val drawerCounts: Map<String, Map<String, BigInteger>> = emptyMap(),
 )
 
 @Immutable

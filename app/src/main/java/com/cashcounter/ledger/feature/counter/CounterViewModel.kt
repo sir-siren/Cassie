@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.cashcounter.ledger.core.common.CurrencyFormatter
 import com.cashcounter.ledger.core.model.CashCountRecord
-import com.cashcounter.ledger.core.model.CashDrawerProfile
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.DenominationSpec
@@ -24,7 +23,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -50,29 +48,75 @@ class CashCounterViewModel(
     ) { settings, draft ->
         val currency = Currencies.INR
 
-        var notesTotal = BigInteger.ZERO
-        var notesPieces = BigInteger.ZERO
+        var notesTotalLong = 0L
+        var notesPiecesLong = 0L
+        var notesOverflow = false
+        var notesTotalBig = BigInteger.ZERO
+        var notesPiecesBig = BigInteger.ZERO
+
         val noteRows = ArrayList<DenominationRowState>(currency.notes.size)
         for (spec in currency.notes) {
             val qty = draft.counts[spec.id] ?: BigInteger.ZERO
             val row = buildOrReuseRow(spec, qty)
             if (qty.signum() > 0) {
-                notesTotal = notesTotal.add(row.subtotal)
-                notesPieces = notesPieces.add(qty)
+                if (!notesOverflow && qty.bitLength() <= 45 && row.subtotal.bitLength() <= 55) {
+                    val subLong = row.subtotal.toLong()
+                    val qtyLong = qty.toLong()
+                    if (notesTotalLong <= Long.MAX_VALUE - subLong && notesPiecesLong <= Long.MAX_VALUE - qtyLong) {
+                        notesTotalLong += subLong
+                        notesPiecesLong += qtyLong
+                    } else {
+                        notesOverflow = true
+                        notesTotalBig = BigInteger.valueOf(notesTotalLong).add(row.subtotal)
+                        notesPiecesBig = BigInteger.valueOf(notesPiecesLong).add(qty)
+                    }
+                } else {
+                    if (!notesOverflow) {
+                        notesOverflow = true
+                        notesTotalBig = BigInteger.valueOf(notesTotalLong)
+                        notesPiecesBig = BigInteger.valueOf(notesPiecesLong)
+                    }
+                    notesTotalBig = notesTotalBig.add(row.subtotal)
+                    notesPiecesBig = notesPiecesBig.add(qty)
+                }
             }
             noteRows.add(row)
         }
+        val notesTotal = if (notesOverflow) notesTotalBig else BigInteger.valueOf(notesTotalLong)
+        val notesPieces = if (notesOverflow) notesPiecesBig else BigInteger.valueOf(notesPiecesLong)
 
-        var coinsTotal = BigInteger.ZERO
-        var coinsPieces = BigInteger.ZERO
+        var coinsTotalLong = 0L
+        var coinsPiecesLong = 0L
+        var coinsOverflow = false
+        var coinsTotalBig = BigInteger.ZERO
+        var coinsPiecesBig = BigInteger.ZERO
+
         val coinRows = if (settings.showCoins) {
             ArrayList<DenominationRowState>(currency.coins.size).also { list ->
                 for (spec in currency.coins) {
                     val qty = draft.counts[spec.id] ?: BigInteger.ZERO
                     val row = buildOrReuseRow(spec, qty)
                     if (qty.signum() > 0) {
-                        coinsTotal = coinsTotal.add(row.subtotal)
-                        coinsPieces = coinsPieces.add(qty)
+                        if (!coinsOverflow && qty.bitLength() <= 45 && row.subtotal.bitLength() <= 55) {
+                            val subLong = row.subtotal.toLong()
+                            val qtyLong = qty.toLong()
+                            if (coinsTotalLong <= Long.MAX_VALUE - subLong && coinsPiecesLong <= Long.MAX_VALUE - qtyLong) {
+                                coinsTotalLong += subLong
+                                coinsPiecesLong += qtyLong
+                            } else {
+                                coinsOverflow = true
+                                coinsTotalBig = BigInteger.valueOf(coinsTotalLong).add(row.subtotal)
+                                coinsPiecesBig = BigInteger.valueOf(coinsPiecesLong).add(qty)
+                            }
+                        } else {
+                            if (!coinsOverflow) {
+                                coinsOverflow = true
+                                coinsTotalBig = BigInteger.valueOf(coinsTotalLong)
+                                coinsPiecesBig = BigInteger.valueOf(coinsPiecesLong)
+                            }
+                            coinsTotalBig = coinsTotalBig.add(row.subtotal)
+                            coinsPiecesBig = coinsPiecesBig.add(qty)
+                        }
                     }
                     list.add(row)
                 }
@@ -80,6 +124,8 @@ class CashCounterViewModel(
         } else {
             emptyList()
         }
+        val coinsTotal = if (coinsOverflow) coinsTotalBig else BigInteger.valueOf(coinsTotalLong)
+        val coinsPieces = if (coinsOverflow) coinsPiecesBig else BigInteger.valueOf(coinsPiecesLong)
 
         val grandTotal = notesTotal.add(coinsTotal)
         val totalPieces = notesPieces.add(coinsPieces)
@@ -99,31 +145,8 @@ class CashCounterViewModel(
             TillVarianceStatus.SHORTAGE -> "−${CurrencyFormatter.formatWhole((variance ?: BigInteger.ZERO).abs(), currency)}"
         }
 
-        val openingFloatText = filterDigits(settings.openingFloatAmount)
-        val openingFloat = openingFloatText
-            .takeIf { it.isNotEmpty() }
-            ?.let { runCatching { BigInteger(it) }.getOrNull() }
-            ?.takeIf { it.signum() > 0 }
-        val formattedOpeningFloat = openingFloat?.let { CurrencyFormatter.formatWhole(it, currency) }.orEmpty()
-        val netSalesTotal = if (settings.deductOpeningFloat && openingFloat != null) {
-            grandTotal.subtract(openingFloat)
-        } else {
-            null
-        }
-        val formattedNetSalesTotal = netSalesTotal?.let { net ->
-            val prefix = if (net.signum() < 0) "−" else ""
-            "$prefix${CurrencyFormatter.formatWhole(net.abs(), currency)}"
-        }.orEmpty()
-
-        val drawerHasData = CashDrawerProfile.entries.associate { profile ->
-            val map = if (profile == draft.activeDrawer) draft.counts else draft.drawerCounts[profile.id].orEmpty()
-            profile.id to map.values.any { it.signum() > 0 }
-        }
-
         CashCounterUiState(
             settings = settings,
-            activeDrawer = draft.activeDrawer,
-            drawerHasData = drawerHasData,
             noteRows = noteRows,
             coinRows = coinRows,
             flowType = draft.flowType,
@@ -136,12 +159,6 @@ class CashCounterViewModel(
             variance = variance,
             varianceStatus = varianceStatus,
             formattedVariance = formattedVariance,
-            openingFloatText = openingFloatText,
-            openingFloat = openingFloat,
-            formattedOpeningFloat = formattedOpeningFloat,
-            deductOpeningFloat = settings.deductOpeningFloat,
-            netSalesTotal = netSalesTotal,
-            formattedNetSalesTotal = formattedNetSalesTotal,
             noteStepSize = draft.noteStepSize,
             editingRecordId = draft.editingRecordId,
             notesTotal = notesTotal,
@@ -169,7 +186,15 @@ class CashCounterViewModel(
         if (cached != null && cached.count == qty) {
             return cached
         }
-        val subtotal = if (qty.signum() > 0) BigInteger.valueOf(spec.value).multiply(qty) else BigInteger.ZERO
+        val subtotal = if (qty.signum() > 0) {
+            if (qty.bitLength() <= 50) {
+                BigInteger.valueOf(spec.value * qty.toLong())
+            } else {
+                BigInteger.valueOf(spec.value).multiply(qty)
+            }
+        } else {
+            BigInteger.ZERO
+        }
         val fresh = DenominationRowState(
             spec = spec,
             count = qty,
@@ -183,25 +208,10 @@ class CashCounterViewModel(
 
     init {
         viewModelScope.launch {
-            val initialSettings = preferencesRepository.settings.first()
-            val savedDrawer = CashDrawerProfile.fromId(initialSettings.activeDrawerId)
             val snapshot = preferencesRepository.loadDraft()
-            val mergedDrawers = HashMap<String, Map<String, BigInteger>>().apply {
-                putAll(snapshot.drawerCounts)
-                if (snapshot.counts.isNotEmpty() && !containsKey(CashDrawerProfile.MAIN.id)) {
-                    put(CashDrawerProfile.MAIN.id, snapshot.counts)
-                }
-            }
-            draftFlow.update { current ->
-                if (current.counts.isNotEmpty()) {
-                    current.copy(drawerCounts = mergedDrawers + (current.activeDrawer.id to current.counts))
-                } else {
-                    val activeCounts = mergedDrawers[savedDrawer.id].orEmpty()
-                    current.copy(
-                        activeDrawer = savedDrawer,
-                        counts = activeCounts,
-                        drawerCounts = mergedDrawers,
-                    )
+            if (snapshot.counts.isNotEmpty()) {
+                draftFlow.update { current ->
+                    if (current.counts.isNotEmpty()) current else current.copy(counts = snapshot.counts)
                 }
             }
         }
@@ -211,64 +221,8 @@ class CashCounterViewModel(
                 .drop(1)
                 .debounce(350L)
                 .collect { draft ->
-                    preferencesRepository.saveDrawerDraft(draft.activeDrawer.id, draft.counts)
+                    preferencesRepository.saveDraft(draft.counts)
                 }
-        }
-    }
-
-    /**
-     * Switches between cash drawers (`Main Till`, `Counter 2`, `Safe`) while preserving
-     * independent live denomination counts in each drawer.
-     */
-    fun selectDrawer(profile: CashDrawerProfile) {
-        val previous = draftFlow.value
-        if (previous.activeDrawer == profile) return
-        val outgoingDrawerId = previous.activeDrawer.id
-        val outgoingCounts = previous.counts
-
-        draftFlow.update { current ->
-            val updatedMap = HashMap<String, Map<String, BigInteger>>(current.drawerCounts.size + 1).apply {
-                putAll(current.drawerCounts)
-                put(current.activeDrawer.id, current.counts)
-            }
-            val nextCounts = updatedMap[profile.id].orEmpty()
-            current.copy(
-                activeDrawer = profile,
-                counts = nextCounts,
-                drawerCounts = updatedMap,
-                editingRecordId = 0L,
-            )
-        }
-
-        viewModelScope.launch {
-            preferencesRepository.saveDrawerDraft(outgoingDrawerId, outgoingCounts)
-            preferencesRepository.updateSettings { it.copy(activeDrawerId = profile.id) }
-        }
-    }
-
-    fun setOpeningFloat(rawInput: String) {
-        val cleaned = filterDigits(rawInput).take(15)
-        viewModelScope.launch {
-            preferencesRepository.updateSettings { current ->
-                current.copy(
-                    openingFloatAmount = cleaned,
-                    deductOpeningFloat = if (cleaned.isEmpty()) false else current.deductOpeningFloat,
-                )
-            }
-        }
-    }
-
-    fun setDeductOpeningFloat(deduct: Boolean) {
-        viewModelScope.launch {
-            preferencesRepository.updateSettings { it.copy(deductOpeningFloat = deduct) }
-        }
-    }
-
-    fun clearOpeningFloat() {
-        viewModelScope.launch {
-            preferencesRepository.updateSettings {
-                it.copy(openingFloatAmount = "", deductOpeningFloat = false)
-            }
         }
     }
 
@@ -287,10 +241,7 @@ class CashCounterViewModel(
             if (current == parsed) return@update draft
             val updated = HashMap<String, BigInteger>(draft.counts.size + 1).apply { putAll(draft.counts) }
             if (parsed.signum() <= 0) updated.remove(denominationId) else updated[denominationId] = parsed
-            draft.copy(
-                counts = updated,
-                drawerCounts = draft.drawerCounts + (draft.activeDrawer.id to updated),
-            )
+            draft.copy(counts = updated)
         }
     }
 
@@ -307,10 +258,7 @@ class CashCounterViewModel(
             if (current == next) return@update draft
             val updated = HashMap<String, BigInteger>(draft.counts.size + 1).apply { putAll(draft.counts) }
             if (next.signum() <= 0) updated.remove(denominationId) else updated[denominationId] = next
-            draft.copy(
-                counts = updated,
-                drawerCounts = draft.drawerCounts + (draft.activeDrawer.id to updated),
-            )
+            draft.copy(counts = updated)
         }
     }
 
@@ -326,10 +274,7 @@ class CashCounterViewModel(
                 putAll(draft.counts)
                 remove(denominationId)
             }
-            draft.copy(
-                counts = updated,
-                drawerCounts = draft.drawerCounts + (draft.activeDrawer.id to updated),
-            )
+            draft.copy(counts = updated)
         }
     }
 
@@ -379,11 +324,8 @@ class CashCounterViewModel(
 
     fun clearAll() {
         val current = draftFlow.value
-        val updatedDrawers = current.drawerCounts + (current.activeDrawer.id to emptyMap())
         draftFlow.value = CashCounterDraft(
-            activeDrawer = current.activeDrawer,
             counts = emptyMap(),
-            drawerCounts = updatedDrawers,
             flowType = current.flowType,
             noteStepSize = current.noteStepSize,
         )
@@ -391,19 +333,14 @@ class CashCounterViewModel(
 
     fun resetCountsOnly() {
         draftFlow.update { current ->
-            current.copy(
-                counts = emptyMap(),
-                drawerCounts = current.drawerCounts + (current.activeDrawer.id to emptyMap()),
-            )
+            current.copy(counts = emptyMap())
         }
     }
 
     fun loadRecordForEdit(record: CashCountRecord) {
         val current = draftFlow.value
         draftFlow.value = CashCounterDraft(
-            activeDrawer = current.activeDrawer,
             counts = record.counts,
-            drawerCounts = current.drawerCounts + (current.activeDrawer.id to record.counts),
             flowType = record.flowType,
             shiftTag = ShiftTag.fromLabel(record.shiftTag),
             partyName = record.partyName,
@@ -422,11 +359,6 @@ class CashCounterViewModel(
         for (row in state.coinRows) {
             if (row.isActive) activeCounts[row.spec.id] = row.count
         }
-        val drawerNote = if (state.activeDrawer != CashDrawerProfile.MAIN && state.remark.isBlank()) {
-            state.activeDrawer.label
-        } else {
-            state.remark.trim()
-        }
         return CashCountRecord(
             id = state.editingRecordId,
             currencyCode = Currencies.INR.code,
@@ -437,7 +369,7 @@ class CashCounterViewModel(
             flowType = state.flowType,
             shiftTag = state.shiftTag.label,
             partyName = state.partyName.trim(),
-            remark = drawerNote,
+            remark = state.remark.trim(),
             timestamp = System.currentTimeMillis(),
         )
     }

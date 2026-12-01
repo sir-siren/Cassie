@@ -1,7 +1,6 @@
 package com.cashcounter.ledger.feature.counter
 
 import androidx.compose.runtime.Immutable
-import com.cashcounter.ledger.core.model.CashDrawerProfile
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.DenominationSpec
@@ -23,9 +22,7 @@ data class DenominationRowState(
 
 @Immutable
 data class CashCounterDraft(
-    val activeDrawer: CashDrawerProfile = CashDrawerProfile.MAIN,
     val counts: Map<String, BigInteger> = emptyMap(),
-    val drawerCounts: Map<String, Map<String, BigInteger>> = emptyMap(),
     val flowType: CashFlowType = CashFlowType.CASH_IN,
     val shiftTag: ShiftTag = ShiftTag.NONE,
     val partyName: String = "",
@@ -39,8 +36,6 @@ data class CashCounterDraft(
 @Immutable
 data class CashCounterUiState(
     val settings: UserSettings = UserSettings(),
-    val activeDrawer: CashDrawerProfile = CashDrawerProfile.MAIN,
-    val drawerHasData: Map<String, Boolean> = emptyMap(),
     val noteRows: List<DenominationRowState> = defaultNoteRows(),
     val coinRows: List<DenominationRowState> = defaultCoinRows(),
     val flowType: CashFlowType = CashFlowType.CASH_IN,
@@ -53,12 +48,6 @@ data class CashCounterUiState(
     val variance: BigInteger? = null,
     val varianceStatus: TillVarianceStatus = TillVarianceStatus.NONE,
     val formattedVariance: String = "",
-    val openingFloatText: String = "",
-    val openingFloat: BigInteger? = null,
-    val formattedOpeningFloat: String = "",
-    val deductOpeningFloat: Boolean = false,
-    val netSalesTotal: BigInteger? = null,
-    val formattedNetSalesTotal: String = "",
     val noteStepSize: Int = 1,
     val editingRecordId: Long = 0L,
     val notesTotal: BigInteger = BigInteger.ZERO,

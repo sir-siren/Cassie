@@ -24,19 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.InstallMobile
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.SaveAlt
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.Vibration
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -60,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.cashcounter.ledger.BuildConfig
 import com.cashcounter.ledger.R
 import com.cashcounter.ledger.core.designsystem.CaisseBrandMint
+import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.CaisseToggle
 import com.cashcounter.ledger.core.designsystem.ConnectedActionItem
 import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedActionBar
@@ -154,7 +142,7 @@ fun SettingsScreen(
                     contentPadding = 14.dp,
                 ) {
                     SectionHeader(
-                        icon = Icons.Filled.Palette,
+                        icon = CaisseIcons.Palette,
                         title = "Appearance",
                         subtitle = "Light, Dark, or System pastel theme",
                         badgeContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -190,7 +178,7 @@ fun SettingsScreen(
                 ) {
                     val palette = ExpressiveTheme.palette
                     SectionHeader(
-                        icon = Icons.Filled.Payments,
+                        icon = CaisseIcons.PaymentsFilled,
                         title = "Counting & Language",
                         subtitle = "Coins, haptics & amount-in-words",
                         badgeContainerColor = palette.coinsTotalBg,
@@ -203,7 +191,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         SettingsBentoToggleTile(
-                            icon = Icons.Filled.Payments,
+                            icon = CaisseIcons.PaymentsFilled,
                             title = "Show Coins",
                             subtitle = "₹20 down to ₹1",
                             checked = state.settings.showCoins,
@@ -212,7 +200,7 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f),
                         )
                         SettingsBentoToggleTile(
-                            icon = Icons.Filled.Vibration,
+                            icon = CaisseIcons.Vibration,
                             title = "Haptics",
                             subtitle = "Stepper & key taps",
                             checked = state.settings.hapticsEnabled,
@@ -304,7 +292,7 @@ fun SettingsScreen(
                     contentPadding = 14.dp,
                 ) {
                     SectionHeader(
-                        icon = Icons.Filled.Security,
+                        icon = CaisseIcons.Security,
                         title = "Security & Exports",
                         subtitle = "Screen protection, lock & ledger exports",
                         badgeContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
@@ -317,7 +305,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         SettingsBentoToggleTile(
-                            icon = Icons.Filled.VisibilityOff,
+                            icon = CaisseIcons.VisibilityOff,
                             title = "Privacy Screen",
                             subtitle = "Hide in Recents",
                             checked = state.settings.privacyScreenEnabled,
@@ -326,7 +314,7 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f),
                         )
                         SettingsBentoToggleTile(
-                            icon = Icons.Filled.Fingerprint,
+                            icon = CaisseIcons.Fingerprint,
                             title = "App Lock",
                             subtitle = "Biometric / PIN",
                             checked = state.settings.appLockEnabled,
@@ -363,7 +351,7 @@ fun SettingsScreen(
                         items = listOf(
                             ConnectedActionItem(
                                 label = "Backup (.caisse)",
-                                icon = Icons.Filled.SaveAlt,
+                                icon = CaisseIcons.SaveAlt,
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 testTag = "settings_backup_export_button",
@@ -371,7 +359,7 @@ fun SettingsScreen(
                             ),
                             ConnectedActionItem(
                                 label = "Restore Backup",
-                                icon = Icons.Filled.Restore,
+                                icon = CaisseIcons.Restore,
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 testTag = "settings_backup_restore_button",
@@ -392,7 +380,7 @@ fun SettingsScreen(
                             .fillMaxWidth()
                             .testTag("settings_wipe_data_button"),
                     ) {
-                        Icon(Icons.Filled.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(CaisseIcons.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Clear All Saved Data",
@@ -413,7 +401,7 @@ fun SettingsScreen(
             textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             icon = {
                 Icon(
-                    imageVector = Icons.Filled.DeleteForever,
+                    imageVector = CaisseIcons.DeleteForever,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.error,
                 )
@@ -569,7 +557,7 @@ private fun CaisseBrandAndUpdateCard(
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier.testTag("settings_check_updates_button"),
                         ) {
-                            Icon(Icons.Filled.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(CaisseIcons.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Check", style = ExpressiveTheme.typography.labelMediumEmphasized)
                         }
@@ -592,7 +580,7 @@ private fun CaisseBrandAndUpdateCard(
                                 .fillMaxWidth()
                                 .testTag("settings_check_updates_button"),
                         ) {
-                            Icon(Icons.Filled.SystemUpdate, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Icon(CaisseIcons.SystemUpdate, contentDescription = null, modifier = Modifier.size(17.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Check Again", style = ExpressiveTheme.typography.labelLargeEmphasized)
                         }
@@ -682,7 +670,7 @@ private fun CaisseBrandAndUpdateCard(
                                 .fillMaxWidth()
                                 .testTag("settings_download_update_button"),
                         ) {
-                            Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Icon(CaisseIcons.Download, contentDescription = null, modifier = Modifier.size(17.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Download & Update to v${release.versionName}",
@@ -725,7 +713,7 @@ private fun CaisseBrandAndUpdateCard(
                                 .fillMaxWidth()
                                 .testTag("settings_install_update_button"),
                         ) {
-                            Icon(Icons.Filled.InstallMobile, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Icon(CaisseIcons.InstallMobile, contentDescription = null, modifier = Modifier.size(17.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Install v${updateState.release.versionName}",
@@ -750,7 +738,7 @@ private fun CaisseBrandAndUpdateCard(
                                 .fillMaxWidth()
                                 .testTag("settings_check_updates_button"),
                         ) {
-                            Icon(Icons.Filled.SystemUpdate, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Icon(CaisseIcons.SystemUpdate, contentDescription = null, modifier = Modifier.size(17.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Retry Update Check", style = ExpressiveTheme.typography.labelLargeEmphasized)
                         }
@@ -896,7 +884,7 @@ private fun ExportHistoryButtonGroup(
         items = listOf(
             ConnectedActionItem(
                 label = "Cash PDF",
-                icon = Icons.Filled.PictureAsPdf,
+                icon = CaisseIcons.PictureAsPdf,
                 containerColor = cs.primaryContainer,
                 contentColor = cs.onPrimaryContainer,
                 testTag = "settings_export_cash_pdf_button",
@@ -904,7 +892,7 @@ private fun ExportHistoryButtonGroup(
             ),
             ConnectedActionItem(
                 label = "Cash CSV",
-                icon = Icons.Filled.Download,
+                icon = CaisseIcons.Download,
                 containerColor = cs.secondaryContainer,
                 contentColor = cs.onSecondaryContainer,
                 testTag = "settings_export_csv_button",
@@ -912,7 +900,7 @@ private fun ExportHistoryButtonGroup(
             ),
             ConnectedActionItem(
                 label = "Calc PDF",
-                icon = Icons.Filled.PictureAsPdf,
+                icon = CaisseIcons.PictureAsPdf,
                 containerColor = cs.tertiaryContainer,
                 contentColor = cs.onTertiaryContainer,
                 testTag = "settings_export_pdf_button",

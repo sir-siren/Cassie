@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,7 +42,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.withFrameNanos
 import com.cashcounter.ledger.core.designsystem.CaisseBrandMint
+import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.CashLedgerTheme
 import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
@@ -52,6 +52,7 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.ui.BiometricLockController
 import com.cashcounter.ledger.di.AppContainer
+import kotlinx.coroutines.yield
 
 class MainActivity : FragmentActivity() {
 
@@ -89,6 +90,7 @@ class MainActivity : FragmentActivity() {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_STOP) {
                             isUnlocked = false
+                            appContainer.onMemoryTrim()
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
@@ -149,9 +151,12 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            // Warm encrypted database on IO right after first frame resolves so History & Save respond instantly.
+            // Defer SQLCipher warm-up until after the first interactive frame commits on screen
+            // so Cortex-A53 cold-start CPU stays 100% dedicated to first-frame composition & draw.
             LaunchedEffect(loadedSettings != null) {
                 if (loadedSettings != null) {
+                    withFrameNanos { }
+                    yield()
                     appContainer.warmUpInBackground()
                 }
             }
@@ -225,7 +230,7 @@ private fun AppLockOverlay(
             modifier = Modifier.testTag("app_lock_unlock_button"),
         ) {
             Icon(
-                imageVector = Icons.Filled.LockOpen,
+                imageVector = CaisseIcons.LockOpen,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )

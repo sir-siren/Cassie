@@ -1,11 +1,5 @@
 package com.cashcounter.ledger.feature.counter
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -27,14 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.MonetizationOn
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,45 +40,34 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.R
 import com.cashcounter.ledger.core.designsystem.CaisseBrandMint
-import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedButtonGroup
+import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.HapticStyle
-import com.cashcounter.ledger.core.model.CashDrawerProfile
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.ShiftTag
-import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalBottomBarClearance
-import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.WindowSizeTier
 import com.cashcounter.ledger.feature.counter.components.CounterTotalCard
 import com.cashcounter.ledger.feature.counter.components.DenominationSectionContainer
 import com.cashcounter.ledger.feature.counter.components.RegisterEntryCard
-import kotlinx.coroutines.launch
 
 @Composable
 fun CounterScreen(
     state: CashCounterUiState,
     windowTier: WindowSizeTier,
     showTargetInput: Boolean,
-    showFloatInput: Boolean,
     listState: LazyListState,
     onClearAll: () -> Unit,
-    onSelectDrawer: (CashDrawerProfile) -> Unit,
     onToggleTargetInput: () -> Unit,
     onExpectedChange: (String) -> Unit,
     onClearExpected: () -> Unit,
-    onToggleFloatInput: () -> Unit,
-    onOpeningFloatChange: (String) -> Unit,
-    onDeductFloatChange: (Boolean) -> Unit,
-    onClearOpeningFloat: () -> Unit,
     onNoteStepSizeChange: (Int) -> Unit,
     onCountChange: (String, String) -> Unit,
     onStepCount: (String, Int) -> Unit,
@@ -112,9 +88,7 @@ fun CounterScreen(
     val isImeVisible = WindowInsets.ime.getBottom(density) > 0
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val scope = rememberCoroutineScope()
     var isExpectedFocused by remember { mutableStateOf(false) }
-    var isFloatFocused by remember { mutableStateOf(false) }
 
     val dismissKeyboard: () -> Unit = remember(focusManager, keyboardController) {
         {
@@ -123,40 +97,12 @@ fun CounterScreen(
         }
     }
 
-    val cycleStepSize: () -> Unit = remember(state.noteStepSize, onNoteStepSizeChange) {
-        {
-            val options = CashCounterUiState.BUNDLE_STEP_OPTIONS
-            val currentIdx = options.indexOf(state.noteStepSize)
-            val nextPreset = options[(currentIdx + 1) % options.size]
-            onNoteStepSizeChange(nextPreset)
-        }
-    }
-
     Column(modifier = modifier.fillMaxSize()) {
-        AnimatedVisibility(
-            visible = windowTier.isDualPane || !isImeVisible,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                CounterTopBar(
-                    hasValues = state.totalPieces.signum() > 0 || state.expectedAmount != null,
-                    onClearAll = onClearAll,
-                )
-                ExpressiveConnectedButtonGroup(
-                    options = CashDrawerProfile.entries,
-                    selected = state.activeDrawer,
-                    labelOf = { profile ->
-                        val hasOtherData = profile != state.activeDrawer && state.drawerHasData[profile.id] == true
-                        if (hasOtherData) "${profile.label} •" else profile.label
-                    },
-                    onSelect = onSelectDrawer,
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    itemTestTag = { "counter_drawer_${it.id}" },
-                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 4.dp),
-                )
-            }
+        if (windowTier.isDualPane || !isImeVisible) {
+            CounterTopBar(
+                hasValues = state.totalPieces.signum() > 0 || state.expectedAmount != null,
+                onClearAll = onClearAll,
+            )
         }
 
         if (windowTier.isDualPane) {
@@ -194,14 +140,9 @@ fun CounterScreen(
                         state = state,
                         isExpanded = true,
                         showTargetInput = showTargetInput,
-                        showFloatInput = showFloatInput,
                         onToggleTargetInput = onToggleTargetInput,
                         onExpectedChange = onExpectedChange,
                         onClearExpected = onClearExpected,
-                        onToggleFloatInput = onToggleFloatInput,
-                        onOpeningFloatChange = onOpeningFloatChange,
-                        onDeductFloatChange = onDeductFloatChange,
-                        onClearOpeningFloat = onClearOpeningFloat,
                         onDismissKeyboard = dismissKeyboard,
                     )
                     RegisterEntryCard(
@@ -225,27 +166,19 @@ fun CounterScreen(
                 }
             }
         } else {
-            val useCompactHero = isImeVisible && !isExpectedFocused && !isFloatFocused
+            val useCompactHero = isImeVisible && !isExpectedFocused
             Column(modifier = Modifier.fillMaxSize()) {
                 CounterTotalCard(
                     state = state,
                     isExpanded = false,
                     showTargetInput = showTargetInput,
-                    showFloatInput = showFloatInput,
                     isCompactTypingMode = useCompactHero,
                     onToggleTargetInput = onToggleTargetInput,
                     onExpectedChange = onExpectedChange,
                     onClearExpected = onClearExpected,
-                    onToggleFloatInput = onToggleFloatInput,
-                    onOpeningFloatChange = onOpeningFloatChange,
-                    onDeductFloatChange = onDeductFloatChange,
-                    onClearOpeningFloat = onClearOpeningFloat,
                     onExpectedFocusChanged = { isExpectedFocused = it },
-                    onFloatFocusChanged = { isFloatFocused = it },
                     onDismissKeyboard = dismissKeyboard,
-                    modifier = Modifier
-                        .animateContentSize()
-                        .padding(horizontal = 14.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
                 )
                 DenominationList(
                     noteRows = state.noteRows,
@@ -284,23 +217,11 @@ fun CounterScreen(
                         .padding(horizontal = 14.dp),
                 )
 
-                // Thumb-Zone Bottom Command Dock: always reachable with one hand!
-                AnimatedVisibility(
-                    visible = !isImeVisible,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut(),
-                ) {
-                    CounterThumbCommandDock(
-                        stepSize = state.noteStepSize,
+                // Ergonomic single-action Thumb-Zone Save Dock directly above bottom nav bar
+                if (!isImeVisible) {
+                    CounterThumbSaveDock(
                         hasData = state.hasData,
                         isEditing = state.editingRecordId > 0L,
-                        onCycleStep = cycleStepSize,
-                        onJumpToDetails = {
-                            scope.launch {
-                                val footerIndex = if (state.coinRows.isNotEmpty()) 2 else 1
-                                listState.animateScrollToItem(footerIndex)
-                            }
-                        },
                         onSave = onSave,
                     )
                 }
@@ -310,23 +231,17 @@ fun CounterScreen(
 }
 
 /**
- * Ergonomic Thumb-Zone Command Dock anchored directly above the bottom navigation bar.
- * Lets cashiers cycle bundle step size, jump to party/shift details, or save a slip
- * in a single thumb tap from anywhere in the denomination list.
+ * Clean, 100% ergonomic thumb-zone dock anchored directly above the bottom navigation bar.
+ * Full-width 8dp primary action button for effortless one-handed slip saving.
  */
 @Composable
-private fun CounterThumbCommandDock(
-    stepSize: Int,
+private fun CounterThumbSaveDock(
     hasData: Boolean,
     isEditing: Boolean,
-    onCycleStep: () -> Unit,
-    onJumpToDetails: () -> Unit,
     onSave: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
-    val view = LocalView.current
-    val hapticsEnabled = LocalHapticsEnabled.current
 
     Surface(
         color = if (palette.isDark) cs.surfaceContainerLow else cs.surfaceContainerLowest,
@@ -337,90 +252,28 @@ private fun CounterThumbCommandDock(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             HorizontalDivider(thickness = 1.dp, color = palette.border.copy(alpha = 0.55f))
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Surface(
-                    onClick = {
-                        CaisseHaptics.tick(view, hapticsEnabled)
-                        onCycleStep()
-                    },
-                    shape = ExpressiveTheme.shapes.full,
-                    color = palette.notesBadgeBg,
-                    contentColor = palette.notesBadgeFg,
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 46.dp)
-                        .testTag("counter_dock_step_button"),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Tune,
-                            contentDescription = "Cycle step size",
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            text = if (stepSize == 1) "±1" else "+$stepSize",
-                            style = ExpressiveTheme.typography.labelLargeEmphasized,
-                            maxLines = 1,
-                        )
-                    }
-                }
-
-                Surface(
-                    onClick = {
-                        CaisseHaptics.click(view, hapticsEnabled)
-                        onJumpToDetails()
-                    },
-                    shape = ExpressiveTheme.shapes.full,
-                    color = cs.secondaryContainer,
-                    contentColor = cs.onSecondaryContainer,
-                    border = BorderStroke(0.75.dp, palette.border.copy(alpha = 0.55f)),
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 46.dp)
-                        .testTag("counter_dock_details_button"),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.EditNote,
-                            contentDescription = "Add party or shift tag",
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = "Tag",
-                            style = ExpressiveTheme.typography.labelLargeEmphasized,
-                            maxLines = 1,
-                        )
-                    }
-                }
-
                 ExpressiveMorphButton(
                     onClick = onSave,
                     enabled = hasData,
                     containerColor = cs.primary,
                     contentColor = cs.onPrimary,
                     hapticStyle = HapticStyle.CONFIRM,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     modifier = Modifier
-                        .weight(1f)
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
                         .testTag("counter_quick_save_button"),
                 ) {
-                    Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(CaisseIcons.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = if (isEditing) "Update Slip" else "Save Slip",
-                        style = ExpressiveTheme.typography.labelLargeEmphasized,
+                        style = ExpressiveTheme.typography.titleSmallEmphasized,
                         maxLines = 1,
                     )
                 }
@@ -435,14 +288,15 @@ private fun CounterTopBar(
     onClearAll: () -> Unit,
 ) {
     val palette = ExpressiveTheme.palette
+    val radius8 = remember { RoundedCornerShape(8.dp) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 14.dp, top = 8.dp, bottom = 4.dp),
+            .padding(start = 16.dp, end = 14.dp, top = 8.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
-            shape = ExpressiveTheme.shapes.medium,
+            shape = radius8,
             color = CaisseBrandMint,
             border = if (!palette.isDark) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)) else null,
             modifier = Modifier.size(36.dp),
@@ -463,7 +317,7 @@ private fun CounterTopBar(
             modifier = Modifier.weight(1f),
         )
         Surface(
-            shape = ExpressiveTheme.shapes.full,
+            shape = radius8,
             color = if (hasValues) palette.debitContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
             border = BorderStroke(
                 width = 1.dp,
@@ -474,11 +328,11 @@ private fun CounterTopBar(
                 onClick = onClearAll,
                 enabled = hasValues,
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(44.dp)
                     .testTag("counter_clear_button"),
             ) {
                 Icon(
-                    imageVector = Icons.Filled.DeleteSweep,
+                    imageVector = CaisseIcons.DeleteSweep,
                     contentDescription = "Clear all counts",
                     modifier = Modifier.size(20.dp),
                     tint = if (hasValues) {
@@ -513,6 +367,7 @@ private fun DenominationList(
         List(totalRowCount) { FocusRequester() }
     }
     val focusManager = LocalFocusManager.current
+    val onClearFocus: () -> Unit = remember(focusManager) { { focusManager.clearFocus() } }
 
     LazyColumn(
         state = listState,
@@ -525,7 +380,7 @@ private fun DenominationList(
                 title = "NOTES",
                 subtitle = "Banknotes",
                 isCoinsSection = false,
-                icon = Icons.Filled.Payments,
+                icon = CaisseIcons.PaymentsFilled,
                 formattedSectionTotal = formattedNotesTotal,
                 rows = noteRows,
                 stepMagnitude = noteStepSize,
@@ -534,7 +389,7 @@ private fun DenominationList(
                 focusRequesters = focusRequesters,
                 focusOffset = 0,
                 totalFocusCount = totalRowCount,
-                onClearFocus = { focusManager.clearFocus() },
+                onClearFocus = onClearFocus,
                 onCountChange = onCountChange,
                 onStepCount = onStepCount,
                 onClearDenomination = onClearDenomination,
@@ -548,7 +403,7 @@ private fun DenominationList(
                     title = "COINS",
                     subtitle = "Metallic Coins",
                     isCoinsSection = true,
-                    icon = Icons.Filled.MonetizationOn,
+                    icon = CaisseIcons.MonetizationOn,
                     formattedSectionTotal = formattedCoinsTotal,
                     rows = coinRows,
                     stepMagnitude = 1,
@@ -557,7 +412,7 @@ private fun DenominationList(
                     focusRequesters = focusRequesters,
                     focusOffset = noteRows.size,
                     totalFocusCount = totalRowCount,
-                    onClearFocus = { focusManager.clearFocus() },
+                    onClearFocus = onClearFocus,
                     onCountChange = onCountChange,
                     onStepCount = onStepCount,
                     onClearDenomination = onClearDenomination,

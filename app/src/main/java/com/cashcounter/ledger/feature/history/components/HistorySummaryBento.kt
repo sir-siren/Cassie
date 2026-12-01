@@ -10,9 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.CallMade
-import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedButtonGroup
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.ui.AutoSizeAmountText
@@ -125,7 +123,7 @@ fun HistorySummaryBento(
                     FlowMetricTile(
                         label = "CASH IN",
                         amount = state.todayCashInFormatted,
-                        icon = Icons.AutoMirrored.Filled.CallReceived,
+                        icon = CaisseIcons.CallReceived,
                         containerColor = palette.creditContainer,
                         contentColor = palette.onCreditContainer,
                         borderColor = palette.credit.copy(alpha = 0.25f),
@@ -134,7 +132,7 @@ fun HistorySummaryBento(
                     FlowMetricTile(
                         label = "CASH OUT",
                         amount = state.todayCashOutFormatted,
-                        icon = Icons.AutoMirrored.Filled.CallMade,
+                        icon = CaisseIcons.CallMade,
                         containerColor = palette.debitContainer,
                         contentColor = palette.onDebitContainer,
                         borderColor = palette.debit.copy(alpha = 0.25f),

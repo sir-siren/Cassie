@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,15 +24,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -52,8 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cashcounter.ledger.R
 import com.cashcounter.ledger.core.designsystem.CaisseBrandMint
+import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedButtonGroup
-import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveSegmentedListSurface
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
@@ -63,9 +61,11 @@ import com.cashcounter.ledger.core.ui.LedgerCard
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import kotlinx.coroutines.launch
 
+private val Radius8 = RoundedCornerShape(8.dp)
+
 /**
- * First-time expressive onboarding flow for Caisse.
- * Introduces fast cash tallying, private offline storage with CSV & PDF export, and theme/language preferences.
+ * Clean, distraction-free onboarding flow for Caisse.
+ * Pure solid pastel 8dp cards covering cash counting, offline privacy, and theme/language setup.
  */
 @Composable
 fun OnboardingScreen(
@@ -95,7 +95,7 @@ fun OnboardingScreen(
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Top bar with brand chip + Skip
+            // Top bar with crisp brand mark + Skip
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -104,14 +104,14 @@ fun OnboardingScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Surface(
-                    shape = ExpressiveTheme.shapes.full,
+                    shape = Radius8,
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.ic_caisse_logo),
@@ -130,7 +130,9 @@ fun OnboardingScreen(
                         CaisseHaptics.click(view, hapticsEnabled)
                         onComplete()
                     },
-                    modifier = Modifier.testTag("onboarding_skip"),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 44.dp)
+                        .testTag("onboarding_skip"),
                 ) {
                     Text(
                         text = "Skip",
@@ -159,11 +161,11 @@ fun OnboardingScreen(
                 }
             }
 
-            // Expressive Pill Page Indicators
+            // Clean 8dp Bar Page Indicators
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(vertical = 12.dp),
+                modifier = Modifier.padding(vertical = 14.dp),
             ) {
                 repeat(3) { idx ->
                     val isCurrent = pagerState.currentPage == idx
@@ -182,11 +184,11 @@ fun OnboardingScreen(
                         label = "onboard_dot_c_$idx",
                     )
                     Surface(
-                        shape = ExpressiveTheme.shapes.full,
+                        shape = Radius8,
                         color = color,
                         modifier = Modifier
                             .width(width)
-                            .height(8.dp),
+                            .height(6.dp),
                     ) {}
                 }
             }
@@ -211,6 +213,7 @@ fun OnboardingScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 560.dp)
+                    .defaultMinSize(minHeight = 52.dp)
                     .testTag(if (isLastPage) "onboarding_get_started" else "onboarding_next"),
             ) {
                 Text(
@@ -235,59 +238,63 @@ private fun OnboardingCounterPage() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Surface(
-            shape = ExpressiveTheme.shapes.asymmetricHero,
+            shape = Radius8,
             color = palette.heroCardBg,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (palette.isDark) 0.28f else 0.20f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 26.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                ExpressiveCookieBadge(
-                    containerColor = CaisseBrandMint,
-                    shape = ExpressiveTheme.shapes.cookie12,
-                    modifier = Modifier.size(84.dp),
+                Surface(
+                    color = CaisseBrandMint,
+                    shape = Radius8,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
+                    modifier = Modifier.size(72.dp),
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_caisse_logo),
-                        contentDescription = "Caisse brand icon",
-                        modifier = Modifier.size(50.dp),
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_caisse_logo),
+                            contentDescription = "Caisse brand icon",
+                            modifier = Modifier.size(44.dp),
+                        )
+                    }
                 }
                 Text(
-                    text = "Count INR Cash at 120fps",
+                    text = "Fast, Clear Cash Counting",
                     style = ExpressiveTheme.typography.editorialHeadlineItalic,
                     color = palette.heroAmountColor,
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = "Built for active Indian notes (₹500 down to ₹1 coins) with auto-sizing crore totals that never clip.",
+                    text = "Count Indian notes and coins with instant totals and amount in words.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.heroCardFg.copy(alpha = 0.88f),
                     textAlign = TextAlign.Center,
                 )
             }
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
         FeatureHighlightRow(
-            icon = Icons.Filled.TouchApp,
-            title = "Press-and-Hold Steppers",
-            subtitle = "Tap for ±1 or press and hold to ramp smoothly through large note bundles.",
+            icon = CaisseIcons.TouchApp,
+            title = "Quick Bundle Steps",
+            subtitle = "Switch between ±1, +10, +50, and +100 or type any count directly.",
             badgeBg = MaterialTheme.colorScheme.secondaryContainer,
             badgeFg = MaterialTheme.colorScheme.onSecondaryContainer,
         )
         Spacer(modifier = Modifier.height(10.dp))
         FeatureHighlightRow(
-            icon = Icons.Filled.Payments,
-            title = "One-Tap Row Clear & Quick GST",
-            subtitle = "Reset any single denomination instantly or compute +18% GST in the built-in Calculator.",
+            icon = CaisseIcons.PaymentsFilled,
+            title = "Built-in Cash Calculator",
+            subtitle = "Compute totals or +18% GST and send amounts straight to your till target.",
             badgeBg = MaterialTheme.colorScheme.tertiaryContainer,
             badgeFg = MaterialTheme.colorScheme.onTertiaryContainer,
         )
@@ -299,41 +306,46 @@ private fun OnboardingPrivacyPage() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        ExpressiveCookieBadge(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            shape = ExpressiveTheme.shapes.cookie12,
-            modifier = Modifier.size(92.dp),
+        Surface(
+            color = MaterialTheme.colorScheme.tertiaryContainer,
+            shape = Radius8,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f)),
+            modifier = Modifier.size(76.dp),
         ) {
-            Icon(
-                imageVector = Icons.Filled.Lock,
-                contentDescription = "Private register storage",
-                tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.size(40.dp),
-            )
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Filled.Lock,
+                    contentDescription = "Private register storage",
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.size(34.dp),
+                )
+            }
         }
         Spacer(modifier = Modifier.height(20.dp))
         Text(
-            text = "Private On-Device Register",
+            text = "Private & Offline",
             style = ExpressiveTheme.typography.editorialHeadlineItalic,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Every register slip and calculation stays right on your device — no accounts, no cloud uploads, and zero tracking.",
+            text = "Every cash slip and calculation stays right on your phone — no accounts, no cloud uploads, and no ads.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 8.dp),
         )
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(22.dp))
         FeatureHighlightRow(
-            icon = Icons.Filled.Download,
+            icon = CaisseIcons.Download,
             title = "CSV & PDF Exports",
-            subtitle = "Export cash slips to CSV or your calculation tape to a formatted PDF anytime.",
+            subtitle = "Export cash slips to CSV or formatted PDFs whenever you need them.",
             badgeBg = ExpressiveTheme.palette.coinsTotalBg,
             badgeFg = ExpressiveTheme.palette.coinsTotalFg,
         )
@@ -350,23 +362,27 @@ private fun OnboardingPersonalizePage(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        ExpressiveCookieBadge(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            shape = ExpressiveTheme.shapes.cookie12,
-            modifier = Modifier.size(76.dp),
+        Surface(
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            shape = Radius8,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
+            modifier = Modifier.size(68.dp),
         ) {
-            Icon(
-                imageVector = Icons.Filled.Palette,
-                contentDescription = "Personalize Caisse",
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.size(34.dp),
-            )
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = CaisseIcons.Palette,
+                    contentDescription = "Personalize Caisse",
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(30.dp),
+                )
+            }
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
         Text(
             text = "Make Caisse Yours",
             style = ExpressiveTheme.typography.editorialHeadlineItalic,
@@ -375,7 +391,7 @@ private fun OnboardingPersonalizePage(
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Pick your preferred theme and amount-in-words language. You can change these anytime in Settings.",
+            text = "Choose your theme and amount-in-words language. You can change these anytime in Settings.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -384,7 +400,7 @@ private fun OnboardingPersonalizePage(
 
         LedgerCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = ExpressiveTheme.shapes.extraLarge,
+            shape = Radius8,
             contentPadding = 16.dp,
         ) {
             Text(
@@ -416,7 +432,7 @@ private fun OnboardingPersonalizePage(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 WordsLanguage.entries.forEachIndexed { idx, lang ->
                     val selected = wordsLanguage == lang
                     ExpressiveSegmentedListSurface(
@@ -433,7 +449,7 @@ private fun OnboardingPersonalizePage(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -476,7 +492,7 @@ private fun FeatureHighlightRow(
 ) {
     LedgerCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = ExpressiveTheme.shapes.largeIncreased,
+        shape = Radius8,
         contentPadding = 14.dp,
     ) {
         Row(
@@ -484,7 +500,7 @@ private fun FeatureHighlightRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Surface(
-                shape = ExpressiveTheme.shapes.medium,
+                shape = Radius8,
                 color = badgeBg,
                 modifier = Modifier.size(42.dp),
             ) {
@@ -497,7 +513,10 @@ private fun FeatureHighlightRow(
                     )
                 }
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
                     text = title,
                     style = ExpressiveTheme.typography.titleSmallEmphasized,

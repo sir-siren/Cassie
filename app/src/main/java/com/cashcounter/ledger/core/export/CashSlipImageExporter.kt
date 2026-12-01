@@ -36,7 +36,6 @@ object CashSlipImageExporter {
     fun renderBitmap(
         record: CashCountRecord,
         wordsLanguage: WordsLanguage,
-        openingFloat: BigInteger? = null,
     ): Bitmap {
         val currency = Currencies.INR
         val activeRows = currency.denominations.mapNotNull { spec ->
@@ -54,13 +53,11 @@ object CashSlipImageExporter {
 
         val words = NumberToWordsConverter.convert(record.grandTotal, currency, wordsLanguage)
         val hasMeta = record.partyName.isNotBlank() || record.remark.isNotBlank() || record.shiftTag.isNotBlank()
-        val hasFloat = openingFloat != null && openingFloat.signum() > 0
 
         val rowHeight = 64f
         val tableHeight = 64f + (activeRows.size.coerceAtLeast(1) * rowHeight)
         val metaHeight = if (hasMeta) 92f else 0f
-        val floatHeight = if (hasFloat) 96f else 0f
-        val totalHeight = (OUTER_PAD * 2f + 220f + metaHeight + tableHeight + 210f + floatHeight + 90f)
+        val totalHeight = (OUTER_PAD * 2f + 220f + metaHeight + tableHeight + 210f + 90f)
             .toInt()
             .coerceIn(720, 3200)
 
@@ -90,10 +87,6 @@ object CashSlipImageExporter {
         }
         val tableHeaderBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(241, 244, 247)
-            style = Paint.Style.FILL
-        }
-        val floatBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(242, 243, 252) // Solid pastel lavender
             style = Paint.Style.FILL
         }
         val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -191,26 +184,6 @@ object CashSlipImageExporter {
         canvas.drawText(words.take(68), left + 28f, y + 152f, mutedPaint)
         y += 200f
 
-        if (openingFloat != null && openingFloat.signum() > 0) {
-            val netSales = record.grandTotal.subtract(openingFloat)
-            val floatRect = RectF(left, y, right, y + 76f)
-            canvas.drawRoundRect(floatRect, CORNER, CORNER, floatBg)
-            canvas.drawText(
-                "Float: ${CurrencyFormatter.formatWhole(openingFloat, currency)}",
-                left + 24f,
-                y + 47f,
-                bodyPaint,
-            )
-            val netPrefix = if (netSales.signum() < 0) "−" else ""
-            canvas.drawText(
-                "Net Sales: $netPrefix${CurrencyFormatter.formatWhole(netSales.abs(), currency)}",
-                right - 24f,
-                y + 47f,
-                amountRightPaint,
-            )
-            y += 98f
-        }
-
         // Denomination table
         val tableHeaderRect = RectF(left, y, right, y + 54f)
         canvas.drawRoundRect(tableHeaderRect, 12f, 12f, tableHeaderBg)
@@ -245,14 +218,13 @@ object CashSlipImageExporter {
         context: Context,
         record: CashCountRecord,
         wordsLanguage: WordsLanguage,
-        openingFloat: BigInteger? = null,
     ): Boolean {
         val exportsDir = File(context.cacheDir, EXPORTS_DIR).apply { mkdirs() }
         val targetFile = File(exportsDir, SLIP_FILE_NAME)
         val canonicalDir = exportsDir.canonicalPath + File.separator
         if (!targetFile.canonicalPath.startsWith(canonicalDir)) return false
 
-        val bitmap = renderBitmap(record, wordsLanguage, openingFloat)
+        val bitmap = renderBitmap(record, wordsLanguage)
         return try {
             FileOutputStream(targetFile).use { out ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)

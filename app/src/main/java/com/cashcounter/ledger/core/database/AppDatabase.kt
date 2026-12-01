@@ -76,12 +76,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        fun runAnalyze(db: AppDatabase) {
+            runCatching {
+                db.openHelper.writableDatabase.execSQL("ANALYZE")
+            }
+        }
+
         private object PerformancePragmaCallback : Callback() {
             override fun onOpen(db: SupportSQLiteDatabase) {
                 super.onOpen(db)
                 runCatching {
                     db.query("PRAGMA synchronous = NORMAL;").close()
-                    db.query("PRAGMA cache_size = -4000;").close()
+                    // Cap SQLite page cache at ~2 MB so 1 GB-2 GB RAM Android 7 devices avoid GC/LMK pressure.
+                    db.query("PRAGMA cache_size = -2000;").close()
                     db.query("PRAGMA temp_store = MEMORY;").close()
                 }
             }

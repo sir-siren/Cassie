@@ -1,10 +1,5 @@
 package com.cashcounter.ledger.feature.counter.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,7 +20,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -52,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveRepeatStepperButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveSegmentedListSurface
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
@@ -60,8 +55,12 @@ import com.cashcounter.ledger.core.ui.AutoSizeAmountText
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.denominationAccentColor
+import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
+import com.cashcounter.ledger.core.ui.sanitizeDenominationDigits
 import com.cashcounter.ledger.feature.counter.CashCounterUiState
 import com.cashcounter.ledger.feature.counter.DenominationRowState
+
+private val Radius8 = RoundedCornerShape(8.dp)
 
 /**
  * Ergonomic Color-Coded Denomination Section Container:
@@ -103,7 +102,7 @@ fun DenominationSectionContainer(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = ExpressiveTheme.shapes.extraLarge,
+        shape = Radius8,
         color = sectionBg,
         border = BorderStroke(
             width = if (hasActive) 1.5.dp else 1.dp,
@@ -113,8 +112,8 @@ fun DenominationSectionContainer(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             // Compact Section Header + Live Section Total Pill
             Row(
@@ -129,7 +128,7 @@ fun DenominationSectionContainer(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = Radius8,
                         color = badgeBg,
                         modifier = Modifier.size(30.dp),
                     ) {
@@ -160,7 +159,7 @@ fun DenominationSectionContainer(
                 }
 
                 Surface(
-                    shape = ExpressiveTheme.shapes.full,
+                    shape = Radius8,
                     color = if (hasActive) totalBg else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = if (palette.isDark) 0.35f else 0.85f),
                     border = BorderStroke(1.dp, if (hasActive) sectionAccent.copy(alpha = 0.45f) else sectionBorder.copy(alpha = 0.7f)),
                 ) {
@@ -183,9 +182,9 @@ fun DenominationSectionContainer(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                        .padding(horizontal = 2.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
                         text = "STEP",
@@ -199,7 +198,7 @@ fun DenominationSectionContainer(
                                 CaisseHaptics.tick(view, hapticsEnabled)
                                 onStepMagnitudeChange(preset)
                             },
-                            shape = ExpressiveTheme.shapes.full,
+                            shape = Radius8,
                             color = if (selected) {
                                 badgeBg
                             } else {
@@ -210,14 +209,17 @@ fun DenominationSectionContainer(
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            border = if (!selected) BorderStroke(0.75.dp, sectionBorder.copy(alpha = 0.7f)) else null,
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (selected) sectionAccent.copy(alpha = 0.4f) else sectionBorder.copy(alpha = 0.65f),
+                            ),
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = 34.dp)
+                                .defaultMinSize(minHeight = 36.dp)
                                 .testTag("notes_bundle_$preset"),
                         ) {
                             Box(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -294,31 +296,42 @@ fun DenominationRow(
     val palette = ExpressiveTheme.palette
     val accent = remember(spec.value, spec.isCoin) { denominationAccentColor(spec.value, spec.isCoin) }
 
-    val handleCountChange: (String) -> Unit = remember(spec.id, row.countText, onCountChange, view, hapticsEnabled) {
+    val handleCountChange: (String) -> Unit = remember(spec.id, onCountChange, view, hapticsEnabled) {
         { value ->
-            if (value.length > row.countText.length) {
-                CaisseHaptics.stepAdd(view, hapticsEnabled)
-            } else if (value.length < row.countText.length) {
-                CaisseHaptics.stepSubtract(view, hapticsEnabled)
-            }
             onCountChange(spec.id, value)
         }
     }
+    val textFieldState = rememberCursorSafeTextFieldState(
+        externalValue = row.countText,
+        key = spec.id,
+        sanitize = ::sanitizeDenominationDigits,
+        onValueChange = { next ->
+            if (next.length > row.countText.length) {
+                CaisseHaptics.stepAdd(view, hapticsEnabled)
+            } else if (next.length < row.countText.length) {
+                CaisseHaptics.stepSubtract(view, hapticsEnabled)
+            }
+            handleCountChange(next)
+        },
+    )
+    val localText = textFieldState.value.text
+
     val handleStep: (Int) -> Unit = remember(spec.id, onStepCount) {
         { delta -> onStepCount(spec.id, delta) }
     }
-    val handleClear: () -> Unit = remember(spec.id, onClear, view, hapticsEnabled) {
+    val handleClear: () -> Unit = remember(spec.id, onClear, view, hapticsEnabled, textFieldState) {
         {
             CaisseHaptics.click(view, hapticsEnabled)
+            textFieldState.clear()
             onClear(spec.id)
         }
     }
 
-    val inputFontSize = remember(row.countText.length) {
+    val inputFontSize = remember(localText.length) {
         when {
-            row.countText.length >= 11 -> 11.sp
-            row.countText.length >= 8 -> 13.sp
-            row.countText.length >= 5 -> 15.sp
+            localText.length >= 11 -> 11.sp
+            localText.length >= 8 -> 13.sp
+            localText.length >= 5 -> 15.sp
             else -> 17.sp
         }
     }
@@ -359,7 +372,7 @@ fun DenominationRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = Radius8,
                         color = accent,
                         modifier = Modifier.defaultMinSize(minWidth = 64.dp),
                     ) {
@@ -390,19 +403,15 @@ fun DenominationRow(
                         }
                     }
 
-                    AnimatedVisibility(
-                        visible = isActive,
-                        enter = scaleIn(ExpressiveTheme.motion.fastSpatialSpec()) + fadeIn(ExpressiveTheme.motion.fastEffectsSpec()),
-                        exit = scaleOut(ExpressiveTheme.motion.fastSpatialSpec()) + fadeOut(ExpressiveTheme.motion.fastEffectsSpec()),
-                    ) {
+                    if (isActive || localText.isNotEmpty()) {
                         Surface(
                             onClick = handleClear,
-                            shape = ExpressiveTheme.shapes.full,
+                            shape = Radius8,
                             color = palette.debitContainer,
                             contentColor = palette.onDebitContainer,
-                            border = BorderStroke(0.75.dp, palette.debit.copy(alpha = 0.28f)),
+                            border = BorderStroke(1.dp, palette.debit.copy(alpha = 0.28f)),
                             modifier = Modifier
-                                .size(26.dp)
+                                .size(28.dp)
                                 .testTag("denom_clear_${spec.id}"),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -440,7 +449,7 @@ fun DenominationRow(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 ExpressiveRepeatStepperButton(
-                    icon = Icons.Filled.Remove,
+                    icon = CaisseIcons.Remove,
                     contentDescription = "Decrease ₹${spec.label} ${spec.displayKind} count",
                     enabled = isActive,
                     stepSign = -1,
@@ -452,7 +461,7 @@ fun DenominationRow(
                 )
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = Radius8,
                     color = if (isActive || isFocused) {
                         sectionTotalBg.copy(alpha = if (palette.isDark) 0.42f else 0.55f)
                     } else {
@@ -467,18 +476,22 @@ fun DenominationRow(
                         },
                     ),
                     modifier = Modifier
-                        .width(if (row.countText.length >= 6) 92.dp else 72.dp)
+                        .width(if (localText.length >= 6) 90.dp else 74.dp)
                         .height(46.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         val baseInputMod = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 6.dp)
-                            .onFocusChanged { isFocused = it.isFocused }
+                            .onFocusChanged { focusState ->
+                                val gained = focusState.isFocused && !isFocused
+                                isFocused = focusState.isFocused
+                                if (gained) textFieldState.moveCursorToEnd()
+                            }
                             .testTag("denom_input_${spec.id}")
                         BasicTextField(
-                            value = row.countText,
-                            onValueChange = handleCountChange,
+                            value = textFieldState.value,
+                            onValueChange = textFieldState.onValueChange,
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Number,
@@ -507,7 +520,7 @@ fun DenominationRow(
                                     modifier = Modifier.fillMaxWidth(),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    if (row.countText.isEmpty() && !isFocused) {
+                                    if (localText.isEmpty() && !isFocused) {
                                         Text(
                                             text = "0",
                                             style = ExpressiveTheme.typography.numericTitle.copy(

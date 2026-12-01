@@ -19,10 +19,6 @@ class DataStorePreferencesRepository(
         store.saveDraft(counts)
     }
 
-    override suspend fun saveDrawerDraft(drawerId: String, counts: Map<String, BigInteger>) {
-        store.saveDrawerDraft(drawerId, counts)
-    }
-
     override suspend fun clearDraft() {
         store.clearDraft()
     }

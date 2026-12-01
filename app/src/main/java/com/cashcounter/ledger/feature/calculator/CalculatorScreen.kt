@@ -1,7 +1,5 @@
 package com.cashcounter.ledger.feature.calculator
 
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,19 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Backspace
-import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.ClearAll
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Percent
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -46,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cashcounter.ledger.core.common.DateFormatter
+import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveCalcKey
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveSegmentedListSurface
@@ -72,6 +59,7 @@ import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.WindowSizeTier
 
 private val Radius8 = RoundedCornerShape(8.dp)
+private val TopRadius8 = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
 
 /**
  * Pure Ergonomic Pastel Calculator Screen:
@@ -154,7 +142,7 @@ fun CalculatorScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.History,
+                            imageVector = CaisseIcons.History,
                             contentDescription = "Open calculation tape",
                             modifier = Modifier.size(16.dp),
                         )
@@ -353,11 +341,7 @@ private fun CalculatorReadoutDeck(
                     .height(22.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) {
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = state.livePreview.isNotEmpty(),
-                    enter = fadeIn(ExpressiveTheme.motion.fastEffectsSpec()),
-                    exit = fadeOut(ExpressiveTheme.motion.fastEffectsSpec()),
-                ) {
+                if (state.livePreview.isNotEmpty()) {
                     Text(
                         text = state.livePreview,
                         style = ExpressiveTheme.typography.numericHeadline.copy(fontSize = 18.sp),
@@ -383,7 +367,7 @@ private fun CalculatorReadoutDeck(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ReadoutActionButton(
-                    icon = Icons.Filled.Flag,
+                    icon = CaisseIcons.Flag,
                     label = "Set Target",
                     enabled = hasValue,
                     containerColor = palette.heroBadgeBg,
@@ -398,7 +382,7 @@ private fun CalculatorReadoutDeck(
                         .testTag("calc_send_to_counter_button"),
                 )
                 ReadoutActionButton(
-                    icon = Icons.Filled.ContentCopy,
+                    icon = CaisseIcons.ContentCopy,
                     label = "Copy",
                     enabled = hasValue,
                     containerColor = palette.heroPillBg,
@@ -476,7 +460,7 @@ private fun CalculatorQuickActionsRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         QuickActionTile(
-            icon = Icons.Filled.ClearAll,
+            icon = CaisseIcons.ClearAll,
             label = "Clear",
             containerColor = palette.debitContainer,
             contentColor = palette.onDebitContainer,
@@ -488,7 +472,7 @@ private fun CalculatorQuickActionsRow(
                 .testTag("calc_quick_clear_all"),
         )
         QuickActionTile(
-            icon = Icons.Filled.RestartAlt,
+            icon = CaisseIcons.RestartAlt,
             label = "Reset",
             containerColor = cs.secondaryContainer,
             contentColor = cs.onSecondaryContainer,
@@ -500,7 +484,7 @@ private fun CalculatorQuickActionsRow(
                 .testTag("calc_quick_reset_counts"),
         )
         QuickActionTile(
-            icon = Icons.Filled.Percent,
+            icon = CaisseIcons.Percent,
             label = "+18% GST",
             enabled = hasValue,
             containerColor = cs.primaryContainer,
@@ -513,7 +497,7 @@ private fun CalculatorQuickActionsRow(
                 .testTag("calc_quick_gst"),
         )
         QuickActionTile(
-            icon = Icons.Filled.AutoFixHigh,
+            icon = CaisseIcons.AutoFixHigh,
             label = "Round ₹",
             enabled = hasValue,
             containerColor = cs.tertiaryContainer,
@@ -644,7 +628,7 @@ private fun CalculatorKeypad(
                     .testTag("calc_key_backspace"),
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Backspace,
+                    imageVector = CaisseIcons.Backspace,
                     contentDescription = "Backspace",
                     modifier = Modifier.size(22.dp),
                 )
@@ -770,7 +754,7 @@ private fun CalculationTapeSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
+        shape = TopRadius8,
     ) {
         CalculationTapeContent(
             records = records,
@@ -835,7 +819,7 @@ private fun CalculationTapeContent(
 
         if (records.isEmpty()) {
             EmptyStateBox(
-                icon = Icons.Filled.Calculate,
+                icon = CaisseIcons.CalculateFilled,
                 title = "Tape is Empty",
                 subtitle = "Press = on any calculation to save it to your calculation tape.",
                 modifier = Modifier.weight(1f),
@@ -883,8 +867,11 @@ private fun CalculationTapeContent(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                val formattedStamp = remember(item.id, item.timestamp) {
+                                    DateFormatter.formatDateTime(item.timestamp)
+                                }
                                 Text(
-                                    text = DateFormatter.formatDateTime(item.timestamp),
+                                    text = formattedStamp,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = cs.onSurfaceVariant.copy(alpha = 0.8f),
                                 )
@@ -896,7 +883,7 @@ private fun CalculationTapeContent(
                                 },
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.DeleteOutline,
+                                    imageVector = CaisseIcons.DeleteOutline,
                                     contentDescription = "Delete calculation",
                                     tint = cs.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
@@ -927,7 +914,7 @@ private fun CalculationTapeContent(
                         .testTag("calc_export_pdf_button"),
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.PictureAsPdf,
+                        imageVector = CaisseIcons.PictureAsPdf,
                         contentDescription = "Export calculation history to PDF",
                         modifier = Modifier.size(17.dp),
                     )
@@ -949,7 +936,7 @@ private fun CalculationTapeContent(
                         .testTag("calc_clear_tape_button"),
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.DeleteSweep,
+                        imageVector = CaisseIcons.DeleteSweep,
                         contentDescription = "Clear calculation tape",
                         modifier = Modifier.size(17.dp),
                     )

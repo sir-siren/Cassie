@@ -25,6 +25,7 @@ data class DailyFlowPoint(
 data class HistoryItemDisplay(
     val record: CashCountRecord,
     val formattedAmount: String,
+    val formattedPieces: String,
     val formattedTime: String,
     val displayTitle: String,
     val displaySubtitle: String?,

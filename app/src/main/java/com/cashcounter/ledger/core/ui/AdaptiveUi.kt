@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
@@ -23,14 +24,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -42,7 +52,6 @@ import com.cashcounter.ledger.core.designsystem.Coin1Swatch
 import com.cashcounter.ledger.core.designsystem.Coin20Swatch
 import com.cashcounter.ledger.core.designsystem.Coin2Swatch
 import com.cashcounter.ledger.core.designsystem.Coin5Swatch
-import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.GoogleSansFlexNumeric
 import com.cashcounter.ledger.core.designsystem.LocalLedgerPalette
@@ -52,6 +61,8 @@ import com.cashcounter.ledger.core.designsystem.Note200Swatch
 import com.cashcounter.ledger.core.designsystem.Note20Swatch
 import com.cashcounter.ledger.core.designsystem.Note500Swatch
 import com.cashcounter.ledger.core.designsystem.Note50Swatch
+
+private val Radius8 = RoundedCornerShape(8.dp)
 
 /**
  * Optional extra bottom clearance for scrollable lists when docked overlays are used.
@@ -76,12 +87,140 @@ enum class WindowSizeTier {
     }
 }
 
+/**
+ * Synchronous, cursor-safe [TextFieldValue] controller that eliminates Compose's async
+ * StateFlow cursor-jumping bug across all text inputs (numeric, party, remark, search).
+ */
+@Stable
+class CursorSafeTextFieldState(
+    val value: TextFieldValue,
+    val onValueChange: (TextFieldValue) -> Unit,
+    val moveCursorToEnd: () -> Unit,
+    val clear: () -> Unit,
+)
+
+fun filterAsciiDigits(raw: String): String = buildString(raw.length) {
+    for (ch in raw) {
+        if (ch in '0'..'9') append(ch)
+    }
+}
+
+fun sanitizeDenominationDigits(raw: String): String {
+    val digits = filterAsciiDigits(raw)
+    if (digits.isEmpty()) return ""
+    var firstNonZero = 0
+    while (firstNonZero < digits.length && digits[firstNonZero] == '0') {
+        firstNonZero++
+    }
+    return if (firstNonZero >= digits.length) "" else digits.substring(firstNonZero)
+}
+
+@Composable
+fun rememberCursorSafeTextFieldState(
+    externalValue: String,
+    key: Any = Unit,
+    sanitize: ((String) -> String)? = null,
+    onValueChange: (String) -> Unit,
+): CursorSafeTextFieldState {
+    var localValue by remember(key) {
+        mutableStateOf(
+            TextFieldValue(
+                text = externalValue,
+                selection = TextRange(externalValue.length),
+            ),
+        )
+    }
+    val pendingEchoes = remember(key) { ArrayDeque<String>() }
+    var lastObservedExternal by remember(key) { mutableStateOf(externalValue) }
+
+    LaunchedEffect(key, externalValue) {
+        if (externalValue == lastObservedExternal) return@LaunchedEffect
+        lastObservedExternal = externalValue
+
+        val echoIdx = pendingEchoes.indexOf(externalValue)
+        if (echoIdx >= 0) {
+            repeat(echoIdx + 1) { pendingEchoes.removeFirst() }
+            return@LaunchedEffect
+        }
+
+        if (externalValue == localValue.text) {
+            pendingEchoes.clear()
+            return@LaunchedEffect
+        }
+
+        pendingEchoes.clear()
+        localValue = TextFieldValue(
+            text = externalValue,
+            selection = TextRange(externalValue.length),
+            composition = null,
+        )
+    }
+
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+    val latestSanitize by rememberUpdatedState(sanitize)
+
+    val handleValueChange: (TextFieldValue) -> Unit = remember(key) {
+        { incoming ->
+            val sanitizer = latestSanitize
+            val cleanText = if (sanitizer != null) sanitizer(incoming.text) else incoming.text
+            val nextValue = if (cleanText == incoming.text) {
+                incoming
+            } else {
+                val rawEnd = incoming.selection.end.coerceIn(0, incoming.text.length)
+                val prefixBeforeCursor = incoming.text.substring(0, rawEnd)
+                val cleanPrefix = sanitizer?.invoke(prefixBeforeCursor) ?: prefixBeforeCursor
+                val cursor = cleanPrefix.length.coerceIn(0, cleanText.length)
+                TextFieldValue(
+                    text = cleanText,
+                    selection = TextRange(cursor),
+                    composition = null,
+                )
+            }
+
+            val previousText = localValue.text
+            localValue = nextValue
+            if (nextValue.text != previousText) {
+                if (pendingEchoes.size >= 32) pendingEchoes.removeFirst()
+                pendingEchoes.addLast(nextValue.text)
+                latestOnValueChange(nextValue.text)
+            }
+        }
+    }
+
+    val moveCursorToEnd: () -> Unit = remember(key) {
+        {
+            val end = localValue.text.length
+            if (localValue.selection.start != end || localValue.selection.end != end) {
+                localValue = localValue.copy(selection = TextRange(end))
+            }
+        }
+    }
+
+    val clearField: () -> Unit = remember(key) {
+        {
+            pendingEchoes.clear()
+            if (localValue.text.isNotEmpty()) {
+                localValue = TextFieldValue(text = "", selection = TextRange(0))
+                pendingEchoes.addLast("")
+                latestOnValueChange("")
+            }
+        }
+    }
+
+    return CursorSafeTextFieldState(
+        value = localValue,
+        onValueChange = handleValueChange,
+        moveCursorToEnd = moveCursorToEnd,
+        clear = clearField,
+    )
+}
+
 @Composable
 fun LedgerCard(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
     borderColor: Color = LocalLedgerPalette.current.border,
-    shape: Shape = ExpressiveTheme.shapes.extraLarge,
+    shape: Shape = Radius8,
     contentPadding: Dp = 16.dp,
     tonalElevation: Dp = ExpressiveTheme.elevation.level0,
     content: @Composable ColumnScope.() -> Unit,
@@ -194,17 +333,20 @@ fun EmptyStateBox(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        ExpressiveCookieBadge(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            shape = ExpressiveTheme.shapes.cookie12,
-            modifier = Modifier.size(72.dp),
+        Surface(
+            color = MaterialTheme.colorScheme.primaryContainer,
+            shape = Radius8,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
+            modifier = Modifier.size(64.dp),
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(30.dp),
-            )
+            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
         }
         Spacer(modifier = Modifier.height(16.dp))
         Text(

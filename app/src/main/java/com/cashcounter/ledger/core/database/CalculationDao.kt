@@ -20,6 +20,9 @@ interface CalculationDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entity: CalculationEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<CalculationEntity>)
+
     @Query("DELETE FROM calculations WHERE id = :id")
     suspend fun deleteById(id: Long)
 

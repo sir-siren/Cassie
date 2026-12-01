@@ -1,13 +1,7 @@
 package com.cashcounter.ledger.feature.history
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,12 +26,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.CallMade
-import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,7 +37,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -60,7 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.cashcounter.ledger.core.common.CurrencyFormatter
+import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveSegmentedListSurface
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
@@ -73,6 +63,7 @@ import com.cashcounter.ledger.core.ui.LedgerCard
 import com.cashcounter.ledger.core.ui.LocalBottomBarClearance
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.WindowSizeTier
+import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
 import com.cashcounter.ledger.feature.history.components.HistoryDetailContent
 import com.cashcounter.ledger.feature.history.components.HistoryDetailSheet
 import com.cashcounter.ledger.feature.history.components.HistorySummaryBento
@@ -102,11 +93,7 @@ fun HistoryScreen(
     val isImeVisible = WindowInsets.ime.getBottom(density) > 0
 
     Column(modifier = modifier.fillMaxSize()) {
-        AnimatedVisibility(
-            visible = windowTier.isDualPane || !isImeVisible,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
-        ) {
+        if (windowTier.isDualPane || !isImeVisible) {
             HistoryTopHeader(totalCount = state.totalCount)
         }
 
@@ -167,7 +154,7 @@ fun HistoryScreen(
                         )
                     } else {
                         EmptyStateBox(
-                            icon = Icons.Filled.History,
+                            icon = CaisseIcons.History,
                             title = "Select a Saved Slip",
                             subtitle = "Tap any slip to inspect its breakdown, export PDF, or reload into Counter.",
                             modifier = Modifier.fillMaxSize(),
@@ -260,6 +247,11 @@ private fun HistoryThumbFilterDock(
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val options = listOf<CashFlowType?>(null) + CashFlowType.entries
+    val searchField = rememberCursorSafeTextFieldState(
+        externalValue = filterState.searchQuery,
+        key = "history_search",
+        onValueChange = onSearchChange,
+    )
 
     Surface(
         color = if (showTopDivider) {
@@ -370,8 +362,8 @@ private fun HistoryThumbFilterDock(
                             modifier = Modifier.size(18.dp),
                         )
                         BasicTextField(
-                            value = filterState.searchQuery,
-                            onValueChange = onSearchChange,
+                            value = searchField.value,
+                            onValueChange = searchField.onValueChange,
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurface),
                             cursorBrush = SolidColor(cs.primary),
@@ -382,7 +374,7 @@ private fun HistoryThumbFilterDock(
                                 .testTag("history_search_input"),
                             decorationBox = { inner ->
                                 Box(contentAlignment = Alignment.CenterStart) {
-                                    if (filterState.searchQuery.isEmpty()) {
+                                    if (searchField.value.text.isEmpty()) {
                                         Text(
                                             text = "Search party, shift, or remark…",
                                             style = MaterialTheme.typography.bodyMedium,
@@ -395,15 +387,15 @@ private fun HistoryThumbFilterDock(
                                 }
                             },
                         )
-                        if (filterState.searchQuery.isNotEmpty()) {
+                        if (searchField.value.text.isNotEmpty()) {
                             Surface(
                                 onClick = {
                                     CaisseHaptics.click(view, hapticsEnabled)
-                                    onSearchChange("")
+                                    searchField.clear()
                                 },
                                 shape = Radius8,
                                 color = cs.surfaceContainerHighest,
-                                modifier = Modifier.size(28.dp),
+                                modifier = Modifier.size(30.dp),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
@@ -457,7 +449,7 @@ private fun HistoryFeedList(
         if (state.dayGroups.isEmpty()) {
             item(key = "history_empty", contentType = "empty_state") {
                 EmptyStateBox(
-                    icon = Icons.Filled.History,
+                    icon = CaisseIcons.History,
                     title = if (state.filterState.searchQuery.isNotBlank() || state.filterState.flowFilter != null) {
                         "No Matching Slips"
                     } else {
@@ -521,7 +513,7 @@ private fun HistoryFeedList(
                             .padding(top = 8.dp)
                             .testTag("history_load_more_button"),
                     ) {
-                        Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(CaisseIcons.ExpandMore, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Load More Slips (${state.loadedCount} of ${state.totalCount})",
@@ -551,19 +543,19 @@ private fun HistorySlipRow(
             palette.creditContainer,
             palette.onCreditContainer,
             palette.credit,
-            Icons.AutoMirrored.Filled.CallReceived,
+            CaisseIcons.CallReceived,
         )
         CashFlowType.CASH_OUT -> QuadFlow(
             palette.debitContainer,
             palette.onDebitContainer,
             palette.debit,
-            Icons.AutoMirrored.Filled.CallMade,
+            CaisseIcons.CallMade,
         )
         CashFlowType.COUNT_ONLY -> QuadFlow(
             cs.surfaceContainerHigh,
             cs.onSurfaceVariant,
             cs.outline,
-            Icons.Filled.Payments,
+            CaisseIcons.PaymentsFilled,
         )
     }
 
@@ -593,8 +585,12 @@ private fun HistorySlipRow(
                     modifier = Modifier
                         .width(3.dp)
                         .height(34.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(accentBar),
+                        .drawWithCache {
+                            val corner = CornerRadius(4.dp.toPx())
+                            onDrawBehind {
+                                drawRoundRect(color = accentBar, cornerRadius = corner)
+                            }
+                        },
                 )
                 Surface(
                     shape = Radius8,
@@ -677,7 +673,7 @@ private fun HistorySlipRow(
                     textAlign = TextAlign.End,
                 )
                 Text(
-                    text = "${CurrencyFormatter.formatDigits(record.totalPieces, true)} pcs",
+                    text = item.formattedPieces,
                     style = MaterialTheme.typography.labelSmall,
                     color = cs.onSurfaceVariant,
                 )

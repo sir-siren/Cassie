@@ -27,9 +27,11 @@ object CurrencyFormatter {
             size > MAX_CACHE_ENTRIES
     }
 
-    internal fun clearCacheForTest() {
+    fun clearCache() {
         synchronized(cacheLock) { digitsCache.clear() }
     }
+
+    internal fun clearCacheForTest() = clearCache()
 
     internal fun cacheSizeForTest(): Int = synchronized(cacheLock) { digitsCache.size }
 
@@ -112,10 +114,20 @@ object CurrencyFormatter {
 }
 
 /**
- * API 24 (Android 7.0) safe date formatter using ThreadLocal SimpleDateFormat + Calendar.
- * Avoids java.time dependencies that require API 26+ or core library desugaring.
+ * API 24 (Android 7.0) safe date formatter using ThreadLocal SimpleDateFormat + reusable Date.
+ * Avoids java.time dependencies and eliminates per-item Calendar/Date allocations in list loops.
  */
 object DateFormatter {
+    data class DayBounds(
+        val startOfTodayMillis: Long,
+        val startOfTomorrowMillis: Long,
+        val startOfYesterdayMillis: Long,
+    )
+
+    private val reusableDate = object : ThreadLocal<Date>() {
+        override fun initialValue(): Date = Date()
+    }
+
     private val dayMonthYear = object : ThreadLocal<SimpleDateFormat>() {
         override fun initialValue(): SimpleDateFormat =
             SimpleDateFormat("dd MMM yyyy", Locale.US)
@@ -131,37 +143,67 @@ object DateFormatter {
             SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US)
     }
 
-    fun formatDate(timestamp: Long): String =
-        (dayMonthYear.get() ?: SimpleDateFormat("dd MMM yyyy", Locale.US)).format(Date(timestamp))
-
-    fun formatTime(timestamp: Long): String =
-        (timeFormat.get() ?: SimpleDateFormat("hh:mm a", Locale.US)).format(Date(timestamp))
-
-    fun formatDateTime(timestamp: Long): String =
-        (dateTimeFormat.get() ?: SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US)).format(Date(timestamp))
-
-    fun formatDayHeader(timestamp: Long): String {
-        val cal = Calendar.getInstance()
-        val todayYear = cal.get(Calendar.YEAR)
-        val todayDay = cal.get(Calendar.DAY_OF_YEAR)
-
-        val target = Calendar.getInstance().apply { timeInMillis = timestamp }
-        val targetYear = target.get(Calendar.YEAR)
-        val targetDay = target.get(Calendar.DAY_OF_YEAR)
-
-        if (todayYear == targetYear && todayDay == targetDay) return "Today"
-        cal.add(Calendar.DAY_OF_YEAR, -1)
-        if (cal.get(Calendar.YEAR) == targetYear && cal.get(Calendar.DAY_OF_YEAR) == targetDay) {
-            return "Yesterday"
-        }
-        return formatDate(timestamp)
+    private val shortWeekdayFormat = object : ThreadLocal<SimpleDateFormat>() {
+        override fun initialValue(): SimpleDateFormat =
+            SimpleDateFormat("EEE", Locale.US)
     }
 
+    private val dayMonthShortFormat = object : ThreadLocal<SimpleDateFormat>() {
+        override fun initialValue(): SimpleDateFormat =
+            SimpleDateFormat("d MMM", Locale.US)
+    }
+
+    private fun dateFor(timestamp: Long): Date =
+        (reusableDate.get() ?: Date()).apply { time = timestamp }
+
+    fun formatDate(timestamp: Long): String =
+        (dayMonthYear.get() ?: SimpleDateFormat("dd MMM yyyy", Locale.US)).format(dateFor(timestamp))
+
+    fun formatTime(timestamp: Long): String =
+        (timeFormat.get() ?: SimpleDateFormat("hh:mm a", Locale.US)).format(dateFor(timestamp))
+
+    fun formatDateTime(timestamp: Long): String =
+        (dateTimeFormat.get() ?: SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US)).format(dateFor(timestamp))
+
+    fun formatShortWeekday(timestamp: Long): String =
+        (shortWeekdayFormat.get() ?: SimpleDateFormat("EEE", Locale.US)).format(dateFor(timestamp))
+
+    fun formatDayMonthShort(timestamp: Long): String =
+        (dayMonthShortFormat.get() ?: SimpleDateFormat("d MMM", Locale.US)).format(dateFor(timestamp))
+
+    fun computeDayBounds(nowMillis: Long = System.currentTimeMillis()): DayBounds {
+        val cal = Calendar.getInstance().apply {
+            timeInMillis = nowMillis
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val startOfToday = cal.timeInMillis
+        cal.add(Calendar.DAY_OF_YEAR, 1)
+        val startOfTomorrow = cal.timeInMillis
+        cal.add(Calendar.DAY_OF_YEAR, -2)
+        val startOfYesterday = cal.timeInMillis
+        return DayBounds(
+            startOfTodayMillis = startOfToday,
+            startOfTomorrowMillis = startOfTomorrow,
+            startOfYesterdayMillis = startOfYesterday,
+        )
+    }
+
+    /** Zero-Calendar-allocation header lookup when [bounds] is computed once per list emission. */
+    fun formatDayHeader(timestamp: Long, bounds: DayBounds): String = when {
+        timestamp >= bounds.startOfTodayMillis && timestamp < bounds.startOfTomorrowMillis -> "Today"
+        timestamp >= bounds.startOfYesterdayMillis && timestamp < bounds.startOfTodayMillis -> "Yesterday"
+        else -> formatDate(timestamp)
+    }
+
+    fun formatDayHeader(timestamp: Long): String =
+        formatDayHeader(timestamp, computeDayBounds())
+
     fun isToday(timestamp: Long): Boolean {
-        val now = Calendar.getInstance()
-        val target = Calendar.getInstance().apply { timeInMillis = timestamp }
-        return now.get(Calendar.YEAR) == target.get(Calendar.YEAR) &&
-            now.get(Calendar.DAY_OF_YEAR) == target.get(Calendar.DAY_OF_YEAR)
+        val bounds = computeDayBounds()
+        return timestamp >= bounds.startOfTodayMillis && timestamp < bounds.startOfTomorrowMillis
     }
 
     /**

@@ -44,7 +44,6 @@ fun CounterRoute(
     val hapticsEnabled = LocalHapticsEnabled.current
     val scope = rememberCoroutineScope()
     var showTargetInput by rememberSaveable { mutableStateOf(false) }
-    var showFloatInput by rememberSaveable { mutableStateOf(false) }
 
     val slipPdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf"),
@@ -95,7 +94,7 @@ fun CounterRoute(
             )
         }
     }
-    val onShareImage: () -> Unit = remember(state.hasData, state.deductOpeningFloat, state.openingFloat, state.settings.wordsLanguage, viewModel, context, scope) {
+    val onShareImage: () -> Unit = remember(state.hasData, state.settings.wordsLanguage, viewModel, context, scope) {
         {
             if (!state.hasData) {
                 Toast.makeText(context, "Enter counts first to share image", Toast.LENGTH_SHORT).show()
@@ -103,9 +102,8 @@ fun CounterRoute(
                 scope.launch {
                     val record = viewModel.buildCurrentRecord()
                     val lang = state.settings.wordsLanguage
-                    val floatToInclude = if (state.deductOpeningFloat) state.openingFloat else null
                     val ok = withContext(Dispatchers.IO) {
-                        CashSlipImageExporter.shareSlipImage(context, record, lang, floatToInclude)
+                        CashSlipImageExporter.shareSlipImage(context, record, lang)
                     }
                     if (!ok) {
                         Toast.makeText(context, "Could not share slip image", Toast.LENGTH_SHORT).show()
@@ -129,38 +127,29 @@ fun CounterRoute(
             viewModel.clearAll()
         }
     }
+    val onToggleTargetInput: () -> Unit = remember(view, hapticsEnabled) {
+        {
+            CaisseHaptics.tick(view, hapticsEnabled)
+            showTargetInput = !showTargetInput
+        }
+    }
+    val onClearExpected: () -> Unit = remember(viewModel, view, hapticsEnabled) {
+        {
+            CaisseHaptics.click(view, hapticsEnabled)
+            viewModel.clearExpectedAmount()
+            showTargetInput = false
+        }
+    }
 
     CounterScreen(
         state = state,
         windowTier = windowTier,
         showTargetInput = showTargetInput || state.expectedAmount != null,
-        showFloatInput = showFloatInput,
         listState = listState,
         onClearAll = onClearAll,
-        onSelectDrawer = viewModel::selectDrawer,
-        onToggleTargetInput = {
-            CaisseHaptics.tick(view, hapticsEnabled)
-            showTargetInput = !showTargetInput
-            if (showTargetInput) showFloatInput = false
-        },
+        onToggleTargetInput = onToggleTargetInput,
         onExpectedChange = viewModel::setExpectedAmount,
-        onClearExpected = {
-            CaisseHaptics.click(view, hapticsEnabled)
-            viewModel.clearExpectedAmount()
-            showTargetInput = false
-        },
-        onToggleFloatInput = {
-            CaisseHaptics.tick(view, hapticsEnabled)
-            showFloatInput = !showFloatInput
-            if (showFloatInput) showTargetInput = false
-        },
-        onOpeningFloatChange = viewModel::setOpeningFloat,
-        onDeductFloatChange = viewModel::setDeductOpeningFloat,
-        onClearOpeningFloat = {
-            CaisseHaptics.click(view, hapticsEnabled)
-            viewModel.clearOpeningFloat()
-            showFloatInput = false
-        },
+        onClearExpected = onClearExpected,
         onNoteStepSizeChange = viewModel::setNoteStepSize,
         onCountChange = viewModel::setCount,
         onStepCount = viewModel::stepCount,

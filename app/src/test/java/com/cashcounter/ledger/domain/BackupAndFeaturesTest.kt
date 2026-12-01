@@ -1,8 +1,9 @@
 package com.cashcounter.ledger.domain
 
+import com.cashcounter.ledger.core.common.CurrencyFormatter
+import com.cashcounter.ledger.core.common.DateFormatter
 import com.cashcounter.ledger.core.model.CalculationRecord
 import com.cashcounter.ledger.core.model.CashCountRecord
-import com.cashcounter.ledger.core.model.CashDrawerProfile
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.testing.FakePreferencesRepository
 import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
@@ -21,7 +22,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -142,35 +142,34 @@ class BackupAndFeaturesTest {
     }
 
     @Test
-    fun counterViewModel_multiDrawerSwitchingPreservesIndependentCounts() = runBlocking {
-        val prefs = FakePreferencesRepository()
-        val vm = CashCounterViewModel(
-            cashCountRepository = InMemoryCashCountRepository(),
-            preferencesRepository = prefs,
-            defaultDispatcher = Dispatchers.Unconfined,
+    fun dateFormatter_dayBoundsHeaderMatchesTodayYesterdayAndOlder() {
+        val now = System.currentTimeMillis()
+        val bounds = DateFormatter.computeDayBounds(now)
+        assertEquals("Today", DateFormatter.formatDayHeader(now, bounds))
+        assertEquals(
+            "Yesterday",
+            DateFormatter.formatDayHeader(bounds.startOfYesterdayMillis + 3_600_000L, bounds),
         )
-
-        vm.setCount("N500", "4")
-        val mainState = vm.uiState.first { it.grandTotal == BigInteger.valueOf(2000) }
-        assertEquals(CashDrawerProfile.MAIN, mainState.activeDrawer)
-
-        vm.selectDrawer(CashDrawerProfile.COUNTER_2)
-        val counter2Empty = vm.uiState.first { it.activeDrawer == CashDrawerProfile.COUNTER_2 }
-        assertEquals(BigInteger.ZERO, counter2Empty.grandTotal)
-        assertEquals(true, counter2Empty.drawerHasData[CashDrawerProfile.MAIN.id])
-
-        vm.setCount("N200", "3")
-        val counter2Filled = vm.uiState.first { it.grandTotal == BigInteger.valueOf(600) }
-        assertEquals(BigInteger.valueOf(600), counter2Filled.grandTotal)
-
-        vm.selectDrawer(CashDrawerProfile.MAIN)
-        val restoredMain = vm.uiState.first { it.activeDrawer == CashDrawerProfile.MAIN }
-        assertEquals(BigInteger.valueOf(2000), restoredMain.grandTotal)
-        assertEquals(true, restoredMain.drawerHasData[CashDrawerProfile.COUNTER_2.id])
+        val oldTs = bounds.startOfYesterdayMillis - 10 * 86_400_000L
+        assertEquals(
+            DateFormatter.formatDate(oldTs),
+            DateFormatter.formatDayHeader(oldTs, bounds),
+        )
     }
 
     @Test
-    fun counterViewModel_openingFloatDeductsFromPhysicalTotalForNetSales() = runBlocking {
+    fun currencyFormatter_clearCacheReleasesCachedEntries() {
+        CurrencyFormatter.clearCache()
+        assertEquals(0, CurrencyFormatter.cacheSizeForTest())
+        assertEquals("₹1,23,456", CurrencyFormatter.formatWhole(123_456L))
+        assertTrue(CurrencyFormatter.cacheSizeForTest() >= 1)
+        CurrencyFormatter.clearCache()
+        assertEquals(0, CurrencyFormatter.cacheSizeForTest())
+        assertEquals("₹1,23,456", CurrencyFormatter.formatWhole(123_456L))
+    }
+
+    @Test
+    fun counterViewModel_longFastPathAndBigIntegerOverflowFallbackComputeExactTotals() = runBlocking {
         val prefs = FakePreferencesRepository()
         val vm = CashCounterViewModel(
             cashCountRepository = InMemoryCashCountRepository(),
@@ -178,17 +177,22 @@ class BackupAndFeaturesTest {
             defaultDispatcher = Dispatchers.Unconfined,
         )
 
-        vm.setCount("N500", "14") // ₹7,000
-        vm.setOpeningFloat("5000")
-        vm.setDeductOpeningFloat(true)
+        // Primitive Long fast path
+        vm.setCount("N500", "20")
+        vm.setCount("C10", "5")
+        val fastState = vm.uiState.first { it.grandTotal == BigInteger.valueOf(10_050L) }
+        assertEquals(BigInteger.valueOf(10_000L), fastState.notesTotal)
+        assertEquals(BigInteger.valueOf(50L), fastState.coinsTotal)
+        assertEquals(BigInteger.valueOf(25L), fastState.totalPieces)
 
-        val stateWithNet = vm.uiState.first { it.netSalesTotal == BigInteger.valueOf(2000) }
-        assertEquals("₹5,000", stateWithNet.formattedOpeningFloat)
-        assertEquals("₹2,000", stateWithNet.formattedNetSalesTotal)
-
-        vm.setDeductOpeningFloat(false)
-        val stateWithoutNet = vm.uiState.first { it.netSalesTotal == null }
-        assertNull(stateWithoutNet.netSalesTotal)
+        // Overflow beyond Long.MAX_VALUE / 500 seamlessly falls back to BigInteger
+        val hugeCount = "99999999999999999999"
+        vm.setCount("N500", hugeCount)
+        val expectedNotes = BigInteger(hugeCount).multiply(BigInteger.valueOf(500L))
+        val expectedGrand = expectedNotes.add(BigInteger.valueOf(50L))
+        val overflowState = vm.uiState.first { it.grandTotal == expectedGrand }
+        assertEquals(expectedNotes, overflowState.notesTotal)
+        assertEquals(expectedGrand, overflowState.grandTotal)
     }
 
     @Test

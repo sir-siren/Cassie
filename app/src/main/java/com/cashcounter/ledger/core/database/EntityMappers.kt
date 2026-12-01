@@ -61,15 +61,38 @@ object EntityMappers {
         val exactTotal: BigInteger
         val exactPieces: BigInteger
         if (decoded.isNotEmpty()) {
-            var sum = BigInteger.ZERO
-            var pcs = BigInteger.ZERO
+            var longSum = 0L
+            var longPieces = 0L
+            var overflowed = false
             for ((id, qty) in decoded) {
                 val spec = Currencies.INR.specById(id) ?: continue
-                sum = sum.add(BigInteger.valueOf(spec.value).multiply(qty))
-                pcs = pcs.add(qty)
+                if (qty.bitLength() > 45) {
+                    overflowed = true
+                    break
+                }
+                val q = qty.toLong()
+                val sub = spec.value * q
+                if (longSum > Long.MAX_VALUE - sub || longPieces > Long.MAX_VALUE - q) {
+                    overflowed = true
+                    break
+                }
+                longSum += sub
+                longPieces += q
             }
-            exactTotal = sum
-            exactPieces = pcs
+            if (!overflowed) {
+                exactTotal = BigInteger.valueOf(longSum)
+                exactPieces = BigInteger.valueOf(longPieces)
+            } else {
+                var sum = BigInteger.ZERO
+                var pcs = BigInteger.ZERO
+                for ((id, qty) in decoded) {
+                    val spec = Currencies.INR.specById(id) ?: continue
+                    sum = sum.add(BigInteger.valueOf(spec.value).multiply(qty))
+                    pcs = pcs.add(qty)
+                }
+                exactTotal = sum
+                exactPieces = pcs
+            }
         } else {
             exactTotal = BigInteger.valueOf(grandTotal)
             exactPieces = BigInteger.valueOf(totalPieces.toLong())

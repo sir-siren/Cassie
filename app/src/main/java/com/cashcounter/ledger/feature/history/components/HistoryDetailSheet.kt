@@ -17,11 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -43,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cashcounter.ledger.core.common.CurrencyFormatter
 import com.cashcounter.ledger.core.common.DateFormatter
+import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ConnectedActionItem
 import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedActionBar
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
@@ -57,6 +54,9 @@ import com.cashcounter.ledger.core.ui.AutoSizeAmountText
 import com.cashcounter.ledger.core.ui.denominationAccentColor
 import com.cashcounter.ledger.domain.counter.math.NumberToWordsConverter
 import java.math.BigInteger
+
+private val Radius8 = RoundedCornerShape(8.dp)
+private val TopRadius8 = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,7 +77,7 @@ fun HistoryDetailSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
+        shape = TopRadius8,
     ) {
         HistoryDetailContent(
             record = record,
@@ -138,7 +138,7 @@ fun HistoryDetailContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Surface(shape = RoundedCornerShape(8.dp), color = flowBg) {
+                Surface(shape = Radius8, color = flowBg) {
                     Text(
                         text = record.flowType.label,
                         style = ExpressiveTheme.typography.labelSmallEmphasized,
@@ -147,7 +147,7 @@ fun HistoryDetailContent(
                     )
                 }
                 if (record.shiftTag.isNotBlank()) {
-                    Surface(shape = RoundedCornerShape(8.dp), color = cs.tertiaryContainer) {
+                    Surface(shape = Radius8, color = cs.tertiaryContainer) {
                         Text(
                             text = record.shiftTag,
                             style = ExpressiveTheme.typography.labelSmallEmphasized,
@@ -178,7 +178,7 @@ fun HistoryDetailContent(
 
         // Glanceable Pastel Total Hero Summary
         Surface(
-            shape = RoundedCornerShape(8.dp),
+            shape = Radius8,
             color = palette.heroCardBg,
             border = BorderStroke(1.dp, cs.primary.copy(alpha = if (palette.isDark) 0.28f else 0.20f)),
             modifier = Modifier.fillMaxWidth(),
@@ -206,7 +206,7 @@ fun HistoryDetailContent(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = Radius8,
                         color = palette.heroPillBg,
                         border = BorderStroke(1.dp, palette.heroCardFg.copy(alpha = 0.14f)),
                     ) {
@@ -228,7 +228,7 @@ fun HistoryDetailContent(
 
         // Visual Denomination Breakdown Card
         Surface(
-            shape = RoundedCornerShape(8.dp),
+            shape = Radius8,
             color = cs.surfaceContainerLowest,
             border = BorderStroke(1.dp, palette.border),
             modifier = Modifier.fillMaxWidth(),
@@ -254,7 +254,7 @@ fun HistoryDetailContent(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = Radius8,
                             color = accent,
                             modifier = Modifier.defaultMinSize(minWidth = 64.dp),
                         ) {
@@ -307,7 +307,7 @@ fun HistoryDetailContent(
             items = listOf(
                 ConnectedActionItem(
                     label = "Copy",
-                    icon = Icons.Filled.ContentCopy,
+                    icon = CaisseIcons.ContentCopy,
                     containerColor = cs.secondaryContainer,
                     contentColor = cs.onSecondaryContainer,
                     onClick = onCopy,
@@ -321,7 +321,7 @@ fun HistoryDetailContent(
                 ),
                 ConnectedActionItem(
                     label = "Card",
-                    icon = Icons.Filled.Image,
+                    icon = CaisseIcons.Image,
                     containerColor = palette.notesBadgeBg,
                     contentColor = palette.notesBadgeFg,
                     testTag = "history_detail_image_button",
@@ -329,7 +329,7 @@ fun HistoryDetailContent(
                 ),
                 ConnectedActionItem(
                     label = "PDF",
-                    icon = Icons.Filled.PictureAsPdf,
+                    icon = CaisseIcons.PictureAsPdf,
                     containerColor = cs.primaryContainer,
                     contentColor = cs.onPrimaryContainer,
                     testTag = "history_detail_pdf_button",
@@ -348,7 +348,7 @@ fun HistoryDetailContent(
                 .fillMaxWidth()
                 .testTag("history_delete_button"),
         ) {
-            Icon(Icons.Filled.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(CaisseIcons.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(6.dp))
             Text("Delete Slip", style = ExpressiveTheme.typography.labelLargeEmphasized)
         }

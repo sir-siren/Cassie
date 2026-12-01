@@ -19,13 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.Calculate
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,6 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -46,7 +42,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+
+private val Radius8 = RoundedCornerShape(8.dp)
 
 /** Top-level destinations in the Caisse navigation shell. */
 enum class AppDestination(
@@ -55,9 +54,9 @@ enum class AppDestination(
     val unselectedIcon: ImageVector,
     val testTag: String,
 ) {
-    COUNTER("Counter", Icons.Filled.Payments, Icons.Outlined.Payments, "nav_counter"),
-    CALCULATOR("Calculator", Icons.Filled.Calculate, Icons.Outlined.Calculate, "nav_calculator"),
-    HISTORY("History", Icons.Filled.History, Icons.Outlined.History, "nav_history"),
+    COUNTER("Counter", CaisseIcons.PaymentsFilled, CaisseIcons.PaymentsOutlined, "nav_counter"),
+    CALCULATOR("Calculator", CaisseIcons.CalculateFilled, CaisseIcons.CalculateOutlined, "nav_calculator"),
+    HISTORY("History", CaisseIcons.History, CaisseIcons.History, "nav_history"),
     SETTINGS("Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings"),
 }
 
@@ -120,7 +119,7 @@ fun CaisseNavigationBar(
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = 54.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(Radius8)
                             .semantics { selected = isSelected }
                             .clickable(
                                 interactionSource = interactionSource,
@@ -136,8 +135,14 @@ fun CaisseNavigationBar(
                         Box(
                             modifier = Modifier
                                 .size(width = 56.dp, height = 28.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(indicatorBg),
+                                .drawWithCache {
+                                    val corner = CornerRadius(8.dp.toPx())
+                                    onDrawBehind {
+                                        if (indicatorBg.alpha > 0f) {
+                                            drawRoundRect(color = indicatorBg, cornerRadius = corner)
+                                        }
+                                    }
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(

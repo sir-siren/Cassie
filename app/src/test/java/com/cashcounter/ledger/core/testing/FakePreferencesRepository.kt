@@ -1,6 +1,5 @@
 package com.cashcounter.ledger.core.testing
 
-import com.cashcounter.ledger.core.model.CashDrawerProfile
 import com.cashcounter.ledger.core.model.DraftSnapshot
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.domain.settings.repository.PreferencesRepository
@@ -16,29 +15,18 @@ class FakePreferencesRepository(
     initial: UserSettings = UserSettings(onboardingCompleted = true),
 ) : PreferencesRepository {
     val state = MutableStateFlow(initial)
-    private val drawerMap = LinkedHashMap<String, Map<String, BigInteger>>()
+    private var draftCounts: Map<String, BigInteger> = emptyMap()
 
     override val settings: Flow<UserSettings> = state
 
-    override suspend fun loadDraft(): DraftSnapshot = DraftSnapshot(
-        counts = drawerMap[CashDrawerProfile.MAIN.id].orEmpty(),
-        drawerCounts = drawerMap.toMap(),
-    )
+    override suspend fun loadDraft(): DraftSnapshot = DraftSnapshot(counts = draftCounts)
 
     override suspend fun saveDraft(counts: Map<String, BigInteger>) {
-        saveDrawerDraft(CashDrawerProfile.MAIN.id, counts)
-    }
-
-    override suspend fun saveDrawerDraft(drawerId: String, counts: Map<String, BigInteger>) {
-        if (counts.isEmpty()) {
-            drawerMap.remove(drawerId)
-        } else {
-            drawerMap[drawerId] = counts
-        }
+        draftCounts = counts
     }
 
     override suspend fun clearDraft() {
-        drawerMap.clear()
+        draftCounts = emptyMap()
     }
 
     override suspend fun updateSettings(transform: (UserSettings) -> UserSettings) {
