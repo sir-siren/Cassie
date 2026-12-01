@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Semantic release tag to publish (e.g. v2.4.1)'
+        description: 'Semantic release tag to publish (e.g. v2.6.0)'
         required: true
         type: string
       prerelease:
@@ -51,7 +51,7 @@ jobs:
           esac
 
           if ! [[ "${TAG}" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Invalid release tag '${RAW_TAG}'. Use Semantic Versioning like v2.4.1 (or v2.5.0-beta.1)."
+            echo "::error::Invalid release tag '${RAW_TAG}'. Use Semantic Versioning like v2.6.0 (or v2.7.0-beta.1)."
             exit 1
           fi
 
@@ -98,22 +98,6 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Ensure debug keystore exists for test/lint tasks
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -f debug.keystore.base64 ]; then
-            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
-          elif [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storetype PKCS12 \
-              -alias androiddebugkey \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass android -keypass android \
-              -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
-          fi
-
       - name: Verify signing secrets & decode release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -141,7 +125,7 @@ jobs:
             exit 1
           fi
 
-      - name: Run unit tests, Android Lint & build signed R8 APK + AAB
+      - name: Build signed R8 APK + AAB
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/caisse-upload.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}

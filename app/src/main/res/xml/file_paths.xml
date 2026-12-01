@@ -4,4 +4,8 @@
     <cache-path
         name="apk_updates"
         path="updates/" />
+    <!-- Scoped strictly to cacheDir/exports/ for shareable PNG cash slip cards -->
+    <cache-path
+        name="shared_slips"
+        path="exports/" />
 </paths>

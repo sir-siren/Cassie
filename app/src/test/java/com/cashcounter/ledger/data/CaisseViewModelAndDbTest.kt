@@ -360,8 +360,9 @@ class CaisseViewModelAndDbTest {
         // Save with shift tag and verify persisted
         var saved = false
         counterVm.saveCurrentCount { saved = true }
-        val stored = cashRepo.getAllSnapshot().firstOrNull()
+        cashRepo.observeCount().first { it > 0 }
         Shadows.shadowOf(Looper.getMainLooper()).idle()
+        val stored = cashRepo.getAllSnapshot().firstOrNull()
         assertTrue(saved)
         assertEquals("Morning Shift", stored?.shiftTag)
 

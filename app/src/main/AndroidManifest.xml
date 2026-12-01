@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Used strictly when user taps "Check for Updates" to query GitHub Releases -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Allows in-place APK upgrades from verified GitHub Releases -->

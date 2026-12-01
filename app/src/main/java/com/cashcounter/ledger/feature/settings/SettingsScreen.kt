@@ -31,6 +31,8 @@ import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Vibration
@@ -97,6 +99,8 @@ fun SettingsScreen(
     onExportCashPdf: () -> Unit,
     onExportCsv: () -> Unit,
     onExportCalcPdf: () -> Unit,
+    onExportBackup: () -> Unit,
+    onRestoreBackup: () -> Unit,
     onRequestWipe: () -> Unit,
     onDismissWipe: () -> Unit,
     onConfirmWipe: () -> Unit,
@@ -346,6 +350,35 @@ fun SettingsScreen(
                         onExportCashPdf = onExportCashPdf,
                         onExportCsv = onExportCsv,
                         onExportCalcPdf = onExportCalcPdf,
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "BACKUP & RESTORE",
+                        style = ExpressiveTheme.typography.labelSmallEmphasized,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    ExpressiveConnectedActionBar(
+                        items = listOf(
+                            ConnectedActionItem(
+                                label = "Backup (.caisse)",
+                                icon = Icons.Filled.SaveAlt,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                testTag = "settings_backup_export_button",
+                                onClick = onExportBackup,
+                            ),
+                            ConnectedActionItem(
+                                label = "Restore Backup",
+                                icon = Icons.Filled.Restore,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                testTag = "settings_backup_restore_button",
+                                onClick = onRestoreBackup,
+                            ),
+                        ),
+                        modifier = Modifier.testTag("settings_backup_button_group"),
                     )
 
                     Spacer(modifier = Modifier.height(10.dp))

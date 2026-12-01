@@ -60,9 +60,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.R
 import com.cashcounter.ledger.core.designsystem.CaisseBrandMint
+import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedButtonGroup
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.HapticStyle
+import com.cashcounter.ledger.core.model.CashDrawerProfile
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.ShiftTag
 import com.cashcounter.ledger.core.ui.CaisseHaptics
@@ -79,11 +81,17 @@ fun CounterScreen(
     state: CashCounterUiState,
     windowTier: WindowSizeTier,
     showTargetInput: Boolean,
+    showFloatInput: Boolean,
     listState: LazyListState,
     onClearAll: () -> Unit,
+    onSelectDrawer: (CashDrawerProfile) -> Unit,
     onToggleTargetInput: () -> Unit,
     onExpectedChange: (String) -> Unit,
     onClearExpected: () -> Unit,
+    onToggleFloatInput: () -> Unit,
+    onOpeningFloatChange: (String) -> Unit,
+    onDeductFloatChange: (Boolean) -> Unit,
+    onClearOpeningFloat: () -> Unit,
     onNoteStepSizeChange: (Int) -> Unit,
     onCountChange: (String, String) -> Unit,
     onStepCount: (String, Int) -> Unit,
@@ -95,6 +103,7 @@ fun CounterScreen(
     onSave: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
+    onShareImage: () -> Unit,
     onExportPdf: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -105,6 +114,7 @@ fun CounterScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
     var isExpectedFocused by remember { mutableStateOf(false) }
+    var isFloatFocused by remember { mutableStateOf(false) }
 
     val dismissKeyboard: () -> Unit = remember(focusManager, keyboardController) {
         {
@@ -128,10 +138,25 @@ fun CounterScreen(
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut(),
         ) {
-            CounterTopBar(
-                hasValues = state.totalPieces.signum() > 0 || state.expectedAmount != null,
-                onClearAll = onClearAll,
-            )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                CounterTopBar(
+                    hasValues = state.totalPieces.signum() > 0 || state.expectedAmount != null,
+                    onClearAll = onClearAll,
+                )
+                ExpressiveConnectedButtonGroup(
+                    options = CashDrawerProfile.entries,
+                    selected = state.activeDrawer,
+                    labelOf = { profile ->
+                        val hasOtherData = profile != state.activeDrawer && state.drawerHasData[profile.id] == true
+                        if (hasOtherData) "${profile.label} •" else profile.label
+                    },
+                    onSelect = onSelectDrawer,
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    itemTestTag = { "counter_drawer_${it.id}" },
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 4.dp),
+                )
+            }
         }
 
         if (windowTier.isDualPane) {
@@ -169,9 +194,14 @@ fun CounterScreen(
                         state = state,
                         isExpanded = true,
                         showTargetInput = showTargetInput,
+                        showFloatInput = showFloatInput,
                         onToggleTargetInput = onToggleTargetInput,
                         onExpectedChange = onExpectedChange,
                         onClearExpected = onClearExpected,
+                        onToggleFloatInput = onToggleFloatInput,
+                        onOpeningFloatChange = onOpeningFloatChange,
+                        onDeductFloatChange = onDeductFloatChange,
+                        onClearOpeningFloat = onClearOpeningFloat,
                         onDismissKeyboard = dismissKeyboard,
                     )
                     RegisterEntryCard(
@@ -188,30 +218,34 @@ fun CounterScreen(
                         onSave = onSave,
                         onCopy = onCopy,
                         onShare = onShare,
+                        onShareImage = onShareImage,
                         onExportPdf = onExportPdf,
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                 }
             }
         } else {
-            val useCompactHero = isImeVisible && !isExpectedFocused
+            val useCompactHero = isImeVisible && !isExpectedFocused && !isFloatFocused
             Column(modifier = Modifier.fillMaxSize()) {
                 CounterTotalCard(
                     state = state,
                     isExpanded = false,
                     showTargetInput = showTargetInput,
+                    showFloatInput = showFloatInput,
                     isCompactTypingMode = useCompactHero,
                     onToggleTargetInput = onToggleTargetInput,
                     onExpectedChange = onExpectedChange,
                     onClearExpected = onClearExpected,
+                    onToggleFloatInput = onToggleFloatInput,
+                    onOpeningFloatChange = onOpeningFloatChange,
+                    onDeductFloatChange = onDeductFloatChange,
+                    onClearOpeningFloat = onClearOpeningFloat,
                     onExpectedFocusChanged = { isExpectedFocused = it },
+                    onFloatFocusChanged = { isFloatFocused = it },
                     onDismissKeyboard = dismissKeyboard,
                     modifier = Modifier
                         .animateContentSize()
-                        .padding(
-                            horizontal = 14.dp,
-                            vertical = if (useCompactHero) 4.dp else 4.dp,
-                        ),
+                        .padding(horizontal = 14.dp, vertical = 4.dp),
                 )
                 DenominationList(
                     noteRows = state.noteRows,
@@ -241,6 +275,7 @@ fun CounterScreen(
                             onSave = onSave,
                             onCopy = onCopy,
                             onShare = onShare,
+                            onShareImage = onShareImage,
                             onExportPdf = onExportPdf,
                         )
                     },
@@ -309,7 +344,6 @@ private fun CounterThumbCommandDock(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // One-tap bundle step cycler (±1 -> +10 -> +50 -> +100)
                 Surface(
                     onClick = {
                         CaisseHaptics.tick(view, hapticsEnabled)
@@ -340,7 +374,6 @@ private fun CounterThumbCommandDock(
                     }
                 }
 
-                // Quick jump to Register Entry (Shift / Party / PDF / Share)
                 Surface(
                     onClick = {
                         CaisseHaptics.click(view, hapticsEnabled)
@@ -372,7 +405,6 @@ private fun CounterThumbCommandDock(
                     }
                 }
 
-                // Right-thumb primary Save / Update CTA
                 ExpressiveMorphButton(
                     onClick = onSave,
                     enabled = hasData,

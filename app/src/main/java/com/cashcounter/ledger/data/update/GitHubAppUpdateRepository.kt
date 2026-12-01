@@ -11,12 +11,13 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import javax.net.ssl.HttpsURLConnection
 
 /**
  * Zero-dependency GitHub Releases updater backed by HTTPS [HttpURLConnection].
@@ -80,7 +81,9 @@ class GitHubAppUpdateRepository(
                 return@withContext UpdateCheckResult.Failure("Release $tagName does not contain a valid APK download.")
             }
             val safeChecksumUrl = checksumUrl?.takeIf { UpdateValidator.isAllowedGitHubUrl(it) }
-            val htmlUrl = json.optString("html_url", "https://github.com/$cleanRepo/releases")
+            val fallbackHtmlUrl = "https://github.com/$cleanRepo/releases"
+            val rawHtmlUrl = json.optString("html_url", fallbackHtmlUrl)
+            val htmlUrl = if (UpdateValidator.isAllowedGitHubUrl(rawHtmlUrl)) rawHtmlUrl else fallbackHtmlUrl
             val notes = json.optString("body", "").trim().take(1_200)
 
             UpdateCheckResult.UpdateAvailable(
@@ -123,14 +126,12 @@ class GitHubAppUpdateRepository(
 
         runCatching {
             val expectedSha256 = release.checksumUrl?.let { url ->
-                if (UpdateValidator.isAllowedGitHubUrl(url)) {
-                    runCatching {
-                        val checksumsText = fetchText(url)
-                        UpdateValidator.parseExpectedSha256(checksumsText, release.apkName)
-                    }.getOrNull()
-                } else {
-                    null
+                if (!UpdateValidator.isAllowedGitHubUrl(url)) {
+                    throw IOException("Blocked invalid checksum download URL.")
                 }
+                val checksumsText = fetchText(url)
+                UpdateValidator.parseExpectedSha256(checksumsText, release.apkName)
+                    ?: throw IOException("Release checksum file does not list ${release.apkName}.")
             }
 
             if (targetFile.exists()) targetFile.delete()
@@ -202,13 +203,27 @@ class GitHubAppUpdateRepository(
     private fun fetchText(rawUrl: String): String {
         val connection = openValidatedGitHubConnection(rawUrl)
         return try {
-            connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(8 * 1024)
+            var total = 0
+            connection.inputStream.use { input ->
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    total += read
+                    if (total > MAX_TEXT_BYTES) {
+                        throw IOException("Server response exceeded maximum allowed size.")
+                    }
+                    out.write(buffer, 0, read)
+                }
+            }
+            out.toString(Charsets.UTF_8.name())
         } finally {
             connection.disconnect()
         }
     }
 
-    private fun openValidatedGitHubConnection(initialUrl: String): HttpURLConnection {
+    private fun openValidatedGitHubConnection(initialUrl: String): HttpsURLConnection {
         var currentUrl = initialUrl
         repeat(MAX_REDIRECTS + 1) {
             if (!UpdateValidator.isAllowedGitHubUrl(currentUrl)) {
@@ -216,7 +231,11 @@ class GitHubAppUpdateRepository(
             }
             val parsedUrl = URL(currentUrl)
             val isGitHubApi = parsedUrl.host.equals("api.github.com", ignoreCase = true)
-            val conn = (parsedUrl.openConnection() as HttpURLConnection).apply {
+            val rawConn = parsedUrl.openConnection()
+            if (rawConn !is HttpsURLConnection) {
+                throw IOException("Blocked non-HTTPS update connection.")
+            }
+            val conn = rawConn.apply {
                 instanceFollowRedirects = false
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
@@ -251,6 +270,7 @@ class GitHubAppUpdateRepository(
         private const val CONNECT_TIMEOUT_MS = 12_000
         private const val READ_TIMEOUT_MS = 30_000
         private const val MAX_REDIRECTS = 5
+        private const val MAX_TEXT_BYTES = 1024 * 1024
         private const val MAX_APK_BYTES = 120L * 1024L * 1024L
     }
 }

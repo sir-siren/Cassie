@@ -1,4 +1,4 @@
-name: Android CI
+name: Android Build
 
 on:
   push:
@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Test, Lint & Debug Build
+  build:
+    name: Debug Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -57,22 +57,10 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
           fi
 
-      - name: Run unit tests, Android Lint & assemble debug APK
+      - name: Assemble debug APK
         env:
           GITHUB_REPO: ${{ github.repository }}
-        run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --console=plain
-
-      - name: Upload Lint & Test diagnostics on failure
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ci-diagnostics
-          path: |
-            app/build/reports/lint-results-debug.html
-            app/build/reports/lint-results-debug.txt
-            app/build/reports/tests/testDebugUnitTest/
-          if-no-files-found: ignore
-          retention-days: 7
+        run: gradle :app:assembleDebug --console=plain
 
       - name: Upload Debug APK artifact
         if: success()

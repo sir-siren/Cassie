@@ -93,6 +93,7 @@ fun HistoryScreen(
     onReloadRecord: (CashCountRecord) -> Unit,
     onCopyRecord: (CashCountRecord) -> Unit,
     onShareRecord: (CashCountRecord) -> Unit,
+    onShareSlipImage: (CashCountRecord) -> Unit,
     onExportSlipPdf: (CashCountRecord) -> Unit,
     onDeleteRecord: (CashCountRecord) -> Unit,
     modifier: Modifier = Modifier,
@@ -160,6 +161,7 @@ fun HistoryScreen(
                             onReload = { onReloadRecord(selected) },
                             onCopy = { onCopyRecord(selected) },
                             onShare = { onShareRecord(selected) },
+                            onShareImage = { onShareSlipImage(selected) },
                             onExportPdf = { onExportSlipPdf(selected) },
                             onDelete = { onDeleteRecord(selected) },
                         )
@@ -206,6 +208,7 @@ fun HistoryScreen(
             onReload = { onReloadRecord(activeSelected) },
             onCopy = { onCopyRecord(activeSelected) },
             onShare = { onShareRecord(activeSelected) },
+            onShareImage = { onShareSlipImage(activeSelected) },
             onExportPdf = { onExportSlipPdf(activeSelected) },
             onDelete = { onDeleteRecord(activeSelected) },
         )

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
@@ -66,6 +66,7 @@ fun RegisterEntryCard(
     onSave: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
+    onShareImage: () -> Unit,
     onExportPdf: () -> Unit,
 ) {
     val fieldColors = caisseTextFieldColors()
@@ -231,6 +232,15 @@ fun RegisterEntryCard(
                     testTag = "counter_share_button",
                     enabled = hasData,
                     onClick = onShare,
+                ),
+                ConnectedActionItem(
+                    label = "Card",
+                    icon = Icons.Filled.Image,
+                    containerColor = palette.notesBadgeBg,
+                    contentColor = palette.notesBadgeFg,
+                    testTag = "counter_share_image_button",
+                    enabled = hasData,
+                    onClick = onShareImage,
                 ),
                 ConnectedActionItem(
                     label = "PDF",

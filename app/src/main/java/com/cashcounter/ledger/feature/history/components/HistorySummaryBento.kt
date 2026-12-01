@@ -35,10 +35,10 @@ private val Radius8 = RoundedCornerShape(8.dp)
 
 /**
  * Properly Structured Ergonomic 8dp Pastel History Summary:
- * - Dedicated, evenly spaced 3-column Today / 7 Days / 30 Days segmented control
- *   with crisp pastel contrast (no washed-out translucent overlay or cramped text).
- * - Calm pastel sage Cash Flow card directly beneath with Net Flow hero readout,
+ * - Dedicated, evenly spaced 3-column Today / 7 Days / 30 Days segmented control.
+ * - Solid pastel Cash Flow card directly beneath with Net Flow hero readout,
  *   active slip count chip, and balanced 2-column Cash In / Cash Out tiles.
+ * - Compact solid-pastel dual-bar chart shown for 7-Day and 30-Day windows.
  */
 @Composable
 fun HistorySummaryBento(
@@ -142,6 +142,13 @@ fun HistorySummaryBento(
                     )
                 }
             }
+        }
+
+        if (window != SummaryWindow.TODAY && state.dailyFlowPoints.isNotEmpty()) {
+            HistoryFlowChart(
+                window = window,
+                points = state.dailyFlowPoints,
+            )
         }
     }
 }

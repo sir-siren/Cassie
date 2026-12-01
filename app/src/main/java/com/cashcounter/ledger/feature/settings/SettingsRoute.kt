@@ -26,14 +26,17 @@ import com.cashcounter.ledger.core.ui.WindowSizeTier
 import com.cashcounter.ledger.core.update.ApkInstallLaunchResult
 import com.cashcounter.ledger.core.update.ApkInstaller
 import com.cashcounter.ledger.domain.history.format.HistoryCsvExporter
+import com.cashcounter.ledger.domain.settings.backup.BackupCodec
 import com.cashcounter.ledger.domain.update.model.UpdateState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 /**
  * Stateful Settings feature entry point binding [SettingsViewModel] and platform launchers
- * (SAF CSV/PDF exports, biometric capability check, Toast) to the stateless [SettingsScreen].
+ * (SAF CSV/PDF exports, SAF .caisse Backup/Restore, biometric capability check, Toast)
+ * to the stateless [SettingsScreen].
  */
 @Composable
 fun SettingsRoute(
@@ -158,6 +161,85 @@ fun SettingsRoute(
         }
     }
 
+    val backupExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val payload = viewModel.buildBackupPayload()
+            val written = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { stream ->
+                        stream.write(payload.jsonContent.toByteArray(Charsets.UTF_8))
+                        stream.flush()
+                    }
+                    true
+                }.getOrDefault(false)
+            }
+            if (written) {
+                CaisseHaptics.confirm(view, hapticsEnabled)
+                Toast.makeText(
+                    context,
+                    "Saved backup (${payload.cashSlipCount} slips, ${payload.calcCount} calcs)",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            } else {
+                Toast.makeText(context, "Could not write backup file", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val backupRestoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val readResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        val out = ByteArrayOutputStream()
+                        val buf = ByteArray(16 * 1024)
+                        var total = 0
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read <= 0) break
+                            total += read
+                            if (total > BackupCodec.MAX_BACKUP_BYTES) {
+                                return@use null
+                            }
+                            out.write(buf, 0, read)
+                        }
+                        out.toByteArray()
+                    }
+                }.getOrNull()
+            }
+
+            if (readResult == null) {
+                Toast.makeText(
+                    context,
+                    "Could not read backup (file missing or exceeds 10 MB limit)",
+                    Toast.LENGTH_LONG,
+                ).show()
+                return@launch
+            }
+
+            when (val summary = viewModel.restoreBackup(readResult)) {
+                is BackupRestoreSummary.Restored -> {
+                    CaisseHaptics.confirm(view, hapticsEnabled)
+                    val msg = if (summary.cashSlipsAdded == 0 && summary.calculationsAdded == 0) {
+                        "All records in this backup are already present"
+                    } else {
+                        "Restored ${summary.cashSlipsAdded} slips & ${summary.calculationsAdded} calcs"
+                    }
+                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                }
+                is BackupRestoreSummary.Failed -> {
+                    Toast.makeText(context, summary.message, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     SettingsScreen(
         state = state,
         windowTier = windowTier,
@@ -212,6 +294,16 @@ fun SettingsRoute(
             } else {
                 pdfExportLauncher.launch(CalculationHistoryPdfExporter.suggestedFileName())
             }
+        },
+        onExportBackup = {
+            if (state.savedCountsTotal == 0 && state.savedCalculationsTotal == 0) {
+                Toast.makeText(context, "No saved records to back up", Toast.LENGTH_SHORT).show()
+            } else {
+                backupExportLauncher.launch(BackupCodec.suggestedFileName())
+            }
+        },
+        onRestoreBackup = {
+            backupRestoreLauncher.launch(arrayOf("*/*"))
         },
         onRequestWipe = {
             CaisseHaptics.click(view, hapticsEnabled)

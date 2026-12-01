@@ -12,6 +12,8 @@ import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.domain.calculator.repository.CalculatorHistoryRepository
 import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
 import com.cashcounter.ledger.domain.history.format.HistoryCsvExporter
+import com.cashcounter.ledger.domain.settings.backup.BackupCodec
+import com.cashcounter.ledger.domain.settings.backup.BackupImportResult
 import com.cashcounter.ledger.domain.settings.repository.PreferencesRepository
 import com.cashcounter.ledger.domain.update.model.ReleaseInfo
 import com.cashcounter.ledger.domain.update.model.UpdateState
@@ -28,6 +30,23 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+data class BackupExportPayload(
+    val jsonContent: String,
+    val cashSlipCount: Int,
+    val calcCount: Int,
+    val suggestedFileName: String,
+)
+
+sealed interface BackupRestoreSummary {
+    data class Restored(
+        val cashSlipsAdded: Int,
+        val calculationsAdded: Int,
+        val duplicatesSkipped: Int,
+    ) : BackupRestoreSummary
+
+    data class Failed(val message: String) : BackupRestoreSummary
+}
 
 class SettingsViewModel(
     private val preferencesRepository: PreferencesRepository,
@@ -148,6 +167,66 @@ class SettingsViewModel(
             csvContent = HistoryCsvExporter.exportToCsv(records),
             suggestedFileName = HistoryCsvExporter.suggestedFileName(),
         )
+    }
+
+    suspend fun buildBackupPayload(): BackupExportPayload = withContext(defaultDispatcher) {
+        val cashCounts = cashCountRepository.getAllSnapshot()
+        val calculations = calculatorHistoryRepository.getAllSnapshot()
+        BackupExportPayload(
+            jsonContent = BackupCodec.encode(cashCounts, calculations),
+            cashSlipCount = cashCounts.size,
+            calcCount = calculations.size,
+            suggestedFileName = BackupCodec.suggestedFileName(),
+        )
+    }
+
+    suspend fun restoreBackup(rawBytes: ByteArray): BackupRestoreSummary = withContext(defaultDispatcher) {
+        when (val decoded = BackupCodec.decode(rawBytes)) {
+            is BackupImportResult.Error -> BackupRestoreSummary.Failed(decoded.message)
+            is BackupImportResult.Success -> {
+                val existingSlips = cashCountRepository.getAllSnapshot()
+                val existingSlipKeys = HashSet<String>(existingSlips.size * 2)
+                for (rec in existingSlips) {
+                    existingSlipKeys.add("${rec.timestamp}|${rec.grandTotal}|${rec.flowType.name}|${rec.partyName}")
+                }
+
+                val existingCalcs = calculatorHistoryRepository.getAllSnapshot()
+                val existingCalcKeys = HashSet<String>(existingCalcs.size * 2)
+                for (calc in existingCalcs) {
+                    existingCalcKeys.add("${calc.timestamp}|${calc.expression}|${calc.result}")
+                }
+
+                var slipsAdded = 0
+                var calcsAdded = 0
+                var skipped = 0
+
+                for (rec in decoded.bundle.cashCounts) {
+                    val key = "${rec.timestamp}|${rec.grandTotal}|${rec.flowType.name}|${rec.partyName}"
+                    if (existingSlipKeys.add(key)) {
+                        cashCountRepository.save(rec.copy(id = 0L))
+                        slipsAdded++
+                    } else {
+                        skipped++
+                    }
+                }
+
+                for (calc in decoded.bundle.calculations) {
+                    val key = "${calc.timestamp}|${calc.expression}|${calc.result}"
+                    if (existingCalcKeys.add(key)) {
+                        calculatorHistoryRepository.save(calc.copy(id = 0L))
+                        calcsAdded++
+                    } else {
+                        skipped++
+                    }
+                }
+
+                BackupRestoreSummary.Restored(
+                    cashSlipsAdded = slipsAdded,
+                    calculationsAdded = calcsAdded,
+                    duplicatesSkipped = skipped,
+                )
+            }
+        }
     }
 
     suspend fun getAllCashCountsForPdf(): List<CashCountRecord> =

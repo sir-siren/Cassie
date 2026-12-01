@@ -15,17 +15,21 @@ android {
     applicationId = "com.cashcounter.ledger"
     minSdk = 24
     targetSdk = 36
-    val rawVersionName = (System.getenv("APP_VERSION_NAME") ?: "2.5.0").trim().removePrefix("v").removePrefix("V")
+    val rawVersionName = (System.getenv("APP_VERSION_NAME") ?: "2.6.0").trim().removePrefix("v").removePrefix("V")
     val semVerMatch = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)$").matchEntire(rawVersionName)
-    val resolvedVersionName = if (semVerMatch != null) rawVersionName else "2.5.0"
+    val resolvedVersionName = if (semVerMatch != null) rawVersionName else "2.6.0"
     val resolvedVersionCode = if (semVerMatch != null) {
       val (maj, min, pat) = semVerMatch.destructured
       (maj.toInt() * 10_000) + (min.toInt() * 100) + pat.toInt()
     } else {
-      20_500
+      20_600
     }
     versionCode = resolvedVersionCode
     versionName = resolvedVersionName
+
+    androidResources {
+      localeFilters += listOf("en", "hi", "ml", "ta")
+    }
 
     val rawGithubRepo = (System.getenv("GITHUB_REPO") ?: (project.findProperty("GITHUB_REPO") as? String) ?: "sir-siren/Cassie").trim()
     val safeGithubRepo = if (Regex("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$").matches(rawGithubRepo)) rawGithubRepo else "sir-siren/Cassie"
@@ -108,6 +112,10 @@ android {
     includeInApk = false
     includeInBundle = true
   }
+}
+
+composeCompiler {
+  stabilityConfigurationFiles.add(layout.projectDirectory.file("compose_compiler_config.conf"))
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }

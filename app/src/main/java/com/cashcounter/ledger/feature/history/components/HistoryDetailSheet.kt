@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,6 +67,7 @@ fun HistoryDetailSheet(
     onReload: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
+    onShareImage: () -> Unit,
     onExportPdf: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -83,6 +85,7 @@ fun HistoryDetailSheet(
             onReload = onReload,
             onCopy = onCopy,
             onShare = onShare,
+            onShareImage = onShareImage,
             onExportPdf = onExportPdf,
             onDelete = onDelete,
             modifier = Modifier
@@ -96,7 +99,7 @@ fun HistoryDetailSheet(
  * Ergonomic slip detail content:
  * - Glanceable top pastel Hero Total card with pieces badge & amount in words.
  * - Color-coded 8dp denomination breakdown matching Counter pills.
- * - Bottom thumb-zone action dock: Load in Counter + connected Copy/Share/PDF bar + intentional Delete button.
+ * - Bottom thumb-zone action dock: Load in Counter + connected Copy/Share/Card/PDF bar + intentional Delete button.
  */
 @Composable
 fun HistoryDetailContent(
@@ -105,6 +108,7 @@ fun HistoryDetailContent(
     onReload: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
+    onShareImage: () -> Unit,
     onExportPdf: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -314,6 +318,14 @@ fun HistoryDetailContent(
                     containerColor = cs.tertiaryContainer,
                     contentColor = cs.onTertiaryContainer,
                     onClick = onShare,
+                ),
+                ConnectedActionItem(
+                    label = "Card",
+                    icon = Icons.Filled.Image,
+                    containerColor = palette.notesBadgeBg,
+                    contentColor = palette.notesBadgeFg,
+                    testTag = "history_detail_image_button",
+                    onClick = onShareImage,
                 ),
                 ConnectedActionItem(
                     label = "PDF",

@@ -15,6 +15,13 @@ enum class SummaryWindow(val label: String, val bannerTitle: String, val daysBac
 }
 
 @Immutable
+data class DailyFlowPoint(
+    val label: String,
+    val cashIn: BigInteger,
+    val cashOut: BigInteger,
+)
+
+@Immutable
 data class HistoryItemDisplay(
     val record: CashCountRecord,
     val formattedAmount: String,
@@ -49,6 +56,7 @@ data class HistoryUiState(
     val todayCashInFormatted: String = "₹0",
     val todayCashOutFormatted: String = "₹0",
     val todayNetFormatted: String = "₹0",
+    val dailyFlowPoints: List<DailyFlowPoint> = emptyList(),
     val dayGroups: List<HistoryDayGroup> = emptyList(),
     val selectedRecord: CashCountRecord? = null,
     val loadedCount: Int = 0,

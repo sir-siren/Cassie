@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.cashcounter.ledger.core.common.CurrencyFormatter
 import com.cashcounter.ledger.core.common.DateFormatter
+import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
@@ -24,6 +25,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.math.BigInteger
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistoryViewModel(
@@ -65,6 +70,12 @@ class HistoryViewModel(
                 CashFlowType.COUNT_ONLY -> Unit
             }
         }
+
+        val dailyFlowPoints = buildDailyFlowPoints(
+            window = filterState.summaryWindow,
+            records = summaryRecords,
+            nowMillis = System.currentTimeMillis(),
+        )
 
         val query = filterState.searchQuery.trim().lowercase()
         val filtered = records.filter { rec ->
@@ -111,6 +122,7 @@ class HistoryViewModel(
             todayCashInFormatted = CurrencyFormatter.formatWhole(periodIn, currency),
             todayCashOutFormatted = CurrencyFormatter.formatWhole(periodOut, currency),
             todayNetFormatted = CurrencyFormatter.formatWhole(periodNet, currency),
+            dailyFlowPoints = dailyFlowPoints,
             dayGroups = dayGroups,
             selectedRecord = selected,
             loadedCount = records.size,
@@ -164,5 +176,59 @@ class HistoryViewModel(
 
     companion object {
         const val PAGE_SIZE = 50
+        private const val MILLIS_PER_DAY = 86_400_000L
+
+        internal fun buildDailyFlowPoints(
+            window: SummaryWindow,
+            records: List<CashCountRecord>,
+            nowMillis: Long,
+        ): List<DailyFlowPoint> {
+            if (window == SummaryWindow.TODAY) return emptyList()
+
+            val bucketCount: Int
+            val daysPerBucket: Int
+            val labelFmt: SimpleDateFormat
+            when (window) {
+                SummaryWindow.SEVEN_DAYS -> {
+                    bucketCount = 7
+                    daysPerBucket = 1
+                    labelFmt = SimpleDateFormat("EEE", Locale.US)
+                }
+                SummaryWindow.THIRTY_DAYS -> {
+                    bucketCount = 6
+                    daysPerBucket = 5
+                    labelFmt = SimpleDateFormat("d MMM", Locale.US)
+                }
+                SummaryWindow.TODAY -> return emptyList()
+            }
+
+            val windowStart = DateFormatter.startOfDaysAgo(window.daysBack, nowMillis)
+            val bucketSpanMillis = daysPerBucket * MILLIS_PER_DAY
+            val inBuckets = Array(bucketCount) { BigInteger.ZERO }
+            val outBuckets = Array(bucketCount) { BigInteger.ZERO }
+
+            for (rec in records) {
+                if (rec.timestamp < windowStart) continue
+                val idx = ((rec.timestamp - windowStart) / bucketSpanMillis)
+                    .toInt()
+                    .coerceIn(0, bucketCount - 1)
+                when (rec.flowType) {
+                    CashFlowType.CASH_IN -> inBuckets[idx] = inBuckets[idx].add(rec.cashTotal)
+                    CashFlowType.CASH_OUT -> outBuckets[idx] = outBuckets[idx].add(rec.cashTotal)
+                    CashFlowType.COUNT_ONLY -> Unit
+                }
+            }
+
+            val cal = Calendar.getInstance()
+            return List(bucketCount) { idx ->
+                cal.timeInMillis = windowStart
+                cal.add(Calendar.DAY_OF_YEAR, idx * daysPerBucket)
+                DailyFlowPoint(
+                    label = labelFmt.format(Date(cal.timeInMillis)),
+                    cashIn = inBuckets[idx],
+                    cashOut = outBuckets[idx],
+                )
+            }
+        }
     }
 }

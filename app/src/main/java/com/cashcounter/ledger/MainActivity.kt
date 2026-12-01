@@ -141,11 +141,18 @@ class MainActivity : FragmentActivity() {
                 onDispose {}
             }
 
-            LaunchedEffect(effectiveSettings.privacyScreenEnabled) {
-                if (effectiveSettings.privacyScreenEnabled) {
+            LaunchedEffect(effectiveSettings.privacyScreenEnabled, lockActive) {
+                if (effectiveSettings.privacyScreenEnabled || lockActive) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
+
+            // Warm encrypted database on IO right after first frame resolves so History & Save respond instantly.
+            LaunchedEffect(loadedSettings != null) {
+                if (loadedSettings != null) {
+                    appContainer.warmUpInBackground()
                 }
             }
 

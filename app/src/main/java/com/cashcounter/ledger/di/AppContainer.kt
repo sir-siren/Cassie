@@ -51,6 +51,10 @@ class AppContainer(context: Context) {
         GitHubAppUpdateRepository(context = appContext, ioDispatcher = Dispatchers.IO)
     }
 
+    suspend fun warmUpInBackground() = withContext(Dispatchers.IO) {
+        runCatching { database.openHelper.readableDatabase }
+    }
+
     suspend fun wipeAllEncryptedData() = withContext(Dispatchers.IO) {
         cashCountRepository.clearAll()
         calculatorHistoryRepository.clearAll()

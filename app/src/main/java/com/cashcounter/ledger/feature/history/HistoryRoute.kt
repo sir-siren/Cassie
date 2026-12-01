@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cashcounter.ledger.core.export.CashSlipImageExporter
 import com.cashcounter.ledger.core.export.CashSlipPdfExporter
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.ui.CaisseHaptics
@@ -29,7 +30,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Stateful History feature entry point binding [HistoryViewModel] and platform launchers
- * (SAF PDF export, Clipboard, Share, Toast) to the stateless [HistoryScreen].
+ * (SAF PDF export, PNG slip sharing, Clipboard, Share, Toast) to the stateless [HistoryScreen].
  */
 @Composable
 fun HistoryRoute(
@@ -104,6 +105,17 @@ fun HistoryRoute(
                 "Caisse Cash Slip",
                 ReceiptFormatter.formatCashSlip(record, state.wordsLanguage),
             )
+        },
+        onShareSlipImage = { record ->
+            CaisseHaptics.click(view, hapticsEnabled)
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    CashSlipImageExporter.shareSlipImage(context, record, state.wordsLanguage)
+                }
+                if (!ok) {
+                    Toast.makeText(context, "Could not share slip image", Toast.LENGTH_SHORT).show()
+                }
+            }
         },
         onExportSlipPdf = { record ->
             pendingPdfRecord = record
