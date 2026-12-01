@@ -1,12 +1,12 @@
 package com.example.feature.settings
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,8 +46,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -61,10 +59,11 @@ import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
 import com.example.core.designsystem.CaisseBrandMint
+import com.example.core.designsystem.ConnectedActionItem
+import com.example.core.designsystem.ExpressiveConnectedActionBar
 import com.example.core.designsystem.ExpressiveConnectedButtonGroup
 import com.example.core.designsystem.ExpressiveCookieBadge
 import com.example.core.designsystem.ExpressiveMorphButton
-import com.example.core.designsystem.ExpressiveSegmentedListSurface
 import com.example.core.designsystem.ExpressiveTheme
 import com.example.core.model.WordsLanguage
 import com.example.core.ui.CaisseHaptics
@@ -75,6 +74,14 @@ import com.example.core.ui.WindowSizeTier
 import com.example.domain.update.model.ReleaseInfo
 import com.example.domain.update.model.UpdateState
 
+/**
+ * Ergonomic Bento-Grid Settings Screen:
+ * - Compact brand identity card with live slip & tape counts.
+ * - Side-by-side 2-column tactile toggle Bento tiles (large thumb targets, half the scroll height).
+ * - Compact FlowRow chip grid for the 5 Amount-in-Words languages.
+ * - Unified connected export dock + clean App Updates section + intentionally separated Danger Zone.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     state: SettingsUiState,
@@ -99,20 +106,16 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val bottomClearance = LocalBottomBarClearance.current
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
 
     Column(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp)) {
-            Text(
-                text = "Settings",
-                style = ExpressiveTheme.typography.editorialHeadline,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = "Theme, counting preferences & exports",
-                style = ExpressiveTheme.typography.editorialSubtitleItalic,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            text = "Settings",
+            style = ExpressiveTheme.typography.editorialHeadline,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+        )
 
         LazyColumn(
             state = listState,
@@ -121,10 +124,10 @@ fun SettingsScreen(
                 .padding(horizontal = if (windowTier.isDualPane) 24.dp else 14.dp)
                 .testTag("settings_list"),
             contentPadding = PaddingValues(top = 4.dp, bottom = bottomClearance + 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // 1. Bold Caisse Brand Hero Card
+            // 1. Compact Caisse Brand Identity Card
             item(key = "settings_brand_hero", contentType = "settings_hero") {
                 val palette = ExpressiveTheme.palette
                 Surface(
@@ -134,20 +137,23 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .widthIn(max = 720.dp),
                 ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             ExpressiveCookieBadge(
                                 containerColor = CaisseBrandMint,
                                 shape = ExpressiveTheme.shapes.cookie12,
-                                modifier = Modifier.size(62.dp),
+                                modifier = Modifier.size(52.dp),
                             ) {
                                 Image(
                                     painter = painterResource(id = R.drawable.ic_caisse_logo),
                                     contentDescription = "Caisse brand mark",
-                                    modifier = Modifier.size(38.dp),
+                                    modifier = Modifier.size(32.dp),
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
@@ -158,12 +164,11 @@ fun SettingsScreen(
                                 )
                                 Text(
                                     text = "Private Offline Register • v${BuildConfig.VERSION_NAME}",
-                                    style = ExpressiveTheme.typography.editorialSubtitleItalic,
-                                    color = palette.heroCardFg.copy(alpha = 0.88f),
+                                    style = ExpressiveTheme.typography.editorialSubtitleItalic.copy(fontSize = 12.sp),
+                                    color = palette.heroCardFg.copy(alpha = 0.86f),
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(12.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -173,24 +178,32 @@ fun SettingsScreen(
                                 color = palette.heroBadgeBg,
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text(
-                                    text = "${state.savedCountsTotal} CASH SLIPS",
-                                    style = ExpressiveTheme.typography.labelMediumEmphasized,
-                                    color = palette.heroBadgeFg,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                )
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "${state.savedCountsTotal} CASH SLIPS",
+                                        style = ExpressiveTheme.typography.labelSmallEmphasized,
+                                        color = palette.heroBadgeFg,
+                                    )
+                                }
                             }
                             Surface(
                                 shape = ExpressiveTheme.shapes.full,
                                 color = palette.heroCardFg.copy(alpha = 0.16f),
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text(
-                                    text = "${state.savedCalculationsTotal} TAPE ITEMS",
-                                    style = ExpressiveTheme.typography.labelMediumEmphasized,
-                                    color = palette.heroCardFg,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                )
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "${state.savedCalculationsTotal} TAPE ITEMS",
+                                        style = ExpressiveTheme.typography.labelSmallEmphasized,
+                                        color = palette.heroCardFg,
+                                    )
+                                }
                             }
                         }
                     }
@@ -204,16 +217,16 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .widthIn(max = 720.dp),
                     shape = ExpressiveTheme.shapes.extraLarge,
-                    contentPadding = 16.dp,
+                    contentPadding = 14.dp,
                 ) {
                     SectionHeader(
                         icon = Icons.Filled.Palette,
                         title = "Appearance",
-                        subtitle = "Caisse Material 3 Expressive Light & Dark modes",
+                        subtitle = "Light, Dark, or System theme",
                         badgeContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         badgeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     ExpressiveConnectedButtonGroup(
                         options = listOf("SYSTEM", "LIGHT", "DARK"),
                         selected = state.settings.themeMode,
@@ -232,94 +245,115 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Counting & Language Card (Coins, Haptics, 5 Amount-in-Words Languages)
+            // 3. Counting & Language Card (2-Column Bento Toggle Tiles + Compact Language Chips)
             item(key = "settings_currency", contentType = "settings_card") {
                 LedgerCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 720.dp),
                     shape = ExpressiveTheme.shapes.extraLarge,
-                    contentPadding = 16.dp,
+                    contentPadding = 14.dp,
                 ) {
                     val palette = ExpressiveTheme.palette
                     SectionHeader(
                         icon = Icons.Filled.Payments,
                         title = "Counting & Language",
-                        subtitle = "Coins, haptics & amount-in-words language",
+                        subtitle = "Coins, tactile feel & amount-in-words",
                         badgeContainerColor = palette.coinsTotalBg,
                         badgeContentColor = palette.coinsTotalFg,
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    SettingsToggleRow(
-                        icon = Icons.Filled.Payments,
-                        title = "Show Coins",
-                        subtitle = "Include ₹20, ₹10, ₹5, ₹2 & ₹1 coins in Counter",
-                        checked = state.settings.showCoins,
-                        onCheckedChange = onShowCoinsChange,
-                        testTag = "settings_show_coins_switch",
-                    )
+                    // 2-Column Tactile Bento Toggle Tiles
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SettingsBentoToggleTile(
+                            icon = Icons.Filled.Payments,
+                            title = "Show Coins",
+                            subtitle = "₹20 down to ₹1",
+                            checked = state.settings.showCoins,
+                            onCheckedChange = onShowCoinsChange,
+                            testTag = "settings_show_coins_switch",
+                            modifier = Modifier.weight(1f),
+                        )
+                        SettingsBentoToggleTile(
+                            icon = Icons.Filled.Vibration,
+                            title = "Haptics",
+                            subtitle = "Stepper & key clicks",
+                            checked = state.settings.hapticsEnabled,
+                            onCheckedChange = onHapticsEnabledChange,
+                            testTag = "settings_haptics_switch",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    SettingsToggleRow(
-                        icon = Icons.Filled.Vibration,
-                        title = "Tactile Haptics",
-                        subtitle = "Crisp mechanical feedback on steppers and keypad",
-                        checked = state.settings.hapticsEnabled,
-                        onCheckedChange = onHapticsEnabledChange,
-                        testTag = "settings_haptics_switch",
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Amount in Words Language",
-                        style = ExpressiveTheme.typography.titleSmallEmphasized,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        text = "AMOUNT IN WORDS",
+                        style = ExpressiveTheme.typography.labelSmallEmphasized,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        WordsLanguage.entries.forEachIndexed { idx, lang ->
+
+                    // Ergonomic Multi-Chip Language Picker (saves ~140dp vertical scroll!)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        WordsLanguage.entries.forEach { lang ->
                             val selected = state.settings.wordsLanguage == lang
-                            ExpressiveSegmentedListSurface(
-                                index = idx,
-                                count = WordsLanguage.entries.size,
-                                isEmphasized = selected,
-                                emphasizedColor = MaterialTheme.colorScheme.primaryContainer,
-                                defaultColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                onClick = { onWordsLanguageChange(lang) },
+                            Surface(
+                                onClick = {
+                                    CaisseHaptics.click(view, hapticsEnabled)
+                                    onWordsLanguageChange(lang)
+                                },
+                                shape = ExpressiveTheme.shapes.full,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                                contentColor = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                border = BorderStroke(
+                                    width = if (selected) 1.25.dp else 1.dp,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        palette.border.copy(alpha = 0.6f)
+                                    },
+                                ),
                                 modifier = Modifier
-                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 40.dp)
                                     .testTag("settings_words_${lang.name.lowercase()}"),
                             ) {
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    Text(
-                                        text = lang.displayName,
-                                        style = if (selected) {
-                                            ExpressiveTheme.typography.bodyMediumEmphasized
-                                        } else {
-                                            MaterialTheme.typography.bodyMedium
-                                        },
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.onPrimaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        },
-                                    )
                                     if (selected) {
                                         Icon(
                                             imageVector = Icons.Filled.Check,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(15.dp),
                                         )
                                     }
+                                    Text(
+                                        text = lang.displayName,
+                                        style = if (selected) {
+                                            ExpressiveTheme.typography.labelMediumEmphasized
+                                        } else {
+                                            MaterialTheme.typography.labelMedium
+                                        },
+                                        maxLines = 1,
+                                    )
                                 }
                             }
                         }
@@ -327,7 +361,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 4. Privacy & Data Controls Card
+            // 4. Privacy & Exports Card (2-Column Security Bento + Connected Export Bar)
             item(key = "settings_privacy", contentType = "settings_card") {
                 val palette = ExpressiveTheme.palette
                 LedgerCard(
@@ -335,45 +369,49 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .widthIn(max = 720.dp),
                     shape = ExpressiveTheme.shapes.extraLarge,
-                    contentPadding = 16.dp,
+                    contentPadding = 14.dp,
                 ) {
                     SectionHeader(
                         icon = Icons.Filled.Security,
                         title = "Privacy & Exports",
-                        subtitle = "100% offline • Stored privately on your device",
+                        subtitle = "100% offline • Stored privately on device",
                         badgeContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         badgeContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                     )
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SettingsBentoToggleTile(
+                            icon = Icons.Filled.VisibilityOff,
+                            title = "Privacy Screen",
+                            subtitle = "Hide in Recents",
+                            checked = state.settings.privacyScreenEnabled,
+                            onCheckedChange = onPrivacyScreenChange,
+                            testTag = "settings_privacy_screen_switch",
+                            modifier = Modifier.weight(1f),
+                        )
+                        SettingsBentoToggleTile(
+                            icon = Icons.Filled.Fingerprint,
+                            title = "App Lock",
+                            subtitle = "Biometric / PIN",
+                            checked = state.settings.appLockEnabled,
+                            onCheckedChange = onAppLockChange,
+                            testTag = "settings_app_lock_switch",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(14.dp))
-
-                    SettingsToggleRow(
-                        icon = Icons.Filled.VisibilityOff,
-                        title = "Privacy Screen",
-                        subtitle = "Block screenshots & hide balances in Recent Apps",
-                        checked = state.settings.privacyScreenEnabled,
-                        onCheckedChange = onPrivacyScreenChange,
-                        testTag = "settings_privacy_screen_switch",
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    SettingsToggleRow(
-                        icon = Icons.Filled.Fingerprint,
-                        title = "App Lock (Biometric / PIN)",
-                        subtitle = "Require device unlock when opening or resuming Caisse",
-                        checked = state.settings.appLockEnabled,
-                        onCheckedChange = onAppLockChange,
-                        testTag = "settings_app_lock_switch",
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-                    HorizontalDivider(color = palette.border.copy(alpha = 0.65f))
-                    Spacer(modifier = Modifier.height(14.dp))
+                    HorizontalDivider(color = palette.border.copy(alpha = 0.55f))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
-                        text = "Export History",
-                        style = ExpressiveTheme.typography.titleSmallEmphasized,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        text = "EXPORT LEDGER",
+                        style = ExpressiveTheme.typography.labelSmallEmphasized,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     ExportHistoryButtonGroup(
@@ -382,7 +420,7 @@ fun SettingsScreen(
                         onExportCalcPdf = onExportCalcPdf,
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     ExpressiveMorphButton(
                         onClick = onRequestWipe,
@@ -480,19 +518,16 @@ private fun SectionHeader(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Surface(
-            shape = ExpressiveTheme.shapes.medium,
+            shape = RoundedCornerShape(12.dp),
             color = badgeContainerColor,
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier.size(36.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
+            Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = badgeContentColor,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -504,61 +539,99 @@ private fun SectionHeader(
             )
             Text(
                 text = subtitle,
-                style = ExpressiveTheme.typography.editorialSubtitleItalic.copy(fontSize = 12.sp),
+                style = ExpressiveTheme.typography.editorialSubtitleItalic.copy(fontSize = 11.5.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
 
+/**
+ * Ergonomic 2-Column Tactile Bento Toggle Tile:
+ * Entire card is tappable with crisp haptics, highlighted icon badge when active,
+ * and Switch retaining the exact accessibility/test tag.
+ */
 @Composable
-private fun SettingsToggleRow(
+private fun SettingsBentoToggleTile(
     icon: ImageVector,
     title: String,
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     testTag: String,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    val palette = ExpressiveTheme.palette
+    val cs = MaterialTheme.colorScheme
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+
+    Surface(
+        onClick = {
+            CaisseHaptics.click(view, hapticsEnabled)
+            onCheckedChange(!checked)
+        },
+        shape = RoundedCornerShape(18.dp),
+        color = if (checked) cs.primaryContainer.copy(alpha = 0.28f) else cs.surfaceContainerLow,
+        border = BorderStroke(
+            width = if (checked) 1.25.dp else 1.dp,
+            color = if (checked) cs.primary.copy(alpha = 0.45f) else palette.border.copy(alpha = 0.55f),
+        ),
+        modifier = modifier.defaultMinSize(minHeight = 96.dp),
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(21.dp),
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = ExpressiveTheme.typography.bodyLargeEmphasized,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(11.dp),
+                    color = if (checked) cs.primaryContainer else cs.surfaceContainerHigh,
+                    modifier = Modifier.size(34.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (checked) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                Switch(
+                    checked = checked,
+                    onCheckedChange = { next ->
+                        CaisseHaptics.click(view, hapticsEnabled)
+                        onCheckedChange(next)
+                    },
+                    modifier = Modifier.testTag(testTag),
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = title,
+                    style = ExpressiveTheme.typography.titleSmallEmphasized,
+                    color = cs.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier.testTag(testTag),
-        )
     }
 }
-
-private data class ExportGroupItem(
-    val label: String,
-    val icon: ImageVector,
-    val containerColor: Color,
-    val contentColor: Color,
-    val testTag: String,
-    val onClick: () -> Unit,
-)
 
 @Composable
 private fun ExportHistoryButtonGroup(
@@ -568,111 +641,35 @@ private fun ExportHistoryButtonGroup(
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
-    val motion = ExpressiveTheme.motion
-    val palette = ExpressiveTheme.palette
-    val view = LocalView.current
-    val hapticsEnabled = LocalHapticsEnabled.current
-
-    val items = listOf(
-        ExportGroupItem(
-            label = "Cash PDF",
-            icon = Icons.Filled.PictureAsPdf,
-            containerColor = cs.primaryContainer,
-            contentColor = cs.onPrimaryContainer,
-            testTag = "settings_export_cash_pdf_button",
-            onClick = onExportCashPdf,
+    ExpressiveConnectedActionBar(
+        items = listOf(
+            ConnectedActionItem(
+                label = "Cash PDF",
+                icon = Icons.Filled.PictureAsPdf,
+                containerColor = cs.primaryContainer,
+                contentColor = cs.onPrimaryContainer,
+                testTag = "settings_export_cash_pdf_button",
+                onClick = onExportCashPdf,
+            ),
+            ConnectedActionItem(
+                label = "Cash CSV",
+                icon = Icons.Filled.Download,
+                containerColor = cs.secondaryContainer,
+                contentColor = cs.onSecondaryContainer,
+                testTag = "settings_export_csv_button",
+                onClick = onExportCsv,
+            ),
+            ConnectedActionItem(
+                label = "Calc PDF",
+                icon = Icons.Filled.PictureAsPdf,
+                containerColor = cs.tertiaryContainer,
+                contentColor = cs.onTertiaryContainer,
+                testTag = "settings_export_pdf_button",
+                onClick = onExportCalcPdf,
+            ),
         ),
-        ExportGroupItem(
-            label = "Cash CSV",
-            icon = Icons.Filled.Download,
-            containerColor = cs.secondaryContainer,
-            contentColor = cs.onSecondaryContainer,
-            testTag = "settings_export_csv_button",
-            onClick = onExportCsv,
-        ),
-        ExportGroupItem(
-            label = "Calc PDF",
-            icon = Icons.Filled.PictureAsPdf,
-            containerColor = cs.tertiaryContainer,
-            contentColor = cs.onTertiaryContainer,
-            testTag = "settings_export_pdf_button",
-            onClick = onExportCalcPdf,
-        ),
+        modifier = modifier.testTag("settings_export_button_group"),
     )
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("settings_export_button_group"),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        items.forEachIndexed { idx, item ->
-            val isFirst = idx == 0
-            val isLast = idx == items.lastIndex
-            val interactionSource = remember { MutableInteractionSource() }
-            val isPressed by interactionSource.collectIsPressedAsState()
-
-            val startRadius by animateDpAsState(
-                targetValue = when {
-                    isFirst -> if (isPressed) 14.dp else 24.dp
-                    isPressed -> 12.dp
-                    else -> 6.dp
-                },
-                animationSpec = motion.fastSpatialSpec(),
-                label = "export_group_start_$idx",
-            )
-            val endRadius by animateDpAsState(
-                targetValue = when {
-                    isLast -> if (isPressed) 14.dp else 24.dp
-                    isPressed -> 12.dp
-                    else -> 6.dp
-                },
-                animationSpec = motion.fastSpatialSpec(),
-                label = "export_group_end_$idx",
-            )
-
-            Surface(
-                onClick = {
-                    CaisseHaptics.click(view, hapticsEnabled)
-                    item.onClick()
-                },
-                interactionSource = interactionSource,
-                shape = RoundedCornerShape(
-                    topStart = startRadius,
-                    bottomStart = startRadius,
-                    topEnd = endRadius,
-                    bottomEnd = endRadius,
-                ),
-                color = item.containerColor,
-                contentColor = item.contentColor,
-                border = BorderStroke(0.75.dp, palette.border.copy(alpha = 0.55f)),
-                modifier = Modifier
-                    .weight(1f)
-                    .defaultMinSize(minHeight = 52.dp)
-                    .testTag(item.testTag),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = item.label,
-                        style = ExpressiveTheme.typography.labelMediumEmphasized,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -687,25 +684,25 @@ private fun AppUpdatesCard(
     LedgerCard(
         modifier = modifier.testTag("settings_updates_card"),
         shape = ExpressiveTheme.shapes.extraLarge,
-        contentPadding = 16.dp,
+        contentPadding = 14.dp,
     ) {
         SectionHeader(
             icon = Icons.Filled.SystemUpdate,
             title = "App Updates",
-            subtitle = "Installed v${BuildConfig.VERSION_NAME} • In-place updates via GitHub Releases",
+            subtitle = "Installed v${BuildConfig.VERSION_NAME} • GitHub Releases",
             badgeContainerColor = MaterialTheme.colorScheme.primaryContainer,
             badgeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         )
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         when (updateState) {
             UpdateState.Idle -> {
                 Text(
-                    text = "Check for a newer release to update Caisse in place while keeping all your saved cash slips.",
+                    text = "Check for a newer release to update Caisse in place while keeping all saved slips.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 ExpressiveMorphButton(
                     onClick = onCheckForUpdates,
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -726,7 +723,7 @@ private fun AppUpdatesCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 ExpressiveMorphButton(
                     onClick = onCheckForUpdates,
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -775,7 +772,7 @@ private fun AppUpdatesCard(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 ExpressiveMorphButton(
                     onClick = onCheckForUpdates,
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -811,7 +808,7 @@ private fun AppUpdatesCard(
                         maxLines = 5,
                     )
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 ExpressiveMorphButton(
                     onClick = { onDownloadUpdate(release) },
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -852,7 +849,7 @@ private fun AppUpdatesCard(
                     style = ExpressiveTheme.typography.bodyMediumEmphasized,
                     color = palette.credit,
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 ExpressiveMorphButton(
                     onClick = { onInstallUpdate(updateState.apkFilePath) },
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -876,7 +873,7 @@ private fun AppUpdatesCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.debit,
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 ExpressiveMorphButton(
                     onClick = onCheckForUpdates,
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,

@@ -37,6 +37,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.example.core.designsystem.ConnectedActionItem
+import com.example.core.designsystem.ExpressiveConnectedActionBar
 import com.example.core.designsystem.ExpressiveConnectedButtonGroup
 import com.example.core.designsystem.ExpressiveMorphButton
 import com.example.core.designsystem.ExpressiveTheme
@@ -209,53 +211,37 @@ fun RegisterEntryCard(
             )
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            ExpressiveMorphButton(
-                onClick = onCopy,
-                enabled = hasData,
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("counter_copy_button"),
-            ) {
-                Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Copy", style = ExpressiveTheme.typography.labelLargeEmphasized)
-            }
-            ExpressiveMorphButton(
-                onClick = onShare,
-                enabled = hasData,
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("counter_share_button"),
-            ) {
-                Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(15.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Share", style = ExpressiveTheme.typography.labelLargeEmphasized)
-            }
-            ExpressiveMorphButton(
-                onClick = onExportPdf,
-                enabled = hasData,
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("counter_export_pdf_button"),
-            ) {
-                Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(15.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("PDF", style = ExpressiveTheme.typography.labelLargeEmphasized)
-            }
-        }
+        Spacer(modifier = Modifier.height(10.dp))
+        ExpressiveConnectedActionBar(
+            items = listOf(
+                ConnectedActionItem(
+                    label = "Copy",
+                    icon = Icons.Filled.ContentCopy,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    testTag = "counter_copy_button",
+                    enabled = hasData,
+                    onClick = onCopy,
+                ),
+                ConnectedActionItem(
+                    label = "Share",
+                    icon = Icons.Filled.Share,
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    testTag = "counter_share_button",
+                    enabled = hasData,
+                    onClick = onShare,
+                ),
+                ConnectedActionItem(
+                    label = "PDF",
+                    icon = Icons.Filled.PictureAsPdf,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    testTag = "counter_export_pdf_button",
+                    enabled = hasData,
+                    onClick = onExportPdf,
+                ),
+            ),
+        )
     }
 }

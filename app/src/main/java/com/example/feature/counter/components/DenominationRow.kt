@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -63,8 +64,9 @@ import com.example.feature.counter.CashCounterUiState
 import com.example.feature.counter.DenominationRowState
 
 /**
- * Color-coded Material 3 Expressive container that visually separates Banknotes (Iris Violet)
- * from Metallic Coins (Warm Honey Gold) for effortless scanning at a glance.
+ * Ergonomic Color-Coded Denomination Section Container:
+ * Separates Banknotes (Iris Violet) from Coins (Warm Honey Gold) with compact,
+ * high-density single-row cards so all 6 Indian banknotes fit cleanly in view without endless scrolling.
  */
 @Composable
 fun DenominationSectionContainer(
@@ -111,9 +113,10 @@ fun DenominationSectionContainer(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
+            // Compact Section Header + Live Section Total Pill
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -123,31 +126,34 @@ fun DenominationSectionContainer(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Surface(
-                        shape = ExpressiveTheme.shapes.medium,
+                        shape = RoundedCornerShape(10.dp),
                         color = badgeBg,
-                        modifier = Modifier.size(34.dp),
+                        modifier = Modifier.size(30.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
                                 tint = badgeFg,
-                                modifier = Modifier.size(19.dp),
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                     }
-                    Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         Text(
                             text = title,
                             style = ExpressiveTheme.typography.labelLargeEmphasized,
                             color = sectionAccent,
                         )
                         Text(
-                            text = subtitle,
-                            style = ExpressiveTheme.typography.editorialSubtitleItalic.copy(fontSize = 11.5.sp),
+                            text = "• $subtitle",
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -166,20 +172,20 @@ fun DenominationSectionContainer(
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                         modifier = Modifier
-                            .widthIn(max = 180.dp)
-                            .padding(horizontal = 11.dp, vertical = 5.dp),
+                            .widthIn(max = 170.dp)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
             }
 
-            // Cash Bundle Presets for fast strap counting (±1, ±10, ±50, ±100)
+            // Bundle Step Presets (±1, +10, +50, +100) for rapid cash-strap tallying
             if (showBundlePresets && onStepMagnitudeChange != null) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Text(
                         text = "STEP",
@@ -206,16 +212,18 @@ fun DenominationSectionContainer(
                             },
                             border = if (!selected) BorderStroke(0.75.dp, sectionBorder.copy(alpha = 0.7f)) else null,
                             modifier = Modifier
-                                .defaultMinSize(minHeight = 32.dp)
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 34.dp)
                                 .testTag("notes_bundle_$preset"),
                         ) {
                             Box(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = if (preset == 1) "±1" else "+$preset",
-                                    style = ExpressiveTheme.typography.labelSmallEmphasized,
+                                    style = ExpressiveTheme.typography.labelMediumEmphasized,
+                                    maxLines = 1,
                                 )
                             }
                         }
@@ -256,10 +264,10 @@ fun DenominationSectionContainer(
 }
 
 /**
- * Adaptive 2-Tier Denomination Counter Card:
- * - Tier 1: Distinct Banknote/Coin Badge + Full Auto-Sizing Subtotal (ZERO ellipsis) + Per-Row Clear (×).
- * - Tier 2: Press-and-hold accelerating (−) stepper + unlimited quantity input + (+) stepper
- *   with section-matched Violet (Notes) / Amber-Gold (Coins) highlights and crisp haptics.
+ * Ergonomic Single-Row Speed Denomination Card (~64dp):
+ * - Left: High-contrast Denomination Pill + live auto-sizing subtotal underneath + inline quick-clear (×).
+ * - Right (right-thumb natural arc): Unified (−) [ qty ] (+) press-and-hold stepper dock.
+ * Cuts vertical scroll distance nearly in half so cashiers see and tap all notes in one glance.
  */
 @Composable
 fun DenominationRow(
@@ -308,11 +316,10 @@ fun DenominationRow(
 
     val inputFontSize = remember(row.countText.length) {
         when {
-            row.countText.length >= 14 -> 13.sp
-            row.countText.length >= 10 -> 14.sp
-            row.countText.length >= 7 -> 16.sp
-            row.countText.length >= 5 -> 17.sp
-            else -> 19.sp
+            row.countText.length >= 11 -> 11.sp
+            row.countText.length >= 8 -> 13.sp
+            row.countText.length >= 5 -> 15.sp
+            else -> 17.sp
         }
     }
 
@@ -329,52 +336,82 @@ fun DenominationRow(
         borderColor = if (isActive) {
             sectionAccent
         } else {
-            sectionBorder.copy(alpha = 0.6f)
+            sectionBorder.copy(alpha = 0.55f)
         },
         modifier = Modifier
             .fillMaxWidth()
             .testTag("denom_row_${spec.id}"),
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Tier 1: Distinct Denomination Badge + Full-Number Auto-Sizing Subtotal + Per-Row Clear (×)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            // Left identity + live subtotal column (fast left-to-right visual scanning)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Surface(
-                    shape = if (spec.isCoin) ExpressiveTheme.shapes.full else ExpressiveTheme.shapes.medium,
-                    color = accent,
-                    modifier = Modifier.defaultMinSize(minWidth = 76.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
+                    Surface(
+                        shape = if (spec.isCoin) ExpressiveTheme.shapes.full else RoundedCornerShape(10.dp),
+                        color = accent,
+                        modifier = Modifier.defaultMinSize(minWidth = 64.dp),
                     ) {
-                        Text(
-                            text = "₹${spec.label}",
-                            style = ExpressiveTheme.typography.numericTitle.copy(
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                            ),
-                            color = Color.White,
-                            maxLines = 1,
-                        )
-                        if (spec.isCoin) {
-                            Spacer(modifier = Modifier.width(4.dp))
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
                             Text(
-                                text = "COIN",
-                                style = ExpressiveTheme.typography.labelSmallEmphasized,
-                                fontSize = 8.sp,
-                                color = Color.White.copy(alpha = 0.92f),
+                                text = "₹${spec.label}",
+                                style = ExpressiveTheme.typography.numericTitle.copy(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                ),
+                                color = Color.White,
                                 maxLines = 1,
                             )
+                            if (spec.isCoin) {
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = "C",
+                                    style = ExpressiveTheme.typography.labelSmallEmphasized,
+                                    fontSize = 8.sp,
+                                    color = Color.White.copy(alpha = 0.90f),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = isActive,
+                        enter = scaleIn(ExpressiveTheme.motion.fastSpatialSpec()) + fadeIn(ExpressiveTheme.motion.fastEffectsSpec()),
+                        exit = scaleOut(ExpressiveTheme.motion.fastSpatialSpec()) + fadeOut(ExpressiveTheme.motion.fastEffectsSpec()),
+                    ) {
+                        Surface(
+                            onClick = handleClear,
+                            shape = ExpressiveTheme.shapes.full,
+                            color = palette.debitContainer,
+                            contentColor = palette.onDebitContainer,
+                            border = BorderStroke(0.75.dp, palette.debit.copy(alpha = 0.28f)),
+                            modifier = Modifier
+                                .size(26.dp)
+                                .testTag("denom_clear_${spec.id}"),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = "Clear ₹${spec.label} ${spec.displayKind} count",
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -384,49 +421,23 @@ fun DenominationRow(
                     color = if (isActive) {
                         sectionAccent
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
                     },
-                    maxFontSize = 20.sp,
-                    minFontSize = 12.sp,
-                    fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    maxLines = 2,
-                    textAlign = TextAlign.End,
+                    maxFontSize = 15.sp,
+                    minFontSize = 10.sp,
+                    fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Medium,
+                    maxLines = 1,
+                    textAlign = TextAlign.Start,
                     modifier = Modifier
-                        .weight(1f)
+                        .fillMaxWidth()
                         .testTag("denom_subtotal_${spec.id}"),
                 )
-
-                AnimatedVisibility(
-                    visible = isActive,
-                    enter = scaleIn(ExpressiveTheme.motion.fastSpatialSpec()) + fadeIn(ExpressiveTheme.motion.fastEffectsSpec()),
-                    exit = scaleOut(ExpressiveTheme.motion.fastSpatialSpec()) + fadeOut(ExpressiveTheme.motion.fastEffectsSpec()),
-                ) {
-                    Surface(
-                        onClick = handleClear,
-                        shape = ExpressiveTheme.shapes.full,
-                        color = palette.debitContainer,
-                        contentColor = palette.onDebitContainer,
-                        border = BorderStroke(1.dp, palette.debit.copy(alpha = 0.28f)),
-                        modifier = Modifier
-                            .size(36.dp)
-                            .testTag("denom_clear_${spec.id}"),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = "Clear ₹${spec.label} ${spec.displayKind} count",
-                                modifier = Modifier.size(17.dp),
-                            )
-                        }
-                    }
-                }
             }
 
-            // Tier 2: Full-Width Accelerating (−) Stepper + Unlimited Quantity Input + Accelerating (+) Stepper
+            // Right-Thumb Ergonomic Stepper Control Cluster: (−) [ qty ] (+)
             Row(
-                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 ExpressiveRepeatStepperButton(
                     icon = Icons.Filled.Remove,
@@ -441,28 +452,28 @@ fun DenominationRow(
                 )
 
                 Surface(
-                    shape = ExpressiveTheme.shapes.large,
+                    shape = RoundedCornerShape(14.dp),
                     color = if (isActive || isFocused) {
                         sectionTotalBg.copy(alpha = if (palette.isDark) 0.42f else 0.55f)
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerLow
                     },
                     border = BorderStroke(
-                        width = if (isFocused) 1.75.dp else if (isActive) 1.5.dp else 1.dp,
+                        width = if (isFocused) 1.75.dp else if (isActive) 1.4.dp else 1.dp,
                         color = if (isActive || isFocused) {
                             sectionAccent
                         } else {
-                            sectionBorder.copy(alpha = 0.7f)
+                            sectionBorder.copy(alpha = 0.65f)
                         },
                     ),
                     modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp),
+                        .width(if (row.countText.length >= 6) 92.dp else 72.dp)
+                        .height(48.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         val baseInputMod = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp)
+                            .padding(horizontal = 6.dp)
                             .onFocusChanged { isFocused = it.isFocused }
                             .testTag("denom_input_${spec.id}")
                         BasicTextField(
@@ -500,10 +511,10 @@ fun DenominationRow(
                                         Text(
                                             text = "0",
                                             style = ExpressiveTheme.typography.numericTitle.copy(
-                                                fontSize = 17.sp,
+                                                fontSize = 16.sp,
                                                 textAlign = TextAlign.Center,
                                             ),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.48f),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                                         )
                                     }
                                     inner()

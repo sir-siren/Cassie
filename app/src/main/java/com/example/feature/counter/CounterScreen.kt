@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,8 +30,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,20 +53,26 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.designsystem.CaisseBrandMint
+import com.example.core.designsystem.ExpressiveMorphButton
 import com.example.core.designsystem.ExpressiveTheme
+import com.example.core.designsystem.HapticStyle
 import com.example.core.model.CashFlowType
 import com.example.core.model.ShiftTag
+import com.example.core.ui.CaisseHaptics
 import com.example.core.ui.LocalBottomBarClearance
+import com.example.core.ui.LocalHapticsEnabled
 import com.example.core.ui.WindowSizeTier
 import com.example.feature.counter.components.CounterTotalCard
 import com.example.feature.counter.components.DenominationSectionContainer
 import com.example.feature.counter.components.RegisterEntryCard
+import kotlinx.coroutines.launch
 
 @Composable
 fun CounterScreen(
@@ -91,12 +103,22 @@ fun CounterScreen(
     val isImeVisible = WindowInsets.ime.getBottom(density) > 0
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val scope = rememberCoroutineScope()
     var isExpectedFocused by remember { mutableStateOf(false) }
 
     val dismissKeyboard: () -> Unit = remember(focusManager, keyboardController) {
         {
             focusManager.clearFocus()
             keyboardController?.hide()
+        }
+    }
+
+    val cycleStepSize: () -> Unit = remember(state.noteStepSize, onNoteStepSizeChange) {
+        {
+            val options = CashCounterUiState.BUNDLE_STEP_OPTIONS
+            val currentIdx = options.indexOf(state.noteStepSize)
+            val nextPreset = options[(currentIdx + 1) % options.size]
+            onNoteStepSizeChange(nextPreset)
         }
     }
 
@@ -188,7 +210,7 @@ fun CounterScreen(
                         .animateContentSize()
                         .padding(
                             horizontal = 14.dp,
-                            vertical = if (useCompactHero) 4.dp else 6.dp,
+                            vertical = if (useCompactHero) 4.dp else 4.dp,
                         ),
                 )
                 DenominationList(
@@ -199,12 +221,12 @@ fun CounterScreen(
                     noteStepSize = state.noteStepSize,
                     onNoteStepSizeChange = onNoteStepSizeChange,
                     listState = listState,
-                    bottomPadding = bottomClearance + 20.dp,
+                    bottomPadding = bottomClearance + 16.dp,
                     onCountChange = onCountChange,
                     onStepCount = onStepCount,
                     onClearDenomination = onClearDenomination,
                     footerContent = {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         RegisterEntryCard(
                             flowType = state.flowType,
                             shiftTag = state.shiftTag,
@@ -226,6 +248,150 @@ fun CounterScreen(
                         .weight(1f)
                         .padding(horizontal = 14.dp),
                 )
+
+                // Thumb-Zone Bottom Command Dock: always reachable with one hand!
+                AnimatedVisibility(
+                    visible = !isImeVisible,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut(),
+                ) {
+                    CounterThumbCommandDock(
+                        stepSize = state.noteStepSize,
+                        hasData = state.hasData,
+                        isEditing = state.editingRecordId > 0L,
+                        onCycleStep = cycleStepSize,
+                        onJumpToDetails = {
+                            scope.launch {
+                                val footerIndex = if (state.coinRows.isNotEmpty()) 2 else 1
+                                listState.animateScrollToItem(footerIndex)
+                            }
+                        },
+                        onSave = onSave,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Ergonomic Thumb-Zone Command Dock anchored directly above the bottom navigation bar.
+ * Lets cashiers cycle bundle step size, jump to party/shift details, or save a slip
+ * in a single thumb tap from anywhere in the denomination list.
+ */
+@Composable
+private fun CounterThumbCommandDock(
+    stepSize: Int,
+    hasData: Boolean,
+    isEditing: Boolean,
+    onCycleStep: () -> Unit,
+    onJumpToDetails: () -> Unit,
+    onSave: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val palette = ExpressiveTheme.palette
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+
+    Surface(
+        color = if (palette.isDark) cs.surfaceContainerLow else cs.surfaceContainerLowest,
+        tonalElevation = 0.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("counter_thumb_dock"),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            HorizontalDivider(thickness = 1.dp, color = palette.border.copy(alpha = 0.55f))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // One-tap bundle step cycler (±1 -> +10 -> +50 -> +100)
+                Surface(
+                    onClick = {
+                        CaisseHaptics.tick(view, hapticsEnabled)
+                        onCycleStep()
+                    },
+                    shape = ExpressiveTheme.shapes.full,
+                    color = palette.notesBadgeBg,
+                    contentColor = palette.notesBadgeFg,
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 46.dp)
+                        .testTag("counter_dock_step_button"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Tune,
+                            contentDescription = "Cycle step size",
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = if (stepSize == 1) "±1" else "+$stepSize",
+                            style = ExpressiveTheme.typography.labelLargeEmphasized,
+                            maxLines = 1,
+                        )
+                    }
+                }
+
+                // Quick jump to Register Entry (Shift / Party / PDF / Share)
+                Surface(
+                    onClick = {
+                        CaisseHaptics.click(view, hapticsEnabled)
+                        onJumpToDetails()
+                    },
+                    shape = ExpressiveTheme.shapes.full,
+                    color = cs.secondaryContainer,
+                    contentColor = cs.onSecondaryContainer,
+                    border = BorderStroke(0.75.dp, palette.border.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 46.dp)
+                        .testTag("counter_dock_details_button"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.EditNote,
+                            contentDescription = "Add party or shift tag",
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = "Tag",
+                            style = ExpressiveTheme.typography.labelLargeEmphasized,
+                            maxLines = 1,
+                        )
+                    }
+                }
+
+                // Right-thumb primary Save / Update CTA
+                ExpressiveMorphButton(
+                    onClick = onSave,
+                    enabled = hasData,
+                    containerColor = cs.primary,
+                    contentColor = cs.onPrimary,
+                    hapticStyle = HapticStyle.CONFIRM,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("counter_quick_save_button"),
+                ) {
+                    Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isEditing) "Update Slip" else "Save Slip",
+                        style = ExpressiveTheme.typography.labelLargeEmphasized,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -240,31 +406,30 @@ private fun CounterTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 6.dp),
+            .padding(start = 16.dp, end = 14.dp, top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
             shape = ExpressiveTheme.shapes.medium,
             color = CaisseBrandMint,
             border = if (!palette.isDark) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)) else null,
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier.size(36.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_caisse_logo),
                     contentDescription = "Caisse logo",
-                    modifier = Modifier.size(26.dp),
+                    modifier = Modifier.size(23.dp),
                 )
             }
         }
-        Spacer(modifier = Modifier.width(11.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "Caisse",
-                style = ExpressiveTheme.typography.editorialBrand,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = "Caisse",
+            style = ExpressiveTheme.typography.editorialBrand,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f),
+        )
         Surface(
             shape = ExpressiveTheme.shapes.full,
             color = if (hasValues) palette.debitContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -276,11 +441,14 @@ private fun CounterTopBar(
             IconButton(
                 onClick = onClearAll,
                 enabled = hasValues,
-                modifier = Modifier.testTag("counter_clear_button"),
+                modifier = Modifier
+                    .size(40.dp)
+                    .testTag("counter_clear_button"),
             ) {
                 Icon(
                     imageVector = Icons.Filled.DeleteSweep,
                     contentDescription = "Clear all counts",
+                    modifier = Modifier.size(20.dp),
                     tint = if (hasValues) {
                         palette.onDebitContainer
                     } else {
@@ -292,11 +460,6 @@ private fun CounterTopBar(
     }
 }
 
-/**
- * Renders Banknotes and Coins in two distinct Material 3 Expressive rounded containers
- * with independent live section totals, Cash Bundle step presets (+1/+10/+50/+100),
- * and smooth IME `Next` keyboard focus traversal across rows.
- */
 @Composable
 private fun DenominationList(
     noteRows: List<DenominationRowState>,
@@ -322,8 +485,8 @@ private fun DenominationList(
     LazyColumn(
         state = listState,
         modifier = modifier.testTag("counter_denomination_list"),
-        contentPadding = PaddingValues(top = 6.dp, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "notes_container", contentType = "denomination_container") {
             DenominationSectionContainer(

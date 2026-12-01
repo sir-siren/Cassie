@@ -380,7 +380,7 @@ fun ExpressiveRepeatStepperButton(
     Surface(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .size(44.dp)
+            .size(48.dp)
             .graphicsLayer {
                 val s = scaleState.value
                 scaleX = s
@@ -554,5 +554,116 @@ fun ExpressiveCookieBadge(
             contentAlignment = Alignment.Center,
             content = content,
         )
+    }
+}
+
+/** Descriptor for an action inside [ExpressiveConnectedActionBar]. */
+data class ConnectedActionItem(
+    val label: String,
+    val icon: ImageVector,
+    val containerColor: Color,
+    val contentColor: Color,
+    val testTag: String? = null,
+    val enabled: Boolean = true,
+    val onClick: () -> Unit,
+)
+
+/**
+ * Ergonomic connected Material 3 Expressive action bar with >=50dp touch height,
+ * spring corner morphing, and unified outer/inner radius geometry across Counter,
+ * History Detail, and Settings.
+ */
+@Composable
+fun ExpressiveConnectedActionBar(
+    items: List<ConnectedActionItem>,
+    modifier: Modifier = Modifier,
+) {
+    val motion = ExpressiveTheme.motion
+    val palette = ExpressiveTheme.palette
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEachIndexed { idx, item ->
+            val isFirst = idx == 0
+            val isLast = idx == items.lastIndex
+            val interactionSource = remember { MutableInteractionSource() }
+            val isPressed by interactionSource.collectIsPressedAsState()
+
+            val startRadius by animateDpAsState(
+                targetValue = when {
+                    isFirst -> if (isPressed && item.enabled) 14.dp else 24.dp
+                    isPressed && item.enabled -> 12.dp
+                    else -> 6.dp
+                },
+                animationSpec = motion.fastSpatialSpec(),
+                label = "conn_action_start_$idx",
+            )
+            val endRadius by animateDpAsState(
+                targetValue = when {
+                    isLast -> if (isPressed && item.enabled) 14.dp else 24.dp
+                    isPressed && item.enabled -> 12.dp
+                    else -> 6.dp
+                },
+                animationSpec = motion.fastSpatialSpec(),
+                label = "conn_action_end_$idx",
+            )
+            val bgColor by animateColorAsState(
+                targetValue = if (item.enabled) item.containerColor else MaterialTheme.colorScheme.surfaceContainerHighest,
+                animationSpec = motion.fastEffectsSpec(),
+                label = "conn_action_bg_$idx",
+            )
+            val fgColor by animateColorAsState(
+                targetValue = if (item.enabled) item.contentColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.52f),
+                animationSpec = motion.fastEffectsSpec(),
+                label = "conn_action_fg_$idx",
+            )
+
+            val baseMod = Modifier
+                .weight(1f)
+                .defaultMinSize(minHeight = 50.dp)
+
+            Surface(
+                onClick = {
+                    CaisseHaptics.click(view, hapticsEnabled)
+                    item.onClick()
+                },
+                enabled = item.enabled,
+                interactionSource = interactionSource,
+                shape = RoundedCornerShape(
+                    topStart = startRadius,
+                    bottomStart = startRadius,
+                    topEnd = endRadius,
+                    bottomEnd = endRadius,
+                ),
+                color = bgColor,
+                contentColor = fgColor,
+                border = BorderStroke(0.75.dp, palette.border.copy(alpha = 0.55f)),
+                modifier = if (item.testTag != null) baseMod.testTag(item.testTag) else baseMod,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = item.icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.size(5.dp))
+                    Text(
+                        text = item.label,
+                        style = ExpressiveTheme.typography.labelMediumEmphasized,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
     }
 }

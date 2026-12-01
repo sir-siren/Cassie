@@ -51,21 +51,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.core.designsystem.ExpressiveCookieBadge
 import com.example.core.designsystem.ExpressiveTheme
 import com.example.core.designsystem.GoogleSansFlexNumeric
 import com.example.core.model.TillVarianceStatus
 import com.example.core.ui.AutoSizeAmountText
 import com.example.feature.counter.CashCounterUiState
-import java.math.BigInteger
-
-private val BIG_THOUSAND = BigInteger.valueOf(1_000L)
 
 /**
- * Live Cash Register Hero Card:
- * - Zero truncation: auto-sizing typography with multi-line fallback for arbitrary-precision totals.
- * - Adaptive Pieces Badge: scalloped burst for 0..999 pieces, adaptive pill for 1,000+.
- * - Built-in Till Reconciliation (Expected vs. Actual variance check).
+ * Sleek, High-Clarity Ergonomic Live Register Hero Banner:
+ * - Maximizes vertical viewport space for banknotes while keeping the Grand Total,
+ *   Pieces Counter, Amount in Words, and Till Target Reconciliation unmistakable at a glance.
+ * - Zero truncation: auto-sizing tabular numerals scale seamlessly into crores.
  */
 @Composable
 fun CounterTotalCard(
@@ -167,7 +163,7 @@ fun CounterTotalCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .drawWithCache {
-                    val center = Offset(size.width * 0.90f, size.height * 0.16f)
+                    val center = Offset(size.width * 0.90f, size.height * 0.14f)
                     val radius = size.width * 0.65f
                     val brush = Brush.radialGradient(
                         colors = listOf(glowColor, Color.Transparent),
@@ -178,86 +174,38 @@ fun CounterTotalCard(
                         drawCircle(brush = brush, radius = radius, center = center)
                     }
                 }
-                .padding(horizontal = 20.dp, vertical = if (isExpanded) 20.dp else 14.dp),
+                .padding(horizontal = 18.dp, vertical = if (isExpanded) 18.dp else 12.dp),
         ) {
+            // Top bar: Compact LIVE REGISTER eyebrow + Interactive Target toggle pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Surface(
-                        shape = ExpressiveTheme.shapes.full,
-                        color = palette.heroPillBg,
-                    ) {
-                        Text(
-                            text = "LIVE CASH REGISTER",
-                            style = ExpressiveTheme.typography.labelSmallEmphasized,
-                            color = palette.heroPillFg,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    AutoSizeAmountText(
-                        text = state.formattedGrandTotal,
-                        color = palette.heroAmountColor,
-                        maxFontSize = if (isExpanded) 44.sp else 36.sp,
-                        minFontSize = 16.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 2,
-                        style = ExpressiveTheme.typography.numericHero,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("counter_grand_total_text"),
-                    )
-                }
-
-                AdaptiveNotesBadge(
-                    totalPieces = state.totalPieces,
-                    formattedTotalPieces = state.formattedTotalPieces,
-                    isExpanded = isExpanded,
+                Text(
+                    text = "LIVE REGISTER",
+                    style = ExpressiveTheme.typography.labelSmallEmphasized,
+                    color = palette.heroCardFg.copy(alpha = 0.78f),
                 )
-            }
 
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = state.amountInWords,
-                style = ExpressiveTheme.typography.editorialSubtitleItalic.copy(
-                    fontSize = 13.5.sp,
-                    lineHeight = 19.sp,
-                ),
-                color = palette.heroCardFg.copy(alpha = 0.92f),
-                maxLines = 3,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("counter_amount_words"),
-            )
-
-            // Quick Utility Strip: Till Target Reconciliation toggle
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
                 Surface(
                     onClick = onToggleTargetInput,
                     shape = ExpressiveTheme.shapes.full,
-                    color = if (showTargetInput) palette.heroBadgeBg else palette.heroPillBg,
-                    contentColor = if (showTargetInput) palette.heroBadgeFg else palette.heroPillFg,
+                    color = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeBg else palette.heroPillBg,
+                    contentColor = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeFg else palette.heroPillFg,
                     modifier = Modifier
-                        .defaultMinSize(minHeight = 36.dp)
+                        .defaultMinSize(minHeight = 32.dp)
                         .testTag("counter_reconcile_toggle"),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Flag,
                             contentDescription = null,
-                            modifier = Modifier.size(14.dp),
+                            modifier = Modifier.size(13.dp),
                         )
                         Text(
                             text = if (state.expectedAmount != null) {
@@ -271,6 +219,74 @@ fun CounterTotalCard(
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            // Main Hero Row: Auto-Sizing Grand Total + Adaptive Pieces Pill
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AutoSizeAmountText(
+                    text = state.formattedGrandTotal,
+                    color = palette.heroAmountColor,
+                    maxFontSize = if (isExpanded) 42.sp else 34.sp,
+                    minFontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2,
+                    style = ExpressiveTheme.typography.numericHero,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("counter_grand_total_text"),
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = palette.heroBadgeBg,
+                    modifier = Modifier
+                        .widthIn(min = 66.dp, max = 136.dp)
+                        .testTag("counter_notes_badge"),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        AutoSizeAmountText(
+                            text = state.formattedTotalPieces,
+                            color = palette.heroBadgeFg,
+                            maxFontSize = 17.sp,
+                            minFontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.testTag("counter_notes_count_text"),
+                        )
+                        Text(
+                            text = "PCS",
+                            style = ExpressiveTheme.typography.labelSmallEmphasized,
+                            fontSize = 9.sp,
+                            color = palette.heroBadgeFg.copy(alpha = 0.85f),
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = state.amountInWords,
+                style = ExpressiveTheme.typography.editorialSubtitleItalic.copy(
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
+                ),
+                color = palette.heroCardFg.copy(alpha = 0.90f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("counter_amount_words"),
+            )
 
             // Expandable Expected Cash Input + Live Variance Banner
             AnimatedVisibility(
@@ -423,78 +439,3 @@ fun CounterTotalCard(
 }
 
 private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
-
-@Composable
-private fun AdaptiveNotesBadge(
-    totalPieces: BigInteger,
-    formattedTotalPieces: String,
-    isExpanded: Boolean,
-) {
-    val palette = ExpressiveTheme.palette
-    val isHighCount = totalPieces >= BIG_THOUSAND
-
-    if (!isHighCount) {
-        ExpressiveCookieBadge(
-            containerColor = palette.heroBadgeBg,
-            shape = ExpressiveTheme.shapes.sunny10,
-            modifier = Modifier
-                .size(if (isExpanded) 80.dp else 72.dp)
-                .testTag("counter_notes_badge"),
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(horizontal = 6.dp),
-            ) {
-                AutoSizeAmountText(
-                    text = formattedTotalPieces,
-                    color = palette.heroBadgeFg,
-                    maxFontSize = if (isExpanded) 21.sp else 19.sp,
-                    minFontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.testTag("counter_notes_count_text"),
-                )
-                Text(
-                    text = "PIECES",
-                    style = ExpressiveTheme.typography.labelSmallEmphasized,
-                    fontSize = 9.sp,
-                    color = palette.heroBadgeFg.copy(alpha = 0.88f),
-                )
-            }
-        }
-    } else {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = palette.heroBadgeBg,
-            modifier = Modifier
-                .defaultMinSize(minWidth = 84.dp, minHeight = 58.dp)
-                .widthIn(max = 148.dp)
-                .testTag("counter_notes_badge"),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                AutoSizeAmountText(
-                    text = formattedTotalPieces,
-                    color = palette.heroBadgeFg,
-                    maxFontSize = 18.sp,
-                    minFontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 2,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.testTag("counter_notes_count_text"),
-                )
-                Spacer(modifier = Modifier.height(1.dp))
-                Text(
-                    text = "PIECES",
-                    style = ExpressiveTheme.typography.labelSmallEmphasized,
-                    fontSize = 9.sp,
-                    color = palette.heroBadgeFg.copy(alpha = 0.88f),
-                )
-            }
-        }
-    }
-}
