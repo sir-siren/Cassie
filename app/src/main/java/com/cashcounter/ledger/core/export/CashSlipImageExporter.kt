@@ -219,13 +219,14 @@ object CashSlipImageExporter {
         record: CashCountRecord,
         wordsLanguage: WordsLanguage,
     ): Boolean {
-        val exportsDir = File(context.cacheDir, EXPORTS_DIR).apply { mkdirs() }
-        val targetFile = File(exportsDir, SLIP_FILE_NAME)
-        val canonicalDir = exportsDir.canonicalPath + File.separator
-        if (!targetFile.canonicalPath.startsWith(canonicalDir)) return false
-
-        val bitmap = renderBitmap(record, wordsLanguage)
+        var bitmap: Bitmap? = null
         return try {
+            val exportsDir = File(context.cacheDir, EXPORTS_DIR).apply { mkdirs() }
+            val targetFile = File(exportsDir, SLIP_FILE_NAME)
+            val canonicalDir = exportsDir.canonicalPath + File.separator
+            if (!targetFile.canonicalPath.startsWith(canonicalDir)) return false
+
+            bitmap = renderBitmap(record, wordsLanguage)
             FileOutputStream(targetFile).use { out ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
                 out.flush()
@@ -242,10 +243,10 @@ object CashSlipImageExporter {
             }
             context.startActivity(chooser)
             true
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             false
         } finally {
-            bitmap.recycle()
+            runCatching { bitmap?.recycle() }
         }
     }
 }

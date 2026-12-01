@@ -1,0 +1,271 @@
+package com.cashcounter.ledger.core.ui
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.widget.Toast
+import androidx.activity.result.ActivityResultLauncher
+import androidx.compose.runtime.compositionLocalOf
+import androidx.core.content.FileProvider
+import com.cashcounter.ledger.core.common.runSuspendCatching
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.OutputStream
+
+/**
+ * Callback provided by [com.cashcounter.ledger.MainActivity] to suppress one ON_STOP App Lock
+ * transition when Caisse intentionally launches a system file picker or share sheet.
+ */
+val LocalExternalPickerGuard = compositionLocalOf<() -> Unit> { {} }
+
+/**
+ * Centralized Android platform helpers for SAF pickers, FileProvider fallback sharing,
+ * staged temp-file URI writes, bounded reads, and main-thread Toasts.
+ *
+ * Logging policy: log operation tag and exception metadata only — never log exported financial
+ * contents, backup JSON, passphrases, or user remarks.
+ */
+object SafePlatformActions {
+
+    private const val TAG = "CaissePlatformIO"
+    private const val EXPORTS_DIR = "exports"
+    private const val TEMP_EXPORT_DIR = "export_staging"
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    fun safeToast(
+        context: Context,
+        message: String,
+        longDuration: Boolean = false,
+    ) {
+        val appContext = context.applicationContext ?: context
+        val duration = if (longDuration) Toast.LENGTH_LONG else Toast.LENGTH_SHORT
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            runCatching { Toast.makeText(appContext, message, duration).show() }
+        } else {
+            mainHandler.post {
+                runCatching { Toast.makeText(appContext, message, duration).show() }
+            }
+        }
+    }
+
+    /**
+     * Launches a SAF `CreateDocument` picker safely.
+     * Returns `false` if no document creator can handle the contract (common on stripped OEM ROMs),
+     * letting the caller fall back to [shareCacheExportFile].
+     */
+    fun safeLaunchCreateDocument(
+        launcher: ActivityResultLauncher<String>,
+        suggestedFileName: String,
+        onBeforeLaunch: () -> Unit = {},
+    ): Boolean {
+        onBeforeLaunch()
+        return runCatching {
+            launcher.launch(suggestedFileName)
+            true
+        }.onFailure { err ->
+            Log.w(TAG, "CreateDocument picker unavailable; falling back to Share Sheet", err)
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Launches a SAF `OpenDocument` picker safely, falling back to `GetContent` if unavailable.
+     */
+    fun safeLaunchOpenDocument(
+        context: Context,
+        openDocumentLauncher: ActivityResultLauncher<Array<String>>,
+        getContentFallbackLauncher: ActivityResultLauncher<String>? = null,
+        mimeTypes: Array<String> = arrayOf("*/*"),
+        onBeforeLaunch: () -> Unit = {},
+    ): Boolean {
+        onBeforeLaunch()
+        val opened = runCatching {
+            openDocumentLauncher.launch(mimeTypes)
+            true
+        }.onFailure { err ->
+            Log.w(TAG, "OpenDocument picker unavailable; attempting GetContent fallback", err)
+        }.getOrDefault(false)
+        if (opened) return true
+
+        if (getContentFallbackLauncher != null) {
+            val fallbackOpened = runCatching {
+                getContentFallbackLauncher.launch("*/*")
+                true
+            }.onFailure { err ->
+                Log.w(TAG, "GetContent fallback picker unavailable", err)
+            }.getOrDefault(false)
+            if (fallbackOpened) return true
+        }
+
+        safeToast(
+            context = context,
+            message = "No file picker found on this device to select a backup file",
+            longDuration = true,
+        )
+        return false
+    }
+
+    /**
+     * Writes export bytes into a confined cache directory (`cacheDir/exports/`) and opens Android's
+     * Share Sheet via [FileProvider] with read-only URI permission.
+     */
+    suspend fun shareCacheExportFile(
+        context: Context,
+        fileName: String,
+        mimeType: String,
+        bytes: ByteArray,
+        chooserTitle: String,
+        onBeforeLaunch: () -> Unit = {},
+    ): Boolean = withContext(Dispatchers.IO) {
+        runSuspendCatching {
+            val safeName = sanitizeExportFileName(fileName)
+            val exportsDir = File(context.cacheDir, EXPORTS_DIR).apply { mkdirs() }
+            val targetFile = File(exportsDir, safeName)
+            val canonicalDir = exportsDir.canonicalPath + File.separator
+            if (!targetFile.canonicalPath.startsWith(canonicalDir)) {
+                return@runSuspendCatching false
+            }
+
+            FileOutputStream(targetFile).use { out ->
+                out.write(bytes)
+                out.flush()
+            }
+
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                targetFile,
+            )
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = mimeType
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, chooserTitle)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(shareIntent, chooserTitle).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            withContext(Dispatchers.Main) {
+                onBeforeLaunch()
+                context.startActivity(chooser)
+            }
+            true
+        }.onFailure { err ->
+            Log.e(TAG, "Failed to share fallback export file", err)
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Stages output into a private temp file first, then streams the completed file to the SAF
+     * destination URI. This guarantees two things:
+     * 1. A failure mid-render (e.g., native SkPDF throwing halfway) never leaves a corrupted or
+     *    double-appended file in the user's chosen destination.
+     * 2. A null stream from `openOutputStream(uri)` always fails explicitly instead of reporting
+     *    a false success.
+     * The temporary staging file is always deleted in `finally`.
+     */
+    suspend fun <T> safeWriteStagedToUri(
+        context: Context,
+        uri: Uri,
+        tempPrefix: String = "caisse_stage",
+        writer: (OutputStream) -> T,
+    ): Result<T> = withContext(Dispatchers.IO) {
+        runSuspendCatching {
+            val stagingDir = File(context.cacheDir, TEMP_EXPORT_DIR).apply { mkdirs() }
+            val tempFile = File.createTempFile(tempPrefix, ".tmp", stagingDir)
+            try {
+                val result = FileOutputStream(tempFile).use { tempOut ->
+                    val r = writer(tempOut)
+                    tempOut.flush()
+                    r
+                }
+                if (!tempFile.exists() || tempFile.length() <= 0L) {
+                    throw IOException("Export produced an empty file.")
+                }
+                val destStream = openDestinationOutputStream(context, uri)
+                destStream.use { destOut ->
+                    FileInputStream(tempFile).use { srcIn ->
+                        srcIn.copyTo(destOut, bufferSize = 16 * 1024)
+                    }
+                    destOut.flush()
+                }
+                result
+            } finally {
+                runCatching { tempFile.delete() }
+            }
+        }.onFailure { err ->
+            Log.e(TAG, "Staged SAF write failed", err)
+        }
+    }
+
+    /**
+     * Opens a SAF [Uri] output stream safely, failing explicitly if the document provider returns
+     * null. Uses `"wt"` truncate mode first and falls back to default mode for strict providers.
+     */
+    suspend fun <T> safeWriteToUri(
+        context: Context,
+        uri: Uri,
+        writer: (OutputStream) -> T,
+    ): Result<T> = withContext(Dispatchers.IO) {
+        runSuspendCatching {
+            val stream = openDestinationOutputStream(context, uri)
+            stream.use { out ->
+                val result = writer(out)
+                out.flush()
+                result
+            }
+        }.onFailure { err ->
+            Log.e(TAG, "SAF write failed", err)
+        }
+    }
+
+    /**
+     * Reads bounded bytes from a SAF [Uri] input stream, returning `null` if missing, unreadable,
+     * or larger than [maxBytes] (stops reading as soon as the limit is exceeded).
+     */
+    suspend fun safeReadBoundedBytes(
+        context: Context,
+        uri: Uri,
+        maxBytes: Int,
+    ): ByteArray? = withContext(Dispatchers.IO) {
+        runSuspendCatching {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val out = ByteArrayOutputStream()
+                val buf = ByteArray(16 * 1024)
+                var total = 0
+                while (true) {
+                    val read = input.read(buf)
+                    if (read <= 0) break
+                    total += read
+                    if (total > maxBytes) {
+                        return@use null
+                    }
+                    out.write(buf, 0, read)
+                }
+                out.toByteArray()
+            }
+        }.onFailure { err ->
+            Log.e(TAG, "Bounded SAF read failed", err)
+        }.getOrNull()
+    }
+
+    private fun openDestinationOutputStream(context: Context, uri: Uri): OutputStream {
+        return runCatching {
+            context.contentResolver.openOutputStream(uri, "wt")
+        }.getOrNull()
+            ?: context.contentResolver.openOutputStream(uri)
+            ?: throw IOException("Document provider returned a null output stream.")
+    }
+
+    private fun sanitizeExportFileName(raw: String): String {
+        val cleaned = raw.trim().replace(Regex("[^A-Za-z0-9._-]"), "_")
+        return cleaned.ifBlank { "caisse_export.dat" }.take(96)
+    }
+}

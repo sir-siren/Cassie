@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -60,7 +61,9 @@ import com.cashcounter.ledger.core.ui.sanitizeDenominationDigits
 import com.cashcounter.ledger.feature.counter.CashCounterUiState
 import com.cashcounter.ledger.feature.counter.DenominationRowState
 
-private val Radius8 = RoundedCornerShape(8.dp)
+private val SectionContainerShape = RoundedCornerShape(24.dp)
+private val CountInputShape = RoundedCornerShape(16.dp)
+private val IconTileShape = RoundedCornerShape(12.dp)
 
 /**
  * Ergonomic Color-Coded Denomination Section Container:
@@ -102,17 +105,17 @@ fun DenominationSectionContainer(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = Radius8,
+        shape = SectionContainerShape,
         color = sectionBg,
         border = BorderStroke(
             width = if (hasActive) 1.5.dp else 1.dp,
-            color = if (hasActive) sectionAccent.copy(alpha = 0.65f) else sectionBorder,
+            color = if (hasActive) sectionAccent.copy(alpha = 0.55f) else sectionBorder,
         ),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             // Compact Section Header + Live Section Total Pill
@@ -128,9 +131,9 @@ fun DenominationSectionContainer(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Surface(
-                        shape = Radius8,
+                        shape = IconTileShape,
                         color = badgeBg,
-                        modifier = Modifier.size(30.dp),
+                        modifier = Modifier.size(32.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -159,7 +162,7 @@ fun DenominationSectionContainer(
                 }
 
                 Surface(
-                    shape = Radius8,
+                    shape = CircleShape,
                     color = if (hasActive) totalBg else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = if (palette.isDark) 0.35f else 0.85f),
                     border = BorderStroke(1.dp, if (hasActive) sectionAccent.copy(alpha = 0.45f) else sectionBorder.copy(alpha = 0.7f)),
                 ) {
@@ -198,7 +201,7 @@ fun DenominationSectionContainer(
                                 CaisseHaptics.tick(view, hapticsEnabled)
                                 onStepMagnitudeChange(preset)
                             },
-                            shape = Radius8,
+                            shape = CircleShape,
                             color = if (selected) {
                                 badgeBg
                             } else {
@@ -372,12 +375,12 @@ fun DenominationRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Surface(
-                        shape = Radius8,
+                        shape = CircleShape,
                         color = accent,
                         modifier = Modifier.defaultMinSize(minWidth = 64.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
@@ -406,7 +409,7 @@ fun DenominationRow(
                     if (isActive || localText.isNotEmpty()) {
                         Surface(
                             onClick = handleClear,
-                            shape = Radius8,
+                            shape = CircleShape,
                             color = palette.debitContainer,
                             contentColor = palette.onDebitContainer,
                             border = BorderStroke(1.dp, palette.debit.copy(alpha = 0.28f)),
@@ -461,7 +464,7 @@ fun DenominationRow(
                 )
 
                 Surface(
-                    shape = Radius8,
+                    shape = CountInputShape,
                     color = if (isActive || isFocused) {
                         sectionTotalBg.copy(alpha = if (palette.isDark) 0.42f else 0.55f)
                     } else {

@@ -1,9 +1,10 @@
 package com.cashcounter.ledger.core.model
 
-import androidx.compose.runtime.Immutable
 import java.math.BigInteger
 
-@Immutable
+// Compose stability for all types in this package is declared in compose_compiler_config.conf,
+// keeping domain models completely free of Jetpack Compose or Android UI dependencies.
+
 data class DenominationSpec(
     val id: String,
     val value: Long,
@@ -13,7 +14,6 @@ data class DenominationSpec(
     val displayKind: String get() = if (isCoin) "Coin" else "Note"
 }
 
-@Immutable
 data class CurrencyConfig(
     val code: String,
     val symbol: String,
@@ -31,8 +31,8 @@ data class CurrencyConfig(
 object Currencies {
     /**
      * Active Indian Rupee (₹ INR) circulation banknotes and coins.
-     * Includes ₹20 and ₹10 in both Note and Coin forms, with distinct stable IDs
-     * so notes and coins are tracked independently with zero key collision.
+     * ₹20 and ₹10 exist in both note and coin form, so distinct stable IDs ("N20" vs "C20")
+     * keep counts unambiguous across persistence, receipts, and backups.
      */
     val INR = CurrencyConfig(
         code = "INR",
@@ -113,7 +113,6 @@ enum class TillVarianceStatus(val label: String) {
     SHORTAGE("Shortage"),
 }
 
-@Immutable
 data class CashCountRecord(
     val id: Long = 0L,
     val currencyCode: String = "INR",
@@ -128,7 +127,6 @@ data class CashCountRecord(
     val timestamp: Long = System.currentTimeMillis(),
 )
 
-@Immutable
 data class CalculationRecord(
     val id: Long = 0L,
     val expression: String,
@@ -136,7 +134,6 @@ data class CalculationRecord(
     val timestamp: Long = System.currentTimeMillis(),
 )
 
-@Immutable
 data class FlowPeriodSummary(
     val cashIn: BigInteger = BigInteger.ZERO,
     val cashOut: BigInteger = BigInteger.ZERO,
@@ -145,7 +142,6 @@ data class FlowPeriodSummary(
     val net: BigInteger get() = cashIn.subtract(cashOut)
 }
 
-@Immutable
 data class UserSettings(
     val showCoins: Boolean = true,
     val wordsLanguage: WordsLanguage = WordsLanguage.EN_IN,
@@ -156,12 +152,10 @@ data class UserSettings(
     val onboardingCompleted: Boolean = false,
 )
 
-@Immutable
 data class DraftSnapshot(
     val counts: Map<String, BigInteger> = emptyMap(),
 )
 
-@Immutable
 data class CsvExportPayload(
     val recordCount: Int,
     val csvContent: String,

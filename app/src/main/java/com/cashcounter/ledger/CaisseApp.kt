@@ -26,7 +26,6 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -45,6 +44,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cashcounter.ledger.core.designsystem.CaisseBrandMint
+import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.ui.CaisseHaptics
@@ -95,6 +95,7 @@ fun CashLedgerAppShell(
             calculatorHistoryRepository = container.calculatorHistoryRepository,
             wipeAllAction = { container.wipeAllEncryptedData() },
             appUpdateRepository = container.appUpdateRepository,
+            backupRestoreExecutor = container.backupRestoreExecutor,
         ),
     )
 
@@ -215,20 +216,18 @@ fun CashLedgerAppContent(
                         NavigationRail(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                             header = {
-                                Surface(
-                                    shape = ExpressiveTheme.shapes.large,
-                                    color = CaisseBrandMint,
+                                ExpressiveCookieBadge(
+                                    containerColor = CaisseBrandMint,
+                                    shape = ExpressiveTheme.shapes.cookie12,
                                     modifier = Modifier
                                         .padding(top = 12.dp, bottom = 8.dp)
-                                        .size(46.dp),
+                                        .size(48.dp),
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Image(
-                                            painter = painterResource(id = R.drawable.ic_caisse_logo),
-                                            contentDescription = "Caisse logo",
-                                            modifier = Modifier.size(30.dp),
-                                        )
-                                    }
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_caisse_logo),
+                                        contentDescription = "Caisse logo",
+                                        modifier = Modifier.size(28.dp),
+                                    )
                                 }
                             },
                             modifier = Modifier.fillMaxHeight(),

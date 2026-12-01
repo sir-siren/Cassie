@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,11 +35,11 @@ import com.cashcounter.ledger.feature.history.DailyFlowPoint
 import com.cashcounter.ledger.feature.history.SummaryWindow
 import java.math.BigInteger
 
-private val ChartCardRadius = RoundedCornerShape(8.dp)
+private val ChartCardRadius = RoundedCornerShape(24.dp)
 
 /**
  * Lightweight solid-pastel dual-bar chart displaying Cash In vs Cash Out across
- * 7-day (daily) or 30-day (5-day grouped) periods. Zero gradients, 8dp corners.
+ * 7-day (daily) or 30-day (5-day grouped) periods with expressive pill bars and 24dp card.
  */
 @Composable
 fun HistoryFlowChart(
@@ -110,7 +111,7 @@ fun HistoryFlowChart(
                 val groupW = chartW / points.size.coerceAtLeast(1)
                 val barGap = 3.dp.toPx()
                 val barW = ((groupW * 0.62f - barGap) / 2f).coerceIn(5.dp.toPx(), 16.dp.toPx())
-                val corner = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                val corner = CornerRadius(barW * 0.5f, barW * 0.5f)
                 val minBarH = 4.dp.toPx()
 
                 // Baseline & subtle midpoint reference line
@@ -192,7 +193,7 @@ private fun LegendDot(color: Color, label: String) {
         Box(
             modifier = Modifier
                 .size(8.dp)
-                .clip(RoundedCornerShape(3.dp))
+                .clip(CircleShape)
                 .background(color),
         )
         Text(

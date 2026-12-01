@@ -15,14 +15,14 @@ android {
     applicationId = "com.cashcounter.ledger"
     minSdk = 24
     targetSdk = 36
-    val rawVersionName = (System.getenv("APP_VERSION_NAME") ?: "2.6.0").trim().removePrefix("v").removePrefix("V")
+    val rawVersionName = (System.getenv("APP_VERSION_NAME") ?: "2.7.0").trim().removePrefix("v").removePrefix("V")
     val semVerMatch = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)$").matchEntire(rawVersionName)
-    val resolvedVersionName = if (semVerMatch != null) rawVersionName else "2.6.0"
+    val resolvedVersionName = if (semVerMatch != null) rawVersionName else "2.7.0"
     val resolvedVersionCode = if (semVerMatch != null) {
       val (maj, min, pat) = semVerMatch.destructured
       (maj.toInt() * 10_000) + (min.toInt() * 100) + pat.toInt()
     } else {
-      20_600
+      20_700
     }
     versionCode = resolvedVersionCode
     versionName = resolvedVersionName

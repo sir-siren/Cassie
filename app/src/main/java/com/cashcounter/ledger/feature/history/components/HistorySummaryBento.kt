@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -29,13 +30,14 @@ import com.cashcounter.ledger.core.ui.AutoSizeAmountText
 import com.cashcounter.ledger.feature.history.HistoryUiState
 import com.cashcounter.ledger.feature.history.SummaryWindow
 
-private val Radius8 = RoundedCornerShape(8.dp)
+private val HeroCardShape = RoundedCornerShape(28.dp)
+private val MetricTileShape = RoundedCornerShape(18.dp)
 
 /**
- * Properly Structured Ergonomic 8dp Pastel History Summary:
- * - Dedicated, evenly spaced 3-column Today / 7 Days / 30 Days segmented control.
- * - Solid pastel Cash Flow card directly beneath with Net Flow hero readout,
- *   active slip count chip, and balanced 2-column Cash In / Cash Out tiles.
+ * Material 3 Expressive Pastel History Summary:
+ * - Dedicated, evenly spaced 3-column Today / 7 Days / 30 Days pill segmented control.
+ * - Solid pastel Cash Flow hero card (28dp) directly beneath with Net Flow readout,
+ *   active slip count pill, and balanced 2-column Cash In / Cash Out expressive tiles.
  * - Compact solid-pastel dual-bar chart shown for 7-Day and 30-Day windows.
  */
 @Composable
@@ -68,7 +70,7 @@ fun HistorySummaryBento(
         // Calm Pastel Cash Flow Summary Card
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = Radius8,
+            shape = HeroCardShape,
             color = palette.heroCardBg,
             border = BorderStroke(1.dp, cs.primary.copy(alpha = if (palette.isDark) 0.28f else 0.20f)),
         ) {
@@ -101,7 +103,7 @@ fun HistorySummaryBento(
                         )
                     }
                     Surface(
-                        shape = Radius8,
+                        shape = CircleShape,
                         color = palette.heroPillBg,
                         border = BorderStroke(1.dp, palette.heroCardFg.copy(alpha = 0.14f)),
                     ) {
@@ -163,7 +165,7 @@ private fun FlowMetricTile(
 ) {
     Surface(
         modifier = modifier,
-        shape = Radius8,
+        shape = MetricTileShape,
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
     ) {

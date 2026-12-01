@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.cashcounter.ledger.core.common.CurrencyFormatter
+import com.cashcounter.ledger.core.common.runSuspendCatching
+import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
@@ -20,6 +22,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
@@ -36,6 +39,7 @@ class CashCounterViewModel(
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
+    private val safeHandler = safeCoroutineExceptionHandler()
     private val draftFlow = MutableStateFlow(CashCounterDraft())
 
     // Reuses unchanged DenominationRowState objects across keystrokes so Compose skips
@@ -175,9 +179,10 @@ class CashCounterViewModel(
         )
     }
         .flowOn(defaultDispatcher)
+        .catch { emit(CashCounterUiState()) }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(30_000L),
+            started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = CashCounterUiState(),
         )
 
@@ -207,21 +212,21 @@ class CashCounterViewModel(
     }
 
     init {
-        viewModelScope.launch {
-            val snapshot = preferencesRepository.loadDraft()
-            if (snapshot.counts.isNotEmpty()) {
+        viewModelScope.launch(safeHandler) {
+            val snapshot = runSuspendCatching { preferencesRepository.loadDraft() }.getOrNull()
+            if (snapshot != null && snapshot.counts.isNotEmpty()) {
                 draftFlow.update { current ->
                     if (current.counts.isNotEmpty()) current else current.copy(counts = snapshot.counts)
                 }
             }
         }
 
-        viewModelScope.launch {
+        viewModelScope.launch(safeHandler) {
             draftFlow
                 .drop(1)
                 .debounce(350L)
                 .collect { draft ->
-                    preferencesRepository.saveDraft(draft.counts)
+                    runSuspendCatching { preferencesRepository.saveDraft(draft.counts) }
                 }
         }
     }
@@ -383,10 +388,12 @@ class CashCounterViewModel(
         val state = uiState.value
         if (!state.hasData) return
         val record = buildCurrentRecord()
-        viewModelScope.launch {
-            cashCountRepository.save(record)
-            draftFlow.update { it.copy(editingRecordId = 0L) }
-            onSaved()
+        viewModelScope.launch(safeHandler) {
+            val saved = runSuspendCatching { cashCountRepository.save(record) }
+            if (saved.isSuccess) {
+                draftFlow.update { it.copy(editingRecordId = 0L) }
+                onSaved()
+            }
         }
     }
 

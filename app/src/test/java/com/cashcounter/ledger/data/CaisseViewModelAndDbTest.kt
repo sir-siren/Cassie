@@ -15,6 +15,7 @@ import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.testing.FakePreferencesRepository
 import com.cashcounter.ledger.data.calculator.RoomCalculatorHistoryRepository
 import com.cashcounter.ledger.data.counter.RoomCashCountRepository
+import com.cashcounter.ledger.data.settings.RoomBackupRestoreExecutor
 import com.cashcounter.ledger.feature.calculator.CalculatorViewModel
 import com.cashcounter.ledger.feature.counter.CashCounterViewModel
 import com.cashcounter.ledger.feature.history.HistoryViewModel
@@ -127,6 +128,7 @@ class CaisseViewModelAndDbTest {
             preferencesRepository = prefsRepo,
             cashCountRepository = cashRepo,
             calculatorHistoryRepository = calcRepo,
+            backupRestoreExecutor = RoomBackupRestoreExecutor { db },
             wipeAllAction = {
                 cashRepo.clearAll()
                 calcRepo.clearAll()
@@ -425,6 +427,7 @@ class CaisseViewModelAndDbTest {
             preferencesRepository = prefsRepo,
             cashCountRepository = cashRepo,
             calculatorHistoryRepository = calcRepo,
+            backupRestoreExecutor = RoomBackupRestoreExecutor { db },
             wipeAllAction = { cashRepo.clearAll() },
         )
         settingsVm.setAppLockEnabled(true)

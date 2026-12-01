@@ -1,7 +1,7 @@
 package com.cashcounter.ledger.feature.settings
 
 import android.net.Uri
-import android.widget.Toast
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.LazyListState
@@ -17,26 +17,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cashcounter.ledger.core.common.runSuspendCatching
+import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
 import com.cashcounter.ledger.core.export.CalculationHistoryPdfExporter
 import com.cashcounter.ledger.core.export.CashSlipPdfExporter
 import com.cashcounter.ledger.core.ui.BiometricLockController
 import com.cashcounter.ledger.core.ui.CaisseHaptics
+import com.cashcounter.ledger.core.ui.LocalExternalPickerGuard
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
+import com.cashcounter.ledger.core.ui.SafePlatformActions
 import com.cashcounter.ledger.core.ui.WindowSizeTier
 import com.cashcounter.ledger.core.update.ApkInstallLaunchResult
 import com.cashcounter.ledger.core.update.ApkInstaller
 import com.cashcounter.ledger.domain.history.format.HistoryCsvExporter
 import com.cashcounter.ledger.domain.settings.backup.BackupCodec
 import com.cashcounter.ledger.domain.update.model.UpdateState
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
+
+private const val SETTINGS_ROUTE_TAG = "CaisseSettingsRoute"
 
 /**
- * Stateful Settings feature entry point binding [SettingsViewModel] and platform launchers
- * (SAF CSV/PDF exports, SAF .caisse Backup/Restore, biometric capability check, Toast)
- * to the stateless [SettingsScreen].
+ * Stateful Settings route binding [SettingsViewModel] and SAF / Share-Sheet launchers to
+ * [SettingsScreen]. Guards against duplicate concurrent operations, treats picker dismissal as
+ * normal cancellation, stages PDF writes via temp files, and previews backups before committing.
  */
 @Composable
 fun SettingsRoute(
@@ -50,24 +53,40 @@ fun SettingsRoute(
     val context = LocalContext.current
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
+    val pickerGuard = LocalExternalPickerGuard.current
     val scope = rememberCoroutineScope()
+    val safeHandler = remember(context, viewModel) {
+        safeCoroutineExceptionHandler { err ->
+            Log.e(SETTINGS_ROUTE_TAG, "Unhandled Settings route coroutine failure", err)
+            viewModel.endOperation()
+            SafePlatformActions.safeToast(
+                context = context,
+                message = "Action could not be completed safely",
+            )
+        }
+    }
     var showWipeConfirm by remember { mutableStateOf(false) }
     var lastAutoInstalledTag by remember { mutableStateOf<String?>(null) }
 
-    val launchApkInstaller: (String) -> Unit = remember(context, view, hapticsEnabled) {
+    val launchApkInstaller: (String) -> Unit = remember(context, view, hapticsEnabled, pickerGuard) {
         { apkPath ->
             CaisseHaptics.confirm(view, hapticsEnabled)
+            pickerGuard()
             when (val res = ApkInstaller.installApk(context, apkPath)) {
                 ApkInstallLaunchResult.LaunchedInstaller -> Unit
                 ApkInstallLaunchResult.NeedsInstallPermission -> {
-                    Toast.makeText(
-                        context,
-                        "Allow 'Install unknown apps' for Caisse, then tap Install again",
-                        Toast.LENGTH_LONG,
-                    ).show()
+                    SafePlatformActions.safeToast(
+                        context = context,
+                        message = "Allow 'Install unknown apps' for Caisse, then tap Install again",
+                        longDuration = true,
+                    )
                 }
                 is ApkInstallLaunchResult.Error -> {
-                    Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                    SafePlatformActions.safeToast(
+                        context = context,
+                        message = res.message,
+                        longDuration = true,
+                    )
                 }
             }
         }
@@ -81,30 +100,67 @@ fun SettingsRoute(
         }
     }
 
+    val handleRestoreUri: (Uri?) -> Unit = remember(scope, safeHandler, context, viewModel) {
+        { uri ->
+            if (uri == null) {
+                viewModel.endOperation()
+            } else {
+                scope.launch(safeHandler) {
+                    try {
+                        val readResult = SafePlatformActions.safeReadBoundedBytes(
+                            context = context,
+                            uri = uri,
+                            maxBytes = BackupCodec.MAX_BACKUP_BYTES,
+                        )
+                        if (readResult == null) {
+                            SafePlatformActions.safeToast(
+                                context = context,
+                                message = "Could not read backup (file missing or exceeds 10 MB limit)",
+                                longDuration = true,
+                            )
+                            return@launch
+                        }
+
+                        val validationError = viewModel.stageBackupRestore(readResult)
+                        if (validationError != null) {
+                            SafePlatformActions.safeToast(context, validationError, longDuration = true)
+                        }
+                    } finally {
+                        viewModel.endOperation()
+                    }
+                }
+            }
+        }
+    }
+
     val csvExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv"),
     ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val payload = viewModel.buildCsvExportPayload()
-            val written = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { stream ->
-                        stream.write(payload.csvContent.toByteArray(Charsets.UTF_8))
-                        stream.flush()
-                    }
+        if (uri == null) {
+            viewModel.endOperation()
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch(safeHandler) {
+            try {
+                val payload = runSuspendCatching { viewModel.buildCsvExportPayload() }
+                    .onFailure { Log.e(SETTINGS_ROUTE_TAG, "CSV export payload read failed", it) }
+                    .getOrNull()
+                if (payload == null) {
+                    SafePlatformActions.safeToast(context, "Could not prepare CSV export")
+                    return@launch
+                }
+                val written = SafePlatformActions.safeWriteStagedToUri(context, uri, "caisse_csv") { stream ->
+                    stream.write(payload.csvContent.toByteArray(Charsets.UTF_8))
                     true
                 }.getOrDefault(false)
-            }
-            if (written) {
-                CaisseHaptics.confirm(view, hapticsEnabled)
-                Toast.makeText(
-                    context,
-                    "Exported ${payload.recordCount} slips to CSV",
-                    Toast.LENGTH_SHORT,
-                ).show()
-            } else {
-                Toast.makeText(context, "Could not write CSV file", Toast.LENGTH_SHORT).show()
+                if (written) {
+                    CaisseHaptics.confirm(view, hapticsEnabled)
+                    SafePlatformActions.safeToast(context, "Exported ${payload.recordCount} slips to CSV")
+                } else {
+                    SafePlatformActions.safeToast(context, "Could not write CSV file")
+                }
+            } finally {
+                viewModel.endOperation()
             }
         }
     }
@@ -112,25 +168,30 @@ fun SettingsRoute(
     val pdfExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf"),
     ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val records = viewModel.getAllCalculationsForPdf()
-            val exportedCount = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { stream ->
-                        CalculationHistoryPdfExporter.exportToPdf(records, stream)
-                    } ?: -1
+        if (uri == null) {
+            viewModel.endOperation()
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch(safeHandler) {
+            try {
+                val records = runSuspendCatching { viewModel.getAllCalculationsForPdf() }
+                    .onFailure { Log.e(SETTINGS_ROUTE_TAG, "Calc PDF snapshot read failed", it) }
+                    .getOrNull()
+                if (records == null) {
+                    SafePlatformActions.safeToast(context, "Could not load calculations for PDF")
+                    return@launch
+                }
+                val exportedCount = SafePlatformActions.safeWriteStagedToUri(context, uri, "caisse_calcpdf") { stream ->
+                    CalculationHistoryPdfExporter.exportToPdf(records, stream)
                 }.getOrDefault(-1)
-            }
-            if (exportedCount >= 0) {
-                CaisseHaptics.confirm(view, hapticsEnabled)
-                Toast.makeText(
-                    context,
-                    "Exported $exportedCount calculations to PDF",
-                    Toast.LENGTH_SHORT,
-                ).show()
-            } else {
-                Toast.makeText(context, "Could not save PDF file", Toast.LENGTH_SHORT).show()
+                if (exportedCount >= 0) {
+                    CaisseHaptics.confirm(view, hapticsEnabled)
+                    SafePlatformActions.safeToast(context, "Exported $exportedCount calculations to PDF")
+                } else {
+                    SafePlatformActions.safeToast(context, "Could not save PDF file")
+                }
+            } finally {
+                viewModel.endOperation()
             }
         }
     }
@@ -138,107 +199,78 @@ fun SettingsRoute(
     val cashPdfExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf"),
     ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val records = viewModel.getAllCashCountsForPdf()
-            val exportedCount = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { stream ->
-                        CashSlipPdfExporter.exportRegisterReportToPdf(records, stream)
-                    } ?: -1
+        if (uri == null) {
+            viewModel.endOperation()
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch(safeHandler) {
+            try {
+                val records = runSuspendCatching { viewModel.getAllCashCountsForPdf() }
+                    .onFailure { Log.e(SETTINGS_ROUTE_TAG, "Cash PDF snapshot read failed", it) }
+                    .getOrNull()
+                if (records == null) {
+                    SafePlatformActions.safeToast(context, "Could not load cash slips for PDF")
+                    return@launch
+                }
+                val exportedCount = SafePlatformActions.safeWriteStagedToUri(context, uri, "caisse_cashpdf") { stream ->
+                    CashSlipPdfExporter.exportRegisterReportToPdf(records, stream)
                 }.getOrDefault(-1)
-            }
-            if (exportedCount >= 0) {
-                CaisseHaptics.confirm(view, hapticsEnabled)
-                Toast.makeText(
-                    context,
-                    "Exported $exportedCount cash slips to PDF",
-                    Toast.LENGTH_SHORT,
-                ).show()
-            } else {
-                Toast.makeText(context, "Could not save PDF file", Toast.LENGTH_SHORT).show()
+                if (exportedCount >= 0) {
+                    CaisseHaptics.confirm(view, hapticsEnabled)
+                    SafePlatformActions.safeToast(context, "Exported $exportedCount cash slips to PDF")
+                } else {
+                    SafePlatformActions.safeToast(context, "Could not save PDF file")
+                }
+            } finally {
+                viewModel.endOperation()
             }
         }
     }
 
+    // Use "*/*" MIME for .caisse creation so OEM document providers never reject custom extensions.
     val backupExportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
+        contract = ActivityResultContracts.CreateDocument("*/*"),
     ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val payload = viewModel.buildBackupPayload()
-            val written = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { stream ->
-                        stream.write(payload.jsonContent.toByteArray(Charsets.UTF_8))
-                        stream.flush()
-                    }
+        if (uri == null) {
+            viewModel.endOperation()
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch(safeHandler) {
+            try {
+                val prep = viewModel.buildBackupPayloadChecked()
+                if (prep is BackupExportPrepResult.Failed) {
+                    SafePlatformActions.safeToast(context, prep.message, longDuration = true)
+                    return@launch
+                }
+                val payload = (prep as BackupExportPrepResult.Ready).payload
+                val written = SafePlatformActions.safeWriteStagedToUri(context, uri, "caisse_bak") { stream ->
+                    stream.write(payload.jsonContent.toByteArray(Charsets.UTF_8))
                     true
                 }.getOrDefault(false)
-            }
-            if (written) {
-                CaisseHaptics.confirm(view, hapticsEnabled)
-                Toast.makeText(
-                    context,
-                    "Saved backup (${payload.cashSlipCount} slips, ${payload.calcCount} calcs)",
-                    Toast.LENGTH_SHORT,
-                ).show()
-            } else {
-                Toast.makeText(context, "Could not write backup file", Toast.LENGTH_SHORT).show()
+                if (written) {
+                    CaisseHaptics.confirm(view, hapticsEnabled)
+                    SafePlatformActions.safeToast(
+                        context = context,
+                        message = "Saved backup (${payload.cashSlipCount} slips, ${payload.calcCount} calcs)",
+                    )
+                } else {
+                    SafePlatformActions.safeToast(context, "Could not write backup file")
+                }
+            } finally {
+                viewModel.endOperation()
             }
         }
     }
 
     val backupRestoreLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
-    ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val readResult = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { input ->
-                        val out = ByteArrayOutputStream()
-                        val buf = ByteArray(16 * 1024)
-                        var total = 0
-                        while (true) {
-                            val read = input.read(buf)
-                            if (read <= 0) break
-                            total += read
-                            if (total > BackupCodec.MAX_BACKUP_BYTES) {
-                                return@use null
-                            }
-                            out.write(buf, 0, read)
-                        }
-                        out.toByteArray()
-                    }
-                }.getOrNull()
-            }
+        onResult = handleRestoreUri,
+    )
 
-            if (readResult == null) {
-                Toast.makeText(
-                    context,
-                    "Could not read backup (file missing or exceeds 10 MB limit)",
-                    Toast.LENGTH_LONG,
-                ).show()
-                return@launch
-            }
-
-            when (val summary = viewModel.restoreBackup(readResult)) {
-                is BackupRestoreSummary.Restored -> {
-                    CaisseHaptics.confirm(view, hapticsEnabled)
-                    val msg = if (summary.cashSlipsAdded == 0 && summary.calculationsAdded == 0) {
-                        "All records in this backup are already present"
-                    } else {
-                        "Restored ${summary.cashSlipsAdded} slips & ${summary.calculationsAdded} calcs"
-                    }
-                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                }
-                is BackupRestoreSummary.Failed -> {
-                    Toast.makeText(context, summary.message, Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
+    val backupRestoreGetContentFallback = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+        onResult = handleRestoreUri,
+    )
 
     SettingsScreen(
         state = state,
@@ -263,12 +295,13 @@ fun SettingsRoute(
             viewModel.setPrivacyScreenEnabled(it)
         },
         onAppLockChange = { enabled ->
-            if (enabled && !BiometricLockController.canAuthenticate(context)) {
-                Toast.makeText(
-                    context,
-                    "Set up a screen lock or biometric in Android Settings first",
-                    Toast.LENGTH_LONG,
-                ).show()
+            val canAuth = runCatching { BiometricLockController.canAuthenticate(context) }.getOrDefault(false)
+            if (enabled && !canAuth) {
+                SafePlatformActions.safeToast(
+                    context = context,
+                    message = "Set up a screen lock or biometric in Android Settings first",
+                    longDuration = true,
+                )
             } else {
                 CaisseHaptics.click(view, hapticsEnabled)
                 viewModel.setAppLockEnabled(enabled)
@@ -276,35 +309,188 @@ fun SettingsRoute(
         },
         onExportCashPdf = {
             if (state.savedCountsTotal == 0) {
-                Toast.makeText(context, "No saved cash slips to export", Toast.LENGTH_SHORT).show()
-            } else {
-                cashPdfExportLauncher.launch(CashSlipPdfExporter.suggestedReportFileName())
+                SafePlatformActions.safeToast(context, "No saved cash slips to export")
+            } else if (viewModel.tryBeginOperation(SettingsOperation.EXPORT_CASH_PDF)) {
+                val fileName = CashSlipPdfExporter.suggestedReportFileName()
+                val launched = SafePlatformActions.safeLaunchCreateDocument(
+                    launcher = cashPdfExportLauncher,
+                    suggestedFileName = fileName,
+                    onBeforeLaunch = pickerGuard,
+                )
+                if (!launched) {
+                    scope.launch(safeHandler) {
+                        try {
+                            val records = runSuspendCatching { viewModel.getAllCashCountsForPdf() }.getOrNull()
+                            val bytes = records?.let { CashSlipPdfExporter.renderRegisterReportPdfBytes(it) }
+                            val shared = bytes != null && SafePlatformActions.shareCacheExportFile(
+                                context = context,
+                                fileName = fileName,
+                                mimeType = "application/pdf",
+                                bytes = bytes,
+                                chooserTitle = "Export Cash Register PDF",
+                                onBeforeLaunch = pickerGuard,
+                            )
+                            if (shared) {
+                                CaisseHaptics.confirm(view, hapticsEnabled)
+                            } else {
+                                SafePlatformActions.safeToast(context, "Could not export Cash PDF on this device")
+                            }
+                        } finally {
+                            viewModel.endOperation()
+                        }
+                    }
+                }
             }
         },
         onExportCsv = {
             if (state.savedCountsTotal == 0) {
-                Toast.makeText(context, "No saved cash slips to export", Toast.LENGTH_SHORT).show()
-            } else {
-                csvExportLauncher.launch(HistoryCsvExporter.suggestedFileName())
+                SafePlatformActions.safeToast(context, "No saved cash slips to export")
+            } else if (viewModel.tryBeginOperation(SettingsOperation.EXPORT_CSV)) {
+                val fileName = HistoryCsvExporter.suggestedFileName()
+                val launched = SafePlatformActions.safeLaunchCreateDocument(
+                    launcher = csvExportLauncher,
+                    suggestedFileName = fileName,
+                    onBeforeLaunch = pickerGuard,
+                )
+                if (!launched) {
+                    scope.launch(safeHandler) {
+                        try {
+                            val payload = runSuspendCatching { viewModel.buildCsvExportPayload() }.getOrNull()
+                            val shared = payload != null && SafePlatformActions.shareCacheExportFile(
+                                context = context,
+                                fileName = fileName,
+                                mimeType = "text/csv",
+                                bytes = payload.csvContent.toByteArray(Charsets.UTF_8),
+                                chooserTitle = "Export Cash Ledger CSV",
+                                onBeforeLaunch = pickerGuard,
+                            )
+                            if (shared) {
+                                CaisseHaptics.confirm(view, hapticsEnabled)
+                            } else {
+                                SafePlatformActions.safeToast(context, "Could not export CSV on this device")
+                            }
+                        } finally {
+                            viewModel.endOperation()
+                        }
+                    }
+                }
             }
         },
         onExportCalcPdf = {
             if (state.savedCalculationsTotal == 0) {
-                Toast.makeText(context, "No saved calculations to export", Toast.LENGTH_SHORT).show()
-            } else {
-                pdfExportLauncher.launch(CalculationHistoryPdfExporter.suggestedFileName())
+                SafePlatformActions.safeToast(context, "No saved calculations to export")
+            } else if (viewModel.tryBeginOperation(SettingsOperation.EXPORT_CALC_PDF)) {
+                val fileName = CalculationHistoryPdfExporter.suggestedFileName()
+                val launched = SafePlatformActions.safeLaunchCreateDocument(
+                    launcher = pdfExportLauncher,
+                    suggestedFileName = fileName,
+                    onBeforeLaunch = pickerGuard,
+                )
+                if (!launched) {
+                    scope.launch(safeHandler) {
+                        try {
+                            val records = runSuspendCatching { viewModel.getAllCalculationsForPdf() }.getOrNull()
+                            val bytes = records?.let { CalculationHistoryPdfExporter.renderToPdfBytes(it) }
+                            val shared = bytes != null && SafePlatformActions.shareCacheExportFile(
+                                context = context,
+                                fileName = fileName,
+                                mimeType = "application/pdf",
+                                bytes = bytes,
+                                chooserTitle = "Export Calculator Tape PDF",
+                                onBeforeLaunch = pickerGuard,
+                            )
+                            if (shared) {
+                                CaisseHaptics.confirm(view, hapticsEnabled)
+                            } else {
+                                SafePlatformActions.safeToast(context, "Could not export Calculator PDF on this device")
+                            }
+                        } finally {
+                            viewModel.endOperation()
+                        }
+                    }
+                }
             }
         },
         onExportBackup = {
             if (state.savedCountsTotal == 0 && state.savedCalculationsTotal == 0) {
-                Toast.makeText(context, "No saved records to back up", Toast.LENGTH_SHORT).show()
-            } else {
-                backupExportLauncher.launch(BackupCodec.suggestedFileName())
+                SafePlatformActions.safeToast(context, "No saved records to back up")
+            } else if (viewModel.tryBeginOperation(SettingsOperation.EXPORT_BACKUP)) {
+                val fileName = BackupCodec.suggestedFileName()
+                val launched = SafePlatformActions.safeLaunchCreateDocument(
+                    launcher = backupExportLauncher,
+                    suggestedFileName = fileName,
+                    onBeforeLaunch = pickerGuard,
+                )
+                if (!launched) {
+                    scope.launch(safeHandler) {
+                        try {
+                            val prep = viewModel.buildBackupPayloadChecked()
+                            if (prep is BackupExportPrepResult.Failed) {
+                                SafePlatformActions.safeToast(context, prep.message, longDuration = true)
+                                return@launch
+                            }
+                            val payload = (prep as BackupExportPrepResult.Ready).payload
+                            val shared = SafePlatformActions.shareCacheExportFile(
+                                context = context,
+                                fileName = fileName,
+                                mimeType = "application/json",
+                                bytes = payload.jsonContent.toByteArray(Charsets.UTF_8),
+                                chooserTitle = "Export Caisse Backup",
+                                onBeforeLaunch = pickerGuard,
+                            )
+                            if (shared) {
+                                CaisseHaptics.confirm(view, hapticsEnabled)
+                            } else {
+                                SafePlatformActions.safeToast(context, "Could not export backup on this device")
+                            }
+                        } finally {
+                            viewModel.endOperation()
+                        }
+                    }
+                }
             }
         },
         onRestoreBackup = {
-            backupRestoreLauncher.launch(arrayOf("*/*"))
+            if (viewModel.tryBeginOperation(SettingsOperation.RESTORE_BACKUP)) {
+                val launched = SafePlatformActions.safeLaunchOpenDocument(
+                    context = context,
+                    openDocumentLauncher = backupRestoreLauncher,
+                    getContentFallbackLauncher = backupRestoreGetContentFallback,
+                    mimeTypes = arrayOf("*/*"),
+                    onBeforeLaunch = pickerGuard,
+                )
+                if (!launched) {
+                    viewModel.endOperation()
+                }
+            }
         },
+        onConfirmPendingRestore = {
+            if (viewModel.tryBeginOperation(SettingsOperation.RESTORE_BACKUP)) {
+                scope.launch(safeHandler) {
+                    try {
+                        when (val summary = viewModel.commitPendingRestore()) {
+                            is BackupRestoreSummary.Restored -> {
+                                CaisseHaptics.confirm(view, hapticsEnabled)
+                                val msg = if (summary.cashSlipsAdded == 0 && summary.calculationsAdded == 0 &&
+                                    !summary.settingsRestored && !summary.draftRestored
+                                ) {
+                                    "All records in this backup are already present"
+                                } else {
+                                    "Restored ${summary.cashSlipsAdded} slips & ${summary.calculationsAdded} calcs"
+                                }
+                                SafePlatformActions.safeToast(context, msg, longDuration = true)
+                            }
+                            is BackupRestoreSummary.Failed -> {
+                                SafePlatformActions.safeToast(context, summary.message, longDuration = true)
+                            }
+                        }
+                    } finally {
+                        viewModel.endOperation()
+                    }
+                }
+            }
+        },
+        onDismissPendingRestore = viewModel::dismissPendingRestore,
         onRequestWipe = {
             CaisseHaptics.click(view, hapticsEnabled)
             showWipeConfirm = true
@@ -315,7 +501,7 @@ fun SettingsRoute(
             CaisseHaptics.heavyClear(view, hapticsEnabled)
             viewModel.wipeAllData {
                 onDataWiped()
-                Toast.makeText(context, "All saved data cleared", Toast.LENGTH_SHORT).show()
+                SafePlatformActions.safeToast(context, "All saved data cleared")
             }
         },
         onCheckForUpdates = {

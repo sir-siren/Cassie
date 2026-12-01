@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -51,7 +52,8 @@ import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.caisseTextFieldColors
 import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
 
-private val Radius8 = RoundedCornerShape(8.dp)
+private val RegisterCardShape = RoundedCornerShape(24.dp)
+private val FieldShape = RoundedCornerShape(16.dp)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -95,8 +97,8 @@ fun RegisterEntryCard(
     LedgerCard(
         containerColor = palette.registerContainerBg,
         borderColor = palette.registerContainerBorder,
-        shape = Radius8,
-        contentPadding = 16.dp,
+        shape = RegisterCardShape,
+        contentPadding = 18.dp,
         modifier = Modifier.testTag("register_entry_card"),
     ) {
         Text(
@@ -140,7 +142,7 @@ fun RegisterEntryCard(
                         CaisseHaptics.tick(view, hapticsEnabled)
                         onShiftTagChange(tag)
                     },
-                    shape = Radius8,
+                    shape = CircleShape,
                     color = if (selected) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
@@ -207,7 +209,7 @@ fun RegisterEntryCard(
             keyboardActions = KeyboardActions(
                 onNext = { runCatching { remarkFocusRequester.requestFocus() } },
             ),
-            shape = Radius8,
+            shape = FieldShape,
             colors = fieldColors,
             modifier = Modifier
                 .fillMaxWidth()
@@ -239,7 +241,7 @@ fun RegisterEntryCard(
             keyboardActions = KeyboardActions(
                 onDone = { focusManager.clearFocus() },
             ),
-            shape = Radius8,
+            shape = FieldShape,
             colors = fieldColors,
             modifier = Modifier
                 .fillMaxWidth()

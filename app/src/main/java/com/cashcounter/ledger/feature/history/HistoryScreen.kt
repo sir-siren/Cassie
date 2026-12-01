@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -68,7 +69,8 @@ import com.cashcounter.ledger.feature.history.components.HistoryDetailContent
 import com.cashcounter.ledger.feature.history.components.HistoryDetailSheet
 import com.cashcounter.ledger.feature.history.components.HistorySummaryBento
 
-private val Radius8 = RoundedCornerShape(8.dp)
+private val DetailCardShape = RoundedCornerShape(24.dp)
+private val FlowIconShape = RoundedCornerShape(14.dp)
 
 @Composable
 fun HistoryScreen(
@@ -137,7 +139,7 @@ fun HistoryScreen(
                     modifier = Modifier
                         .weight(0.95f)
                         .fillMaxHeight(),
-                    shape = Radius8,
+                    shape = DetailCardShape,
                     contentPadding = 16.dp,
                 ) {
                     val selected = state.selectedRecord
@@ -218,7 +220,7 @@ private fun HistoryTopHeader(totalCount: Int) {
             modifier = Modifier.weight(1f),
         )
         Surface(
-            shape = Radius8,
+            shape = CircleShape,
             color = MaterialTheme.colorScheme.tertiaryContainer,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f)),
         ) {
@@ -308,7 +310,7 @@ private fun HistoryThumbFilterDock(
                                 CaisseHaptics.tick(view, hapticsEnabled)
                                 onFlowFilterChange(option)
                             },
-                            shape = Radius8,
+                            shape = CircleShape,
                             color = bg,
                             contentColor = fg,
                             border = BorderStroke(
@@ -339,9 +341,9 @@ private fun HistoryThumbFilterDock(
                     }
                 }
 
-                // 8dp Bottom-Zone Search Input
+                // Expressive Pill Bottom-Zone Search Input
                 Surface(
-                    shape = Radius8,
+                    shape = CircleShape,
                     color = cs.surfaceContainerLow,
                     border = BorderStroke(1.dp, palette.border),
                     modifier = Modifier
@@ -393,7 +395,7 @@ private fun HistoryThumbFilterDock(
                                     CaisseHaptics.click(view, hapticsEnabled)
                                     searchField.clear()
                                 },
-                                shape = Radius8,
+                                shape = CircleShape,
                                 color = cs.surfaceContainerHighest,
                                 modifier = Modifier.size(30.dp),
                             ) {
@@ -593,7 +595,7 @@ private fun HistorySlipRow(
                         },
                 )
                 Surface(
-                    shape = Radius8,
+                    shape = FlowIconShape,
                     color = iconBg,
                     modifier = Modifier.size(38.dp),
                 ) {
@@ -625,7 +627,7 @@ private fun HistorySlipRow(
                 ) {
                     if (record.shiftTag.isNotBlank()) {
                         Surface(
-                            shape = Radius8,
+                            shape = CircleShape,
                             color = cs.tertiaryContainer,
                         ) {
                             Text(

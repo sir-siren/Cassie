@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -65,11 +66,25 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val Radius8 = RoundedCornerShape(8.dp)
-private val Radius6 = RoundedCornerShape(6.dp)
+private val StepperSquircleShape = RoundedCornerShape(16.dp)
+private val CalcKeySquircleShape = RoundedCornerShape(22.dp)
+private val ConnectedStartShape = RoundedCornerShape(
+    topStart = 22.dp,
+    bottomStart = 22.dp,
+    topEnd = 8.dp,
+    bottomEnd = 8.dp,
+)
+private val ConnectedMiddleShape = RoundedCornerShape(8.dp)
+private val ConnectedEndShape = RoundedCornerShape(
+    topStart = 8.dp,
+    bottomStart = 8.dp,
+    topEnd = 22.dp,
+    bottomEnd = 22.dp,
+)
 
 /**
- * Ergonomic 8dp Tactile Button with zero-recomposition GPU scale compression and crisp native haptics.
+ * Material 3 Expressive Full-Pill Tactile Button with zero-recomposition GPU scale bounce
+ * and crisp native haptics.
  */
 @Composable
 fun ExpressiveMorphButton(
@@ -79,7 +94,8 @@ fun ExpressiveMorphButton(
     containerColor: Color = MaterialTheme.colorScheme.primary,
     contentColor: Color = MaterialTheme.colorScheme.onPrimary,
     border: BorderStroke? = null,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    shape: Shape = CircleShape,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 13.dp),
     hapticStyle: HapticStyle = HapticStyle.CLICK,
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -90,7 +106,7 @@ fun ExpressiveMorphButton(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scaleState = animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.975f else 1f,
+        targetValue = if (isPressed && enabled) 0.965f else 1f,
         animationSpec = motion.fastSpatialSpec(),
         label = "btn_scale_spring",
     )
@@ -119,13 +135,13 @@ fun ExpressiveMorphButton(
         enabled = enabled,
         interactionSource = interactionSource,
         modifier = modifier
-            .defaultMinSize(minHeight = 46.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .graphicsLayer {
                 val s = scaleState.value
                 scaleX = s
                 scaleY = s
             },
-        shape = Radius8,
+        shape = shape,
         color = animatedBg,
         contentColor = animatedFg,
         border = border,
@@ -150,8 +166,8 @@ enum class HapticStyle {
 }
 
 /**
- * Crisp 8dp Ergonomic Toggle Switch matching the unified 8dp pastel geometry.
- * Exposes standard [Role.Switch] semantics for full TalkBack and UI test compatibility.
+ * Material 3 Expressive Full-Pill Toggle Switch with smooth layout-phase thumb glide.
+ * Exposes standard [Role.Switch] semantics for TalkBack and UI test compatibility.
  */
 @Composable
 fun CaisseToggle(
@@ -185,7 +201,7 @@ fun CaisseToggle(
         label = "caisse_toggle_thumb",
     )
     val thumbOffsetState = animateDpAsState(
-        targetValue = if (checked) 22.dp else 4.dp,
+        targetValue = if (checked) 24.dp else 4.dp,
         animationSpec = motion.fastSpatialSpec(),
         label = "caisse_toggle_offset",
     )
@@ -193,10 +209,10 @@ fun CaisseToggle(
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .width(46.dp)
-            .height(28.dp)
+            .width(52.dp)
+            .height(32.dp)
             .drawWithCache {
-                val corner = CornerRadius(8.dp.toPx())
+                val corner = CornerRadius(size.height * 0.5f)
                 onDrawBehind {
                     drawRoundRect(color = trackColor, cornerRadius = corner)
                 }
@@ -213,18 +229,18 @@ fun CaisseToggle(
         contentAlignment = Alignment.CenterStart,
     ) {
         Surface(
-            shape = Radius6,
+            shape = CircleShape,
             color = thumbColor,
             border = if (!checked && !palette.isDark) BorderStroke(0.5.dp, palette.border) else null,
             modifier = Modifier
                 .offset { IntOffset(thumbOffsetState.value.roundToPx(), 0) }
-                .size(20.dp),
+                .size(24.dp),
         ) {}
     }
 }
 
 /**
- * Equal-Width 8dp Ergonomic Segmented Control with crisp pastel contrast and zero width jumping.
+ * Material 3 Expressive Full-Pill Segmented Control with smooth active highlight pill.
  */
 @Composable
 fun <T> ExpressiveConnectedButtonGroup(
@@ -246,15 +262,15 @@ fun <T> ExpressiveConnectedButtonGroup(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = Radius8,
+        shape = CircleShape,
         color = unselectedContainerColor,
-        border = BorderStroke(1.dp, palette.border),
+        border = BorderStroke(1.dp, palette.border.copy(alpha = 0.7f)),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             options.forEachIndexed { idx, option ->
@@ -272,7 +288,7 @@ fun <T> ExpressiveConnectedButtonGroup(
 
                 val baseMod = Modifier
                     .weight(1f)
-                    .defaultMinSize(minHeight = 40.dp)
+                    .defaultMinSize(minHeight = 42.dp)
 
                 Surface(
                     onClick = {
@@ -284,12 +300,12 @@ fun <T> ExpressiveConnectedButtonGroup(
                     } else {
                         baseMod
                     },
-                    shape = Radius6,
+                    shape = CircleShape,
                     color = bgColor,
                     contentColor = fgColor,
                 ) {
                     Box(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -311,7 +327,8 @@ fun <T> ExpressiveConnectedButtonGroup(
 }
 
 /**
- * Zero-jank 8dp Segmented List Surface optimized for 60/120fps LazyColumn scrolling.
+ * Zero-jank Material 3 Expressive Segmented List Surface (20dp outer, 8dp inner corners)
+ * with remembered shapes for 60/120fps LazyColumn scrolling on low-end devices.
  */
 @Composable
 fun ExpressiveSegmentedListSurface(
@@ -336,9 +353,9 @@ fun ExpressiveSegmentedListSurface(
             index = index,
             count = count,
             isEmphasized = isEmphasized,
-            outerRadius = 8.dp,
-            innerRadius = 4.dp,
-            activeRadius = 8.dp,
+            outerRadius = 20.dp,
+            innerRadius = 8.dp,
+            activeRadius = 20.dp,
         )
         RoundedCornerShape(
             topStart = topRadius,
@@ -375,7 +392,7 @@ fun ExpressiveSegmentedListSurface(
 }
 
 /**
- * Press-and-Hold Accelerating Tactile 8dp Stepper Button for Cash Counter (+/-).
+ * Press-and-Hold Accelerating Tactile Material 3 Expressive Squircle Stepper Button (+/-).
  */
 @Composable
 fun ExpressiveRepeatStepperButton(
@@ -398,7 +415,7 @@ fun ExpressiveRepeatStepperButton(
 
     var isPressed by remember { mutableStateOf(false) }
     val scaleState = animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.92f else 1f,
+        targetValue = if (isPressed && enabled) 0.90f else 1f,
         animationSpec = ExpressiveTheme.motion.fastSpatialSpec(),
         label = "repeat_stepper_scale",
     )
@@ -415,7 +432,7 @@ fun ExpressiveRepeatStepperButton(
                 scaleX = s
                 scaleY = s
             }
-            .clip(Radius8)
+            .clip(StepperSquircleShape)
             .semantics(mergeDescendants = true) {
                 this.contentDescription = contentDescription
                 this.role = Role.Button
@@ -477,11 +494,15 @@ fun ExpressiveRepeatStepperButton(
                     }
                 }
             },
-        shape = Radius8,
+        shape = StepperSquircleShape,
         color = effectiveBg,
         border = BorderStroke(
             width = 1.dp,
-            color = if (enabled) ExpressiveTheme.palette.border.copy(alpha = 0.5f) else ExpressiveTheme.palette.border.copy(alpha = 0.4f),
+            color = if (enabled) {
+                ExpressiveTheme.palette.border.copy(alpha = 0.55f)
+            } else {
+                ExpressiveTheme.palette.border.copy(alpha = 0.35f)
+            },
         ),
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -496,7 +517,8 @@ fun ExpressiveRepeatStepperButton(
 }
 
 /**
- * Tactile 8dp Ergonomic Calculator Key with zero-allocation GPU scale compression and native haptics.
+ * Tactile Material 3 Expressive Pill-Squircle Calculator Key (22dp radius) with zero-allocation
+ * GPU scale compression and crisp native haptics.
  */
 @Composable
 fun ExpressiveCalcKey(
@@ -504,8 +526,8 @@ fun ExpressiveCalcKey(
     containerColor: Color,
     contentColor: Color,
     modifier: Modifier = Modifier,
-    @Suppress("UNUSED_PARAMETER") restingRadius: Dp = 8.dp,
-    @Suppress("UNUSED_PARAMETER") pressedRadius: Dp = 5.dp,
+    @Suppress("UNUSED_PARAMETER") restingRadius: Dp = 22.dp,
+    @Suppress("UNUSED_PARAMETER") pressedRadius: Dp = 14.dp,
     hapticStyle: HapticStyle = HapticStyle.TICK,
     border: BorderStroke? = null,
     content: @Composable BoxScope.() -> Unit,
@@ -517,7 +539,7 @@ fun ExpressiveCalcKey(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scaleState = animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
+        targetValue = if (isPressed) 0.935f else 1f,
         animationSpec = motion.fastSpatialSpec(),
         label = "calc_key_scale",
     )
@@ -541,7 +563,7 @@ fun ExpressiveCalcKey(
                 scaleX = s
                 scaleY = s
             },
-        shape = Radius8,
+        shape = CalcKeySquircleShape,
         color = containerColor,
         contentColor = contentColor,
         border = border,
@@ -556,13 +578,13 @@ fun ExpressiveCalcKey(
 }
 
 /**
- * Clean 8dp Icon Badge Container.
+ * Material 3 Expressive Scalloped Cookie Icon Badge Container.
  */
 @Composable
 fun ExpressiveCookieBadge(
     containerColor: Color,
     modifier: Modifier = Modifier,
-    shape: Shape = Radius8,
+    shape: Shape = ExpressiveTheme.shapes.cookie12,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Surface(
@@ -589,7 +611,8 @@ data class ConnectedActionItem(
 )
 
 /**
- * Ergonomic 8dp Connected Action Bar for Counter, History Detail, and Settings exports.
+ * Material 3 Expressive Connected Pill Button Group:
+ * Outer items carry generous 22dp pill ends while adjacent inner edges kiss with crisp 8dp radii.
  */
 @Composable
 fun ExpressiveConnectedActionBar(
@@ -600,10 +623,11 @@ fun ExpressiveConnectedActionBar(
     val palette = ExpressiveTheme.palette
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
+    val lastIdx = items.lastIndex
 
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { idx, item ->
@@ -611,7 +635,7 @@ fun ExpressiveConnectedActionBar(
             val isPressed by interactionSource.collectIsPressedAsState()
 
             val scaleState = animateFloatAsState(
-                targetValue = if (isPressed && item.enabled) 0.96f else 1f,
+                targetValue = if (isPressed && item.enabled) 0.955f else 1f,
                 animationSpec = motion.fastSpatialSpec(),
                 label = "conn_action_scale_$idx",
             )
@@ -626,9 +650,16 @@ fun ExpressiveConnectedActionBar(
                 label = "conn_action_fg_$idx",
             )
 
+            val itemShape = when {
+                items.size <= 1 -> CircleShape
+                idx == 0 -> ConnectedStartShape
+                idx == lastIdx -> ConnectedEndShape
+                else -> ConnectedMiddleShape
+            }
+
             val baseMod = Modifier
                 .weight(1f)
-                .defaultMinSize(minHeight = 46.dp)
+                .defaultMinSize(minHeight = 48.dp)
                 .graphicsLayer {
                     val s = scaleState.value
                     scaleX = s
@@ -642,14 +673,14 @@ fun ExpressiveConnectedActionBar(
                 },
                 enabled = item.enabled,
                 interactionSource = interactionSource,
-                shape = Radius8,
+                shape = itemShape,
                 color = bgColor,
                 contentColor = fgColor,
-                border = BorderStroke(1.dp, palette.border.copy(alpha = 0.7f)),
+                border = BorderStroke(1.dp, palette.border.copy(alpha = 0.65f)),
                 modifier = if (item.testTag != null) baseMod.testTag(item.testTag) else baseMod,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 11.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {

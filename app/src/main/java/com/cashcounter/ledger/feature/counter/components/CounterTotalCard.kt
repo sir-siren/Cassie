@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -47,12 +48,15 @@ import com.cashcounter.ledger.core.ui.filterAsciiDigits
 import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
 import com.cashcounter.ledger.feature.counter.CashCounterUiState
 
-private val Radius8 = RoundedCornerShape(8.dp)
+private val HeroCardShape = RoundedCornerShape(28.dp)
+private val CompactBarShape = RoundedCornerShape(22.dp)
+private val PiecesBadgeShape = RoundedCornerShape(18.dp)
+private val InputBoxShape = RoundedCornerShape(16.dp)
 
 /**
- * Sleek, High-Clarity Ergonomic Live Register Hero Banner:
- * - Pure solid pastel surfaces with crisp 8dp geometry.
- * - Shows Grand Total, Pieces Counter, Amount in Words, and optional Expected Cash Reconciliation.
+ * Material 3 Expressive Live Register Hero Banner:
+ * - Vibrant mint-emerald color-blocked hero card (28dp) with deep high-contrast numerals.
+ * - Full-pill Expected Cash reconciliation chip, squircle PCS counter, and smooth variance banner.
  */
 @Composable
 fun CounterTotalCard(
@@ -76,10 +80,10 @@ fun CounterTotalCard(
             modifier = modifier
                 .fillMaxWidth()
                 .testTag("counter_compact_total_bar"),
-            shape = Radius8,
+            shape = CompactBarShape,
             color = palette.heroCardBg,
             border = heroBorder,
-            shadowElevation = if (palette.isDark) 0.dp else ExpressiveTheme.elevation.level1,
+            shadowElevation = 0.dp,
         ) {
             Row(
                 modifier = Modifier
@@ -118,7 +122,7 @@ fun CounterTotalCard(
 
                 Surface(
                     onClick = onDismissKeyboard,
-                    shape = Radius8,
+                    shape = CircleShape,
                     color = palette.heroBadgeBg,
                     contentColor = palette.heroBadgeFg,
                     modifier = Modifier
@@ -148,17 +152,17 @@ fun CounterTotalCard(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = Radius8,
+        shape = HeroCardShape,
         color = palette.heroCardBg,
         border = heroBorder,
-        shadowElevation = if (palette.isDark) 0.dp else ExpressiveTheme.elevation.level1,
+        shadowElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = if (isExpanded) 18.dp else 14.dp),
+                .padding(horizontal = 18.dp, vertical = if (isExpanded) 20.dp else 16.dp),
         ) {
-            // Top bar: LIVE REGISTER eyebrow + Expected Cash chip
+            // Top bar: LIVE REGISTER eyebrow + Expected Cash pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -167,17 +171,17 @@ fun CounterTotalCard(
                 Text(
                     text = "LIVE REGISTER",
                     style = ExpressiveTheme.typography.labelSmallEmphasized,
-                    color = palette.heroCardFg.copy(alpha = 0.78f),
+                    color = palette.heroCardFg.copy(alpha = 0.80f),
                     maxLines = 1,
                 )
 
                 Surface(
                     onClick = onToggleTargetInput,
-                    shape = Radius8,
+                    shape = CircleShape,
                     color = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeBg else palette.heroPillBg,
                     contentColor = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeFg else palette.heroPillFg,
                     modifier = Modifier
-                        .defaultMinSize(minHeight = 32.dp)
+                        .defaultMinSize(minHeight = 34.dp)
                         .testTag("counter_reconcile_toggle"),
                 ) {
                     Row(
@@ -226,10 +230,10 @@ fun CounterTotalCard(
                 )
 
                 Surface(
-                    shape = Radius8,
+                    shape = PiecesBadgeShape,
                     color = palette.heroBadgeBg,
                     modifier = Modifier
-                        .widthIn(min = 66.dp, max = 136.dp)
+                        .widthIn(min = 68.dp, max = 136.dp)
                         .testTag("counter_notes_badge"),
                 ) {
                     Column(
@@ -287,7 +291,7 @@ fun CounterTotalCard(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Surface(
-                        shape = Radius8,
+                        shape = InputBoxShape,
                         color = palette.heroCardFg.copy(alpha = 0.12f),
                         border = BorderStroke(1.dp, palette.heroCardFg.copy(alpha = 0.28f)),
                         modifier = Modifier
@@ -351,7 +355,7 @@ fun CounterTotalCard(
                                         expectedField.clear()
                                         onClearExpected()
                                     },
-                                    shape = Radius8,
+                                    shape = CircleShape,
                                     color = palette.heroCardFg.copy(alpha = 0.18f),
                                     modifier = Modifier
                                         .size(30.dp)
@@ -398,7 +402,7 @@ fun CounterTotalCard(
                             )
                         }
                         Surface(
-                            shape = Radius8,
+                            shape = InputBoxShape,
                             color = statusBg,
                             contentColor = statusFg,
                             modifier = Modifier

@@ -34,9 +34,9 @@ class CaisseApplication : Application() {
     }
 
     private fun releaseTransientCaches() {
-        CurrencyFormatter.clearCache()
+        runCatching { CurrencyFormatter.clearCache() }
         if (containerInitialized) {
-            appContainer.onMemoryTrim()
+            runCatching { appContainer.onMemoryTrim() }
         }
     }
 }

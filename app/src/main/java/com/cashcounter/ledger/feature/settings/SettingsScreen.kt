@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -52,6 +53,7 @@ import com.cashcounter.ledger.core.designsystem.CaisseToggle
 import com.cashcounter.ledger.core.designsystem.ConnectedActionItem
 import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedActionBar
 import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedButtonGroup
+import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.model.WordsLanguage
@@ -63,13 +65,17 @@ import com.cashcounter.ledger.core.ui.WindowSizeTier
 import com.cashcounter.ledger.domain.update.model.ReleaseInfo
 import com.cashcounter.ledger.domain.update.model.UpdateState
 
-private val Radius8 = RoundedCornerShape(8.dp)
+private val HeroCardShape = RoundedCornerShape(28.dp)
+private val SectionCardShape = RoundedCornerShape(24.dp)
+private val BentoTileShape = RoundedCornerShape(20.dp)
+private val IconTileShape = RoundedCornerShape(14.dp)
+private val DialogShape = RoundedCornerShape(28.dp)
 
 /**
- * Pure Pastel 8dp Ergonomic Settings Screen:
- * - Top Caisse hero container houses the brand mark, top-right version chip, and embedded App Updates.
- * - 2-column ergonomic Bento toggle tiles with crisp 8dp CaisseToggle switches.
- * - Wrapped 8dp language selector chips and unified 8dp export bar.
+ * Material 3 Expressive Pastel Settings Screen:
+ * - Top Caisse hero container (28dp) houses the scalloped cookie12 brand mark, pill version chip, and App Updates.
+ * - 2-column ergonomic Bento toggle tiles (20dp) with pill CaisseToggle switches.
+ * - Wrapped pill language selector chips and connected expressive export & backup bars.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -96,6 +102,8 @@ fun SettingsScreen(
     onDownloadUpdate: (ReleaseInfo) -> Unit,
     onInstallUpdate: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onConfirmPendingRestore: () -> Unit = {},
+    onDismissPendingRestore: () -> Unit = {},
 ) {
     val bottomClearance = LocalBottomBarClearance.current
     val view = LocalView.current
@@ -138,13 +146,13 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 720.dp),
-                    shape = Radius8,
+                    shape = SectionCardShape,
                     contentPadding = 14.dp,
                 ) {
                     SectionHeader(
                         icon = CaisseIcons.Palette,
                         title = "Appearance",
-                        subtitle = "Light, Dark, or System pastel theme",
+                        subtitle = "Light, Dark, or System theme",
                         badgeContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         badgeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
@@ -173,7 +181,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 720.dp),
-                    shape = Radius8,
+                    shape = SectionCardShape,
                     contentPadding = 14.dp,
                 ) {
                     val palette = ExpressiveTheme.palette
@@ -230,7 +238,7 @@ fun SettingsScreen(
                                     CaisseHaptics.click(view, hapticsEnabled)
                                     onWordsLanguageChange(lang)
                                 },
-                                shape = Radius8,
+                                shape = CircleShape,
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.primaryContainer
                                 } else {
@@ -288,7 +296,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 720.dp),
-                    shape = Radius8,
+                    shape = SectionCardShape,
                     contentPadding = 14.dp,
                 ) {
                     SectionHeader(
@@ -328,6 +336,24 @@ fun SettingsScreen(
                     HorizontalDivider(color = palette.border)
                     Spacer(modifier = Modifier.height(12.dp))
 
+                    val activeOp = state.activeOperation
+                    if (activeOp != null) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp)
+                                .testTag("settings_operation_progress"),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = activeOp.label,
+                                style = ExpressiveTheme.typography.labelMediumEmphasized,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+
                     Text(
                         text = "EXPORT LEDGER",
                         style = ExpressiveTheme.typography.labelSmallEmphasized,
@@ -335,6 +361,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     ExportHistoryButtonGroup(
+                        enabled = !state.isBusy,
                         onExportCashPdf = onExportCashPdf,
                         onExportCsv = onExportCsv,
                         onExportCalcPdf = onExportCalcPdf,
@@ -355,6 +382,7 @@ fun SettingsScreen(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 testTag = "settings_backup_export_button",
+                                enabled = !state.isBusy,
                                 onClick = onExportBackup,
                             ),
                             ConnectedActionItem(
@@ -363,16 +391,24 @@ fun SettingsScreen(
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 testTag = "settings_backup_restore_button",
+                                enabled = !state.isBusy,
                                 onClick = onRestoreBackup,
                             ),
                         ),
                         modifier = Modifier.testTag("settings_backup_button_group"),
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Includes saved slips, calculator tape, portable preferences, and active draft (excludes App Lock & device keys). SHA-256 verifies file integrity only (plain JSON, no encryption).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
                     Spacer(modifier = Modifier.height(10.dp))
 
                     ExpressiveMorphButton(
                         onClick = onRequestWipe,
+                        enabled = !state.isBusy,
                         containerColor = palette.debitContainer,
                         contentColor = palette.onDebitContainer,
                         border = BorderStroke(1.dp, palette.debit.copy(alpha = 0.28f)),
@@ -395,7 +431,7 @@ fun SettingsScreen(
     if (showWipeConfirm) {
         AlertDialog(
             onDismissRequest = onDismissWipe,
-            shape = Radius8,
+            shape = DialogShape,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -421,7 +457,7 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = onConfirmWipe,
-                    shape = Radius8,
+                    shape = CircleShape,
                     modifier = Modifier.testTag("settings_wipe_confirm_button"),
                 ) {
                     Text(
@@ -432,10 +468,82 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = onDismissWipe, shape = Radius8) {
+                TextButton(onClick = onDismissWipe, shape = CircleShape) {
                     Text(
                         text = "Cancel",
                         color = MaterialTheme.colorScheme.primary,
+                        style = ExpressiveTheme.typography.labelLargeEmphasized,
+                    )
+                }
+            },
+        )
+    }
+
+    val pendingPreview = state.pendingRestorePreview
+    if (pendingPreview != null) {
+        AlertDialog(
+            onDismissRequest = onDismissPendingRestore,
+            shape = DialogShape,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("settings_restore_preview_dialog"),
+            icon = {
+                Icon(
+                    imageVector = CaisseIcons.Restore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                )
+            },
+            title = {
+                Text(
+                    text = "Restore Backup?",
+                    style = ExpressiveTheme.typography.titleLargeEmphasized,
+                )
+            },
+            text = {
+                val summaryLines = buildString {
+                    appendLine("Backup schema v${pendingPreview.schemaVersion} passed SHA-256 integrity verification.")
+                    appendLine()
+                    appendLine("• New cash slips to import: ${pendingPreview.cashSlipsToAdd}")
+                    appendLine("• New calculations to import: ${pendingPreview.calculationsToAdd}")
+                    if (pendingPreview.duplicatesSkipped > 0) {
+                        appendLine("• Duplicate records skipped: ${pendingPreview.duplicatesSkipped}")
+                    }
+                    if (pendingPreview.includesPortableSettings) {
+                        appendLine("• Restores portable preferences (coins, language, theme, haptics)")
+                    }
+                    if (pendingPreview.includesDraft) {
+                        append("• Restores saved draft when your current counter is empty")
+                    }
+                }.trimEnd()
+                Text(
+                    text = summaryLines,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = onConfirmPendingRestore,
+                    shape = CircleShape,
+                    modifier = Modifier.testTag("settings_restore_confirm_button"),
+                ) {
+                    Text(
+                        text = "Restore Now",
+                        color = MaterialTheme.colorScheme.primary,
+                        style = ExpressiveTheme.typography.labelLargeEmphasized,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = onDismissPendingRestore,
+                    shape = CircleShape,
+                    modifier = Modifier.testTag("settings_restore_cancel_button"),
+                ) {
+                    Text(
+                        text = "Cancel",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = ExpressiveTheme.typography.labelLargeEmphasized,
                     )
                 }
@@ -461,7 +569,7 @@ private fun CaisseBrandAndUpdateCard(
     val cs = MaterialTheme.colorScheme
 
     Surface(
-        shape = Radius8,
+        shape = HeroCardShape,
         color = palette.heroCardBg,
         border = BorderStroke(1.dp, cs.primary.copy(alpha = if (palette.isDark) 0.28f else 0.22f)),
         modifier = modifier.testTag("settings_updates_card"),
@@ -469,10 +577,10 @@ private fun CaisseBrandAndUpdateCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Top Row: Caisse Brand Mark + Name on left, Version Chip in top-right
+            // Top Row: Caisse Cookie Brand Mark + Name on left, Pill Version Chip in top-right
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
@@ -483,19 +591,16 @@ private fun CaisseBrandAndUpdateCard(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    Surface(
-                        shape = Radius8,
-                        color = CaisseBrandMint,
-                        border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.22f)),
-                        modifier = Modifier.size(46.dp),
+                    ExpressiveCookieBadge(
+                        containerColor = if (palette.isDark) CaisseBrandMint else palette.heroPillBg,
+                        shape = ExpressiveTheme.shapes.cookie12,
+                        modifier = Modifier.size(52.dp),
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_caisse_logo),
-                                contentDescription = "Caisse brand mark",
-                                modifier = Modifier.size(28.dp),
-                            )
-                        }
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_caisse_logo),
+                            contentDescription = "Caisse brand mark",
+                            modifier = Modifier.size(30.dp),
+                        )
                     }
                     Column {
                         Text(
@@ -511,9 +616,9 @@ private fun CaisseBrandAndUpdateCard(
                     }
                 }
 
-                // Version Chip in top-right corner
+                // Pill Version Chip in top-right corner
                 Surface(
-                    shape = Radius8,
+                    shape = CircleShape,
                     color = palette.heroPillBg,
                     border = BorderStroke(1.dp, palette.heroCardFg.copy(alpha = 0.14f)),
                     modifier = Modifier.testTag("settings_version_chip"),
@@ -762,7 +867,7 @@ private fun SectionHeader(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Surface(
-            shape = Radius8,
+            shape = IconTileShape,
             color = badgeContainerColor,
             modifier = Modifier.size(36.dp),
         ) {
@@ -813,7 +918,7 @@ private fun SettingsBentoToggleTile(
             CaisseHaptics.click(view, hapticsEnabled)
             onCheckedChange(!checked)
         },
-        shape = Radius8,
+        shape = BentoTileShape,
         color = if (checked) cs.primaryContainer.copy(alpha = 0.35f) else cs.surfaceContainerLow,
         border = BorderStroke(
             width = if (checked) 1.25.dp else 1.dp,
@@ -824,7 +929,7 @@ private fun SettingsBentoToggleTile(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -833,7 +938,7 @@ private fun SettingsBentoToggleTile(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
-                    shape = Radius8,
+                    shape = IconTileShape,
                     color = if (checked) cs.primaryContainer else cs.surfaceContainerHigh,
                     modifier = Modifier.size(32.dp),
                 ) {
@@ -874,6 +979,7 @@ private fun SettingsBentoToggleTile(
 
 @Composable
 private fun ExportHistoryButtonGroup(
+    enabled: Boolean,
     onExportCashPdf: () -> Unit,
     onExportCsv: () -> Unit,
     onExportCalcPdf: () -> Unit,
@@ -888,6 +994,7 @@ private fun ExportHistoryButtonGroup(
                 containerColor = cs.primaryContainer,
                 contentColor = cs.onPrimaryContainer,
                 testTag = "settings_export_cash_pdf_button",
+                enabled = enabled,
                 onClick = onExportCashPdf,
             ),
             ConnectedActionItem(
@@ -896,6 +1003,7 @@ private fun ExportHistoryButtonGroup(
                 containerColor = cs.secondaryContainer,
                 contentColor = cs.onSecondaryContainer,
                 testTag = "settings_export_csv_button",
+                enabled = enabled,
                 onClick = onExportCsv,
             ),
             ConnectedActionItem(
@@ -904,6 +1012,7 @@ private fun ExportHistoryButtonGroup(
                 containerColor = cs.tertiaryContainer,
                 contentColor = cs.onTertiaryContainer,
                 testTag = "settings_export_pdf_button",
+                enabled = enabled,
                 onClick = onExportCalcPdf,
             ),
         ),

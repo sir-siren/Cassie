@@ -40,10 +40,22 @@ object CalculationHistoryPdfExporter {
         "caisse_calculations_${(fileStampFormat.get() ?: SimpleDateFormat("yyyyMMdd_HHmm", Locale.US)).format(Date(nowMillis))}.pdf"
 
     /**
+     * Renders [records] into memory bytes (used for FileProvider fallback when SAF is unavailable).
+     */
+    fun renderToPdfBytes(
+        records: List<CalculationRecord>,
+        generatedAtMillis: Long = System.currentTimeMillis(),
+    ): ByteArray {
+        val out = java.io.ByteArrayOutputStream(8192)
+        exportToPdf(records, out, generatedAtMillis)
+        return out.toByteArray()
+    }
+
+    /**
      * Renders [records] into a formatted multi-page A4 PDF and writes it to [outputStream].
      * Uses Android's native [PdfDocument] on devices for full Unicode typography and falls back
      * to a standards-compliant PDF 1.4 vector writer if native SkPDF initialization is unavailable.
-     * Always closes native resources in `finally` to prevent memory leaks.
+     * Buffers native output first so partial writes never corrupt [outputStream] on fallback.
      */
     fun exportToPdf(
         records: List<CalculationRecord>,
@@ -55,17 +67,21 @@ object CalculationHistoryPdfExporter {
         val pages = paginateRows(records, paints)
         val totalPages = pages.size.coerceAtLeast(1)
 
-        val nativeResult = runCatching {
+        val nativeBytes = runCatching {
+            val buffer = java.io.ByteArrayOutputStream(8192)
             writeWithNativePdfDocument(
                 pages = pages,
                 totalRecords = records.size,
                 totalPages = totalPages,
                 generatedLabel = generatedLabel,
                 paints = paints,
-                outputStream = outputStream,
+                outputStream = buffer,
             )
-        }
-        if (nativeResult.isSuccess) {
+            buffer.toByteArray()
+        }.getOrNull()
+        if (nativeBytes != null && nativeBytes.isNotEmpty()) {
+            outputStream.write(nativeBytes)
+            outputStream.flush()
             return records.size
         }
 

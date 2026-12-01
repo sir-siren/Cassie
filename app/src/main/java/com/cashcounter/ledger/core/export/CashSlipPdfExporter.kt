@@ -51,6 +51,31 @@ object CashSlipPdfExporter {
         "caisse_cash_history_${stamp(nowMillis)}.pdf"
 
     /**
+     * Renders a single [CashCountRecord] PDF directly into memory bytes (used for FileProvider fallback).
+     */
+    fun renderSingleSlipPdfBytes(
+        record: CashCountRecord,
+        wordsLanguage: WordsLanguage,
+        generatedAtMillis: Long = System.currentTimeMillis(),
+    ): ByteArray {
+        val out = ByteArrayOutputStream(8192)
+        exportSingleSlipToPdf(record, wordsLanguage, out, generatedAtMillis)
+        return out.toByteArray()
+    }
+
+    /**
+     * Renders a multi-page register report PDF directly into memory bytes (used for FileProvider fallback).
+     */
+    fun renderRegisterReportPdfBytes(
+        records: List<CashCountRecord>,
+        generatedAtMillis: Long = System.currentTimeMillis(),
+    ): ByteArray {
+        val out = ByteArrayOutputStream(16384)
+        exportRegisterReportToPdf(records, out, generatedAtMillis)
+        return out.toByteArray()
+    }
+
+    /**
      * Exports a single [CashCountRecord] as a formatted printable cash slip PDF.
      */
     fun exportSingleSlipToPdf(
@@ -78,17 +103,23 @@ object CashSlipPdfExporter {
         val generatedLabel = DateFormatter.formatDateTime(generatedAtMillis)
         val recordDateLabel = DateFormatter.formatDateTime(record.timestamp)
 
-        val nativeResult = runCatching {
+        val nativeBytes = runCatching {
+            val buffer = ByteArrayOutputStream(8192)
             writeSingleSlipNative(
                 record = record,
                 lines = activeRows,
                 words = words,
                 recordDateLabel = recordDateLabel,
                 generatedLabel = generatedLabel,
-                outputStream = outputStream,
+                outputStream = buffer,
             )
+            buffer.toByteArray()
+        }.getOrNull()
+        if (nativeBytes != null && nativeBytes.isNotEmpty()) {
+            outputStream.write(nativeBytes)
+            outputStream.flush()
+            return true
         }
-        if (nativeResult.isSuccess) return true
 
         writeSingleSlipFallbackPdf14(
             record = record,
@@ -127,16 +158,22 @@ object CashSlipPdfExporter {
         val rowsPerPage = 24
         val pages = if (records.isEmpty()) listOf(emptyList()) else records.chunked(rowsPerPage)
 
-        val nativeResult = runCatching {
+        val nativeBytes = runCatching {
+            val buffer = ByteArrayOutputStream(16384)
             writeReportNative(
                 pages = pages,
                 totalRecords = records.size,
                 summaryLine = summaryLine,
                 generatedLabel = generatedLabel,
-                outputStream = outputStream,
+                outputStream = buffer,
             )
+            buffer.toByteArray()
+        }.getOrNull()
+        if (nativeBytes != null && nativeBytes.isNotEmpty()) {
+            outputStream.write(nativeBytes)
+            outputStream.flush()
+            return records.size
         }
-        if (nativeResult.isSuccess) return records.size
 
         writeReportFallbackPdf14(
             pages = pages,

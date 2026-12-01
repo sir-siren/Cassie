@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -55,8 +56,9 @@ import com.cashcounter.ledger.core.ui.denominationAccentColor
 import com.cashcounter.ledger.domain.counter.math.NumberToWordsConverter
 import java.math.BigInteger
 
-private val Radius8 = RoundedCornerShape(8.dp)
-private val TopRadius8 = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
+private val HeroCardShape = RoundedCornerShape(24.dp)
+private val BreakdownCardShape = RoundedCornerShape(20.dp)
+private val TopSheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,7 +79,7 @@ fun HistoryDetailSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = TopRadius8,
+        shape = TopSheetShape,
     ) {
         HistoryDetailContent(
             record = record,
@@ -138,21 +140,21 @@ fun HistoryDetailContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Surface(shape = Radius8, color = flowBg) {
+                Surface(shape = CircleShape, color = flowBg) {
                     Text(
                         text = record.flowType.label,
                         style = ExpressiveTheme.typography.labelSmallEmphasized,
                         color = flowFg,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
                 if (record.shiftTag.isNotBlank()) {
-                    Surface(shape = Radius8, color = cs.tertiaryContainer) {
+                    Surface(shape = CircleShape, color = cs.tertiaryContainer) {
                         Text(
                             text = record.shiftTag,
                             style = ExpressiveTheme.typography.labelSmallEmphasized,
                             color = cs.onTertiaryContainer,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
                 }
@@ -178,7 +180,7 @@ fun HistoryDetailContent(
 
         // Glanceable Pastel Total Hero Summary
         Surface(
-            shape = Radius8,
+            shape = HeroCardShape,
             color = palette.heroCardBg,
             border = BorderStroke(1.dp, cs.primary.copy(alpha = if (palette.isDark) 0.28f else 0.20f)),
             modifier = Modifier.fillMaxWidth(),
@@ -206,7 +208,7 @@ fun HistoryDetailContent(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Surface(
-                        shape = Radius8,
+                        shape = CircleShape,
                         color = palette.heroPillBg,
                         border = BorderStroke(1.dp, palette.heroCardFg.copy(alpha = 0.14f)),
                     ) {
@@ -228,7 +230,7 @@ fun HistoryDetailContent(
 
         // Visual Denomination Breakdown Card
         Surface(
-            shape = Radius8,
+            shape = BreakdownCardShape,
             color = cs.surfaceContainerLowest,
             border = BorderStroke(1.dp, palette.border),
             modifier = Modifier.fillMaxWidth(),
@@ -254,7 +256,7 @@ fun HistoryDetailContent(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Surface(
-                            shape = Radius8,
+                            shape = CircleShape,
                             color = accent,
                             modifier = Modifier.defaultMinSize(minWidth = 64.dp),
                         ) {

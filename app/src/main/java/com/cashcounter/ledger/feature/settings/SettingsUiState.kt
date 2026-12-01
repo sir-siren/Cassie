@@ -6,6 +6,24 @@ import com.cashcounter.ledger.core.model.CurrencyConfig
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.domain.update.model.UpdateState
 
+enum class SettingsOperation(val label: String) {
+    EXPORT_CASH_PDF("Exporting Cash Register PDF…"),
+    EXPORT_CSV("Exporting Cash Ledger CSV…"),
+    EXPORT_CALC_PDF("Exporting Calculator Tape PDF…"),
+    EXPORT_BACKUP("Creating Caisse Backup…"),
+    RESTORE_BACKUP("Restoring Caisse Backup…"),
+}
+
+@Immutable
+data class BackupRestorePreview(
+    val schemaVersion: Int,
+    val cashSlipsToAdd: Int,
+    val calculationsToAdd: Int,
+    val duplicatesSkipped: Int,
+    val includesPortableSettings: Boolean,
+    val includesDraft: Boolean,
+)
+
 @Immutable
 data class SettingsUiState(
     val settings: UserSettings = UserSettings(),
@@ -13,4 +31,8 @@ data class SettingsUiState(
     val savedCountsTotal: Int = 0,
     val savedCalculationsTotal: Int = 0,
     val updateState: UpdateState = UpdateState.Idle,
-)
+    val activeOperation: SettingsOperation? = null,
+    val pendingRestorePreview: BackupRestorePreview? = null,
+) {
+    val isBusy: Boolean get() = activeOperation != null
+}

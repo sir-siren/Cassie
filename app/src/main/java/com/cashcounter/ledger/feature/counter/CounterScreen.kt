@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.R
 import com.cashcounter.ledger.core.designsystem.CaisseBrandMint
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
+import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.HapticStyle
@@ -288,26 +289,22 @@ private fun CounterTopBar(
     onClearAll: () -> Unit,
 ) {
     val palette = ExpressiveTheme.palette
-    val radius8 = remember { RoundedCornerShape(8.dp) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 14.dp, top = 8.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Surface(
-            shape = radius8,
-            color = CaisseBrandMint,
-            border = if (!palette.isDark) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)) else null,
-            modifier = Modifier.size(36.dp),
+        ExpressiveCookieBadge(
+            containerColor = CaisseBrandMint,
+            shape = ExpressiveTheme.shapes.cookie12,
+            modifier = Modifier.size(40.dp),
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_caisse_logo),
-                    contentDescription = "Caisse logo",
-                    modifier = Modifier.size(23.dp),
-                )
-            }
+            Image(
+                painter = painterResource(id = R.drawable.ic_caisse_logo),
+                contentDescription = "Caisse logo",
+                modifier = Modifier.size(23.dp),
+            )
         }
         Spacer(modifier = Modifier.width(10.dp))
         Text(
@@ -317,11 +314,11 @@ private fun CounterTopBar(
             modifier = Modifier.weight(1f),
         )
         Surface(
-            shape = radius8,
+            shape = CircleShape,
             color = if (hasValues) palette.debitContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
             border = BorderStroke(
                 width = 1.dp,
-                color = if (hasValues) palette.debit.copy(alpha = 0.35f) else palette.border.copy(alpha = 0.5f),
+                color = if (hasValues) palette.debit.copy(alpha = 0.35f) else palette.border.copy(alpha = 0.45f),
             ),
         ) {
             IconButton(

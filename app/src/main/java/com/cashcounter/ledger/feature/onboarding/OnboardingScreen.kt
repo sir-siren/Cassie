@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -52,6 +53,7 @@ import com.cashcounter.ledger.R
 import com.cashcounter.ledger.core.designsystem.CaisseBrandMint
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedButtonGroup
+import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveSegmentedListSurface
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
@@ -61,11 +63,14 @@ import com.cashcounter.ledger.core.ui.LedgerCard
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import kotlinx.coroutines.launch
 
-private val Radius8 = RoundedCornerShape(8.dp)
+private val HeroCardShape = RoundedCornerShape(28.dp)
+private val FeatureCardShape = RoundedCornerShape(22.dp)
+private val IconBadgeShape = RoundedCornerShape(16.dp)
 
 /**
- * Clean, distraction-free onboarding flow for Caisse.
- * Pure solid pastel 8dp cards covering cash counting, offline privacy, and theme/language setup.
+ * Clean, Material 3 Expressive onboarding flow for Caisse.
+ * Vibrant pastel color-blocked cards and scalloped cookie emblems covering cash counting,
+ * offline privacy, and theme/language setup.
  */
 @Composable
 fun OnboardingScreen(
@@ -104,7 +109,7 @@ fun OnboardingScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Surface(
-                    shape = Radius8,
+                    shape = CircleShape,
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                 ) {
@@ -184,11 +189,11 @@ fun OnboardingScreen(
                         label = "onboard_dot_c_$idx",
                     )
                     Surface(
-                        shape = Radius8,
+                        shape = CircleShape,
                         color = color,
                         modifier = Modifier
                             .width(width)
-                            .height(6.dp),
+                            .height(8.dp),
                     ) {}
                 }
             }
@@ -244,29 +249,26 @@ private fun OnboardingCounterPage() {
         verticalArrangement = Arrangement.Center,
     ) {
         Surface(
-            shape = Radius8,
+            shape = HeroCardShape,
             color = palette.heroCardBg,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (palette.isDark) 0.28f else 0.20f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 26.dp),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Surface(
-                    color = CaisseBrandMint,
-                    shape = Radius8,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
-                    modifier = Modifier.size(72.dp),
+                ExpressiveCookieBadge(
+                    containerColor = if (palette.isDark) CaisseBrandMint else palette.heroPillBg,
+                    shape = ExpressiveTheme.shapes.cookie12,
+                    modifier = Modifier.size(84.dp),
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_caisse_logo),
-                            contentDescription = "Caisse brand icon",
-                            modifier = Modifier.size(44.dp),
-                        )
-                    }
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_caisse_logo),
+                        contentDescription = "Caisse brand icon",
+                        modifier = Modifier.size(46.dp),
+                    )
                 }
                 Text(
                     text = "Fast, Clear Cash Counting",
@@ -311,20 +313,17 @@ private fun OnboardingPrivacyPage() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.tertiaryContainer,
-            shape = Radius8,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f)),
-            modifier = Modifier.size(76.dp),
+        ExpressiveCookieBadge(
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            shape = ExpressiveTheme.shapes.cookie12,
+            modifier = Modifier.size(88.dp),
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Filled.Lock,
-                    contentDescription = "Private register storage",
-                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier.size(34.dp),
-                )
-            }
+            Icon(
+                imageVector = Icons.Filled.Lock,
+                contentDescription = "Private register storage",
+                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.size(36.dp),
+            )
         }
         Spacer(modifier = Modifier.height(20.dp))
         Text(
@@ -367,20 +366,17 @@ private fun OnboardingPersonalizePage(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            shape = Radius8,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
-            modifier = Modifier.size(68.dp),
+        ExpressiveCookieBadge(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            shape = ExpressiveTheme.shapes.cookie12,
+            modifier = Modifier.size(80.dp),
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = CaisseIcons.Palette,
-                    contentDescription = "Personalize Caisse",
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(30.dp),
-                )
-            }
+            Icon(
+                imageVector = CaisseIcons.Palette,
+                contentDescription = "Personalize Caisse",
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(32.dp),
+            )
         }
         Spacer(modifier = Modifier.height(14.dp))
         Text(
@@ -400,8 +396,8 @@ private fun OnboardingPersonalizePage(
 
         LedgerCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = Radius8,
-            contentPadding = 16.dp,
+            shape = FeatureCardShape,
+            contentPadding = 18.dp,
         ) {
             Text(
                 text = "Theme",
@@ -492,17 +488,17 @@ private fun FeatureHighlightRow(
 ) {
     LedgerCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = Radius8,
-        contentPadding = 14.dp,
+        shape = FeatureCardShape,
+        contentPadding = 16.dp,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Surface(
-                shape = Radius8,
+                shape = IconBadgeShape,
                 color = badgeBg,
-                modifier = Modifier.size(42.dp),
+                modifier = Modifier.size(44.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

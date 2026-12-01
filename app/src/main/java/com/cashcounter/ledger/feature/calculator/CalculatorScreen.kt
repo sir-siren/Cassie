@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -58,17 +59,17 @@ import com.cashcounter.ledger.core.ui.LocalBottomBarClearance
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.WindowSizeTier
 
-private val Radius8 = RoundedCornerShape(8.dp)
-private val TopRadius8 = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
+private val ReadoutDeckShape = RoundedCornerShape(28.dp)
+private val TapeCardShape = RoundedCornerShape(24.dp)
+private val TopSheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 /**
- * Pure Ergonomic Pastel Calculator Screen:
- * - Clean header with dedicated 8dp Tape chip so the Display Deck stays spacious and uncluttered.
- * - Calm pastel readout card (8dp) with high-contrast tabular numbers, live evaluation preview,
- *   and a roomy 2-button action row (Set Target | Copy).
- * - Crisp 4-column 8dp quick business strip (Clear, Reset, +18% GST, Round ₹).
- * - Balanced 4×5 ergonomic 8dp keypad with distinct pastel tone zones for digits, utilities,
- *   operators, and primary equals.
+ * Material 3 Expressive Pastel Calculator Screen:
+ * - Clean header with dedicated pill Tape chip so the Display Deck stays spacious and uncluttered.
+ * - Solid pastel readout card (28dp) with high-contrast tabular numbers, live evaluation preview,
+ *   and a roomy 2-button pill action row (Set Target | Copy).
+ * - Crisp 4-column pill quick business strip (Clear, Reset, +18% GST, Round ₹).
+ * - Balanced 4×5 ergonomic expressive keypad (22dp -> 14dp press feel) with distinct pastel tone zones.
  */
 @Composable
 fun CalculatorScreen(
@@ -121,7 +122,7 @@ fun CalculatorScreen(
                         CaisseHaptics.click(view, hapticsEnabled)
                         onOpenTape()
                     },
-                    shape = Radius8,
+                    shape = CircleShape,
                     color = if (state.history.isNotEmpty()) cs.secondaryContainer else cs.surfaceContainerLowest,
                     contentColor = if (state.history.isNotEmpty()) cs.onSecondaryContainer else cs.onSurfaceVariant,
                     border = BorderStroke(
@@ -200,7 +201,7 @@ fun CalculatorScreen(
                     modifier = Modifier
                         .weight(0.85f)
                         .fillMaxHeight(),
-                    shape = Radius8,
+                    shape = TapeCardShape,
                     contentPadding = 16.dp,
                 ) {
                     CalculationTapeContent(
@@ -282,7 +283,7 @@ private fun CalculatorReadoutDeck(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = Radius8,
+        shape = ReadoutDeckShape,
         color = palette.heroCardBg,
         border = BorderStroke(1.dp, cs.primary.copy(alpha = if (palette.isDark) 0.28f else 0.20f)),
         shadowElevation = if (palette.isDark) 0.dp else ExpressiveTheme.elevation.level1,
@@ -416,7 +417,7 @@ private fun ReadoutActionButton(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = Radius8,
+        shape = CircleShape,
         color = if (enabled) containerColor else palette.heroCardFg.copy(alpha = 0.08f),
         contentColor = if (enabled) contentColor else palette.heroCardFg.copy(alpha = 0.40f),
         border = if (enabled) border else null,
@@ -440,7 +441,7 @@ private fun ReadoutActionButton(
 }
 
 /**
- * Ergonomic 4-Column Quick Business Tools Strip (8dp) positioned right above the keypad.
+ * Ergonomic 4-Column Quick Business Tools Strip positioned right above the keypad.
  */
 @Composable
 private fun CalculatorQuickActionsRow(
@@ -539,7 +540,7 @@ private fun QuickActionTile(
             onClick()
         },
         enabled = enabled,
-        shape = Radius8,
+        shape = CircleShape,
         color = if (enabled) containerColor else cs.surfaceContainerHigh,
         contentColor = if (enabled) contentColor else cs.onSurfaceVariant.copy(alpha = 0.45f),
         border = if (enabled) border else BorderStroke(1.dp, ExpressiveTheme.palette.border.copy(alpha = 0.4f)),
@@ -619,8 +620,8 @@ private fun CalculatorKeypad(
                 onClick = onBackspace,
                 containerColor = fnBg,
                 contentColor = fnFg,
-                restingRadius = 8.dp,
-                pressedRadius = 5.dp,
+                restingRadius = 22.dp,
+                pressedRadius = 14.dp,
                 border = fnBorder,
                 modifier = Modifier
                     .weight(1f)
@@ -721,8 +722,8 @@ private fun CalcTextKey(
         onClick = onClick,
         containerColor = containerColor,
         contentColor = contentColor,
-        restingRadius = 8.dp,
-        pressedRadius = 5.dp,
+        restingRadius = 22.dp,
+        pressedRadius = 14.dp,
         hapticStyle = hapticStyle,
         border = border,
         modifier = modifier,
@@ -754,7 +755,7 @@ private fun CalculationTapeSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = TopRadius8,
+        shape = TopSheetShape,
     ) {
         CalculationTapeContent(
             records = records,
@@ -803,7 +804,7 @@ private fun CalculationTapeContent(
             }
             if (records.isNotEmpty()) {
                 Surface(
-                    shape = Radius8,
+                    shape = CircleShape,
                     color = cs.secondaryContainer,
                 ) {
                     Text(

@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.cashcounter.ledger.core.common.CurrencyFormatter
 import com.cashcounter.ledger.core.common.DateFormatter
+import com.cashcounter.ledger.core.common.runSuspendCatching
+import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -44,6 +47,7 @@ class HistoryViewModel(
     searchDebounceMs: Long = SEARCH_DEBOUNCE_MS,
 ) : ViewModel() {
 
+    private val safeHandler = safeCoroutineExceptionHandler()
     private val filterFlow = MutableStateFlow(HistoryFilterState())
     private val pageLimitFlow = MutableStateFlow(PAGE_SIZE)
 
@@ -54,7 +58,7 @@ class HistoryViewModel(
         .distinctUntilChanged()
 
     private val windowedRecordsFlow = pageLimitFlow.flatMapLatest { limit ->
-        cashCountRepository.observeRecent(limit)
+        cashCountRepository.observeRecent(limit).catch { emit(emptyList()) }
     }
 
     /**
@@ -83,6 +87,7 @@ class HistoryViewModel(
             }
         }
         .flowOn(defaultDispatcher)
+        .catch { emit(PeriodMetrics(FlowPeriodSummary(), emptyList())) }
 
     private val filterAndQueryFlow = combine(filterFlow, debouncedQueryFlow) { filter, query ->
         filter to query
@@ -91,7 +96,7 @@ class HistoryViewModel(
     val uiState: StateFlow<HistoryUiState> = combine(
         windowedRecordsFlow,
         periodMetricsFlow,
-        cashCountRepository.observeCount(),
+        cashCountRepository.observeCount().catch { emit(0) },
         preferencesRepository.settings,
         filterAndQueryFlow,
     ) { records, periodMetrics, totalCount, settings, (filterState, query) ->
@@ -161,9 +166,10 @@ class HistoryViewModel(
             totalCount = totalCount,
         )
     }.flowOn(defaultDispatcher)
+        .catch { emit(HistoryUiState()) }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(30_000L),
+            started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = HistoryUiState(),
         )
 
@@ -188,8 +194,8 @@ class HistoryViewModel(
     }
 
     fun deleteRecord(id: Long) {
-        viewModelScope.launch {
-            cashCountRepository.delete(id)
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { cashCountRepository.delete(id) }
             if (filterFlow.value.selectedRecordId == id) {
                 filterFlow.update { it.copy(selectedRecordId = null) }
             }

@@ -1,24 +1,27 @@
 package com.cashcounter.ledger.di
 
 import android.content.Context
+import com.cashcounter.ledger.core.common.runSuspendCatching
 import com.cashcounter.ledger.core.database.AppDatabase
 import com.cashcounter.ledger.core.datastore.PreferencesStore
 import com.cashcounter.ledger.core.security.CryptoVault
 import com.cashcounter.ledger.data.calculator.RoomCalculatorHistoryRepository
 import com.cashcounter.ledger.data.counter.RoomCashCountRepository
 import com.cashcounter.ledger.data.settings.DataStorePreferencesRepository
+import com.cashcounter.ledger.data.settings.RoomBackupRestoreExecutor
 import com.cashcounter.ledger.data.update.GitHubAppUpdateRepository
 import com.cashcounter.ledger.domain.calculator.repository.CalculatorHistoryRepository
 import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
+import com.cashcounter.ledger.domain.settings.backup.BackupRestoreExecutor
 import com.cashcounter.ledger.domain.settings.repository.PreferencesRepository
 import com.cashcounter.ledger.domain.update.repository.AppUpdateRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Lightweight, zero-reflection dependency container engineered for fast cold start.
- * Owned by [com.cashcounter.ledger.CaisseApplication] so handles survive Activity recreation.
- * Neither SQLCipher nor AndroidKeyStore is touched on the main thread during startup.
+ * Process-scoped manual dependency container owned by [com.cashcounter.ledger.CaisseApplication].
+ * All SQLCipher and AndroidKeyStore initialization is deferred until first I/O call so cold start
+ * reaches the first interactive frame without blocking the main thread.
  */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -47,6 +50,10 @@ class AppContainer(context: Context) {
         RoomCalculatorHistoryRepository(ioDispatcher = Dispatchers.IO) { database }
     }
 
+    val backupRestoreExecutor: BackupRestoreExecutor by lazy(LazyThreadSafetyMode.NONE) {
+        RoomBackupRestoreExecutor(ioDispatcher = Dispatchers.IO) { database }
+    }
+
     val preferencesRepository: PreferencesRepository by lazy(LazyThreadSafetyMode.NONE) {
         DataStorePreferencesRepository(preferencesStore)
     }
@@ -61,13 +68,13 @@ class AppContainer(context: Context) {
 
     fun onMemoryTrim() {
         if (cryptoVaultInitialized) {
-            cryptoVault.clearCachedKey()
+            runCatching { cryptoVault.clearCachedKey() }
         }
     }
 
     suspend fun wipeAllEncryptedData() = withContext(Dispatchers.IO) {
-        cashCountRepository.clearAll()
-        calculatorHistoryRepository.clearAll()
-        preferencesRepository.clearDraft()
+        runSuspendCatching { cashCountRepository.clearAll() }
+        runSuspendCatching { calculatorHistoryRepository.clearAll() }
+        runSuspendCatching { preferencesRepository.clearDraft() }
     }
 }

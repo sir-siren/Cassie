@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,6 +51,7 @@ import com.cashcounter.ledger.core.designsystem.Coin1Swatch
 import com.cashcounter.ledger.core.designsystem.Coin20Swatch
 import com.cashcounter.ledger.core.designsystem.Coin2Swatch
 import com.cashcounter.ledger.core.designsystem.Coin5Swatch
+import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.GoogleSansFlexNumeric
 import com.cashcounter.ledger.core.designsystem.LocalLedgerPalette
@@ -62,7 +62,7 @@ import com.cashcounter.ledger.core.designsystem.Note20Swatch
 import com.cashcounter.ledger.core.designsystem.Note500Swatch
 import com.cashcounter.ledger.core.designsystem.Note50Swatch
 
-private val Radius8 = RoundedCornerShape(8.dp)
+private val CardShape24 = RoundedCornerShape(24.dp)
 
 /**
  * Optional extra bottom clearance for scrollable lists when docked overlays are used.
@@ -220,8 +220,8 @@ fun LedgerCard(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
     borderColor: Color = LocalLedgerPalette.current.border,
-    shape: Shape = Radius8,
-    contentPadding: Dp = 16.dp,
+    shape: Shape = CardShape24,
+    contentPadding: Dp = 18.dp,
     tonalElevation: Dp = ExpressiveTheme.elevation.level0,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -229,9 +229,9 @@ fun LedgerCard(
         modifier = modifier,
         shape = shape,
         color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(1.dp, borderColor.copy(alpha = 0.85f)),
         tonalElevation = tonalElevation,
-        shadowElevation = if (LocalLedgerPalette.current.isDark) 0.dp else 1.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier.padding(contentPadding),
@@ -333,22 +333,19 @@ fun EmptyStateBox(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            shape = Radius8,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
-            modifier = Modifier.size(64.dp),
+        ExpressiveCookieBadge(
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            shape = ExpressiveTheme.shapes.cookie12,
+            modifier = Modifier.size(76.dp),
         ) {
-            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(28.dp),
-                )
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.size(30.dp),
+            )
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(18.dp))
         Text(
             text = title,
             style = ExpressiveTheme.typography.titleMediumEmphasized,
@@ -389,17 +386,33 @@ fun denominationAccentColor(value: Long, isCoin: Boolean): Color {
 
 object ShareUtils {
     fun copyToClipboard(context: Context, label: String, text: String, toastMessage: String) {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        clipboard?.setPrimaryClip(ClipData.newPlainText(label, text))
-        Toast.makeText(context, toastMessage, Toast.LENGTH_SHORT).show()
+        val copied = runCatching {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                ?: return@runCatching false
+            clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+            true
+        }.getOrDefault(false)
+        SafePlatformActions.safeToast(
+            context = context,
+            message = if (copied) toastMessage else "Could not copy to clipboard",
+        )
     }
 
     fun shareText(context: Context, subject: String, text: String) {
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, subject)
-            putExtra(Intent.EXTRA_TEXT, text)
+        val launched = runCatching {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, subject)
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            val chooser = Intent.createChooser(intent, subject).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+            true
+        }.getOrDefault(false)
+        if (!launched) {
+            SafePlatformActions.safeToast(context, "No app available to share text")
         }
-        context.startActivity(Intent.createChooser(intent, subject))
     }
 }

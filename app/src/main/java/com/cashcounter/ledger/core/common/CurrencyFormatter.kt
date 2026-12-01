@@ -3,23 +3,13 @@ package com.cashcounter.ledger.core.common
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.CurrencyConfig
 import java.math.BigInteger
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
 object CurrencyFormatter {
 
-    /**
-     * Bounded LRU cache for repeated digit-grouping formatting.
-     * Policy (perf_rule.md §7.4):
-     * - Key: "$indianGrouping:$digits" (value equality, immutable pure string function).
-     * - Max size: 128 entries (LRU eviction on access; short inputs <= 3 chars bypass cache).
-     * - Scope: Process lifetime, stateless pure transformation — never stale.
-     * - Thread safety: Guarded by [cacheLock].
-     */
+    // Bounded LRU cache for repeated digit grouping during live typing and list scrolling.
+    // Inputs <= 3 digits skip caching because formatting is a no-op.
     private const val MAX_CACHE_ENTRIES = 128
     private val cacheLock = Any()
     private val digitsCache = object : LinkedHashMap<String, String>(MAX_CACHE_ENTRIES, 0.75f, true) {
@@ -80,6 +70,7 @@ object CurrencyFormatter {
         }
         val sb = StringBuilder(digits.length + digits.length / 2)
         if (indianGrouping) {
+            // Indian numbering groups the trailing 3 digits, then pairs to the left: 12,34,567.
             val lastThree = digits.substring(digits.length - 3)
             val rest = digits.substring(0, digits.length - 3)
             var idx = rest.length % 2
@@ -110,117 +101,5 @@ object CurrencyFormatter {
             digitsCache[cacheKey] = formatted
         }
         return formatted
-    }
-}
-
-/**
- * API 24 (Android 7.0) safe date formatter using ThreadLocal SimpleDateFormat + reusable Date.
- * Avoids java.time dependencies and eliminates per-item Calendar/Date allocations in list loops.
- */
-object DateFormatter {
-    data class DayBounds(
-        val startOfTodayMillis: Long,
-        val startOfTomorrowMillis: Long,
-        val startOfYesterdayMillis: Long,
-    )
-
-    private val reusableDate = object : ThreadLocal<Date>() {
-        override fun initialValue(): Date = Date()
-    }
-
-    private val dayMonthYear = object : ThreadLocal<SimpleDateFormat>() {
-        override fun initialValue(): SimpleDateFormat =
-            SimpleDateFormat("dd MMM yyyy", Locale.US)
-    }
-
-    private val timeFormat = object : ThreadLocal<SimpleDateFormat>() {
-        override fun initialValue(): SimpleDateFormat =
-            SimpleDateFormat("hh:mm a", Locale.US)
-    }
-
-    private val dateTimeFormat = object : ThreadLocal<SimpleDateFormat>() {
-        override fun initialValue(): SimpleDateFormat =
-            SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US)
-    }
-
-    private val shortWeekdayFormat = object : ThreadLocal<SimpleDateFormat>() {
-        override fun initialValue(): SimpleDateFormat =
-            SimpleDateFormat("EEE", Locale.US)
-    }
-
-    private val dayMonthShortFormat = object : ThreadLocal<SimpleDateFormat>() {
-        override fun initialValue(): SimpleDateFormat =
-            SimpleDateFormat("d MMM", Locale.US)
-    }
-
-    private fun dateFor(timestamp: Long): Date =
-        (reusableDate.get() ?: Date()).apply { time = timestamp }
-
-    fun formatDate(timestamp: Long): String =
-        (dayMonthYear.get() ?: SimpleDateFormat("dd MMM yyyy", Locale.US)).format(dateFor(timestamp))
-
-    fun formatTime(timestamp: Long): String =
-        (timeFormat.get() ?: SimpleDateFormat("hh:mm a", Locale.US)).format(dateFor(timestamp))
-
-    fun formatDateTime(timestamp: Long): String =
-        (dateTimeFormat.get() ?: SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US)).format(dateFor(timestamp))
-
-    fun formatShortWeekday(timestamp: Long): String =
-        (shortWeekdayFormat.get() ?: SimpleDateFormat("EEE", Locale.US)).format(dateFor(timestamp))
-
-    fun formatDayMonthShort(timestamp: Long): String =
-        (dayMonthShortFormat.get() ?: SimpleDateFormat("d MMM", Locale.US)).format(dateFor(timestamp))
-
-    fun computeDayBounds(nowMillis: Long = System.currentTimeMillis()): DayBounds {
-        val cal = Calendar.getInstance().apply {
-            timeInMillis = nowMillis
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        val startOfToday = cal.timeInMillis
-        cal.add(Calendar.DAY_OF_YEAR, 1)
-        val startOfTomorrow = cal.timeInMillis
-        cal.add(Calendar.DAY_OF_YEAR, -2)
-        val startOfYesterday = cal.timeInMillis
-        return DayBounds(
-            startOfTodayMillis = startOfToday,
-            startOfTomorrowMillis = startOfTomorrow,
-            startOfYesterdayMillis = startOfYesterday,
-        )
-    }
-
-    /** Zero-Calendar-allocation header lookup when [bounds] is computed once per list emission. */
-    fun formatDayHeader(timestamp: Long, bounds: DayBounds): String = when {
-        timestamp >= bounds.startOfTodayMillis && timestamp < bounds.startOfTomorrowMillis -> "Today"
-        timestamp >= bounds.startOfYesterdayMillis && timestamp < bounds.startOfTodayMillis -> "Yesterday"
-        else -> formatDate(timestamp)
-    }
-
-    fun formatDayHeader(timestamp: Long): String =
-        formatDayHeader(timestamp, computeDayBounds())
-
-    fun isToday(timestamp: Long): Boolean {
-        val bounds = computeDayBounds()
-        return timestamp >= bounds.startOfTodayMillis && timestamp < bounds.startOfTomorrowMillis
-    }
-
-    /**
-     * Returns midnight local-time epoch millis for [daysBack] days ago
-     * (`0` = start of today, `6` = 7-day window including today, `29` = 30-day window).
-     */
-    fun startOfDaysAgo(daysBack: Int, nowMillis: Long = System.currentTimeMillis()): Long {
-        val cal = Calendar.getInstance().apply {
-            timeInMillis = nowMillis
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            if (daysBack > 0) {
-                add(Calendar.DAY_OF_YEAR, -daysBack)
-            }
-        }
-        return cal.timeInMillis
     }
 }

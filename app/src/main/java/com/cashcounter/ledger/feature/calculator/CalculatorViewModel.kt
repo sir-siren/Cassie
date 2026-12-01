@@ -3,6 +3,8 @@ package com.cashcounter.ledger.feature.calculator
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.cashcounter.ledger.core.common.runSuspendCatching
+import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
 import com.cashcounter.ledger.core.model.CalculationRecord
 import com.cashcounter.ledger.domain.calculator.math.CalculatorEngine
 import com.cashcounter.ledger.domain.calculator.repository.CalculatorHistoryRepository
@@ -12,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
@@ -23,14 +26,15 @@ import java.math.RoundingMode
 class CalculatorViewModel(
     private val historyRepository: CalculatorHistoryRepository,
     preferencesRepository: PreferencesRepository,
-    private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
+    private val safeHandler = safeCoroutineExceptionHandler()
     private val draftFlow = MutableStateFlow(CalculatorDraft())
 
     val uiState: StateFlow<CalculatorUiState> = combine(
         preferencesRepository.settings,
-        historyRepository.observeRecent(limit = 50),
+        historyRepository.observeRecent(limit = 50).catch { emit(emptyList()) },
         draftFlow,
     ) { settings, history, draft ->
         val evalInput = stripTrailingOperators(draft.expression)
@@ -73,9 +77,10 @@ class CalculatorViewModel(
         )
     }
         .flowOn(defaultDispatcher)
+        .catch { emit(CalculatorUiState()) }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(30_000L),
+            started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = CalculatorUiState(),
         )
 
@@ -229,14 +234,16 @@ class CalculatorViewModel(
                 )
 
                 if (hadCalculation) {
-                    viewModelScope.launch {
-                        historyRepository.save(
-                            CalculationRecord(
-                                expression = evalInput,
-                                result = formatted,
-                                timestamp = System.currentTimeMillis(),
-                            ),
-                        )
+                    viewModelScope.launch(safeHandler) {
+                        runSuspendCatching {
+                            historyRepository.save(
+                                CalculationRecord(
+                                    expression = evalInput,
+                                    result = formatted,
+                                    timestamp = System.currentTimeMillis(),
+                                ),
+                            )
+                        }
                     }
                 }
             }
@@ -263,15 +270,19 @@ class CalculatorViewModel(
     }
 
     fun deleteHistoryItem(id: Long) {
-        viewModelScope.launch { historyRepository.delete(id) }
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { historyRepository.delete(id) }
+        }
     }
 
     fun clearHistory() {
-        viewModelScope.launch { historyRepository.clearAll() }
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { historyRepository.clearAll() }
+        }
     }
 
     suspend fun getAllHistoryForPdf(): List<CalculationRecord> =
-        historyRepository.getAllSnapshot()
+        runSuspendCatching { historyRepository.getAllSnapshot() }.getOrDefault(emptyList())
 
     private fun stripTrailingOperators(expr: String): String {
         var end = expr.length

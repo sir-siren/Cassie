@@ -1,9 +1,12 @@
 package com.cashcounter.ledger.feature.settings
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.cashcounter.ledger.BuildConfig
+import com.cashcounter.ledger.core.common.runSuspendCatching
+import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
 import com.cashcounter.ledger.core.model.CalculationRecord
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CsvExportPayload
@@ -12,8 +15,12 @@ import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.domain.calculator.repository.CalculatorHistoryRepository
 import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
 import com.cashcounter.ledger.domain.history.format.HistoryCsvExporter
+import com.cashcounter.ledger.domain.settings.backup.BackupBundle
 import com.cashcounter.ledger.domain.settings.backup.BackupCodec
+import com.cashcounter.ledger.domain.settings.backup.BackupEncodeResult
 import com.cashcounter.ledger.domain.settings.backup.BackupImportResult
+import com.cashcounter.ledger.domain.settings.backup.BackupRestoreExecutor
+import com.cashcounter.ledger.domain.settings.backup.PortableSettings
 import com.cashcounter.ledger.domain.settings.repository.PreferencesRepository
 import com.cashcounter.ledger.domain.update.model.ReleaseInfo
 import com.cashcounter.ledger.domain.update.model.UpdateState
@@ -26,7 +33,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -36,18 +45,35 @@ data class BackupExportPayload(
     val jsonContent: String,
     val cashSlipCount: Int,
     val calcCount: Int,
+    val includesSettings: Boolean,
+    val includesDraft: Boolean,
     val suggestedFileName: String,
 )
+
+sealed interface BackupExportPrepResult {
+    data class Ready(val payload: BackupExportPayload) : BackupExportPrepResult
+    data class Failed(val message: String) : BackupExportPrepResult
+}
 
 sealed interface BackupRestoreSummary {
     data class Restored(
         val cashSlipsAdded: Int,
         val calculationsAdded: Int,
         val duplicatesSkipped: Int,
+        val settingsRestored: Boolean = false,
+        val draftRestored: Boolean = false,
     ) : BackupRestoreSummary
 
     data class Failed(val message: String) : BackupRestoreSummary
 }
+
+private data class PreparedRestorePlan(
+    val bundle: BackupBundle,
+    val slipsToInsert: List<CashCountRecord>,
+    val calcsToInsert: List<CalculationRecord>,
+    val duplicatesSkipped: Int,
+    val preview: BackupRestorePreview,
+)
 
 class SettingsViewModel(
     private val preferencesRepository: PreferencesRepository,
@@ -55,73 +81,101 @@ class SettingsViewModel(
     private val calculatorHistoryRepository: CalculatorHistoryRepository,
     private val wipeAllAction: suspend () -> Unit,
     private val appUpdateRepository: AppUpdateRepository? = null,
+    private val backupRestoreExecutor: BackupRestoreExecutor? = null,
     private val githubRepoSlug: String = BuildConfig.GITHUB_REPO,
     private val currentVersionName: String = BuildConfig.VERSION_NAME,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
+    private val safeHandler = safeCoroutineExceptionHandler { err ->
+        Log.e(TAG, "Uncaught SettingsViewModel coroutine error", err)
+        activeOperationFlow.value = null
+    }
     private val updateStateFlow = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    private val activeOperationFlow = MutableStateFlow<SettingsOperation?>(null)
+    private val pendingRestoreFlow = MutableStateFlow<PreparedRestorePlan?>(null)
     private var updateJob: Job? = null
 
     val uiState: StateFlow<SettingsUiState> = combine(
         preferencesRepository.settings,
-        cashCountRepository.observeCount(),
-        calculatorHistoryRepository.observeCount(),
+        cashCountRepository.observeCount().catch { emit(0) },
+        calculatorHistoryRepository.observeCount().catch { emit(0) },
         updateStateFlow,
-    ) { settings, countTotal, calcTotal, updateState ->
+        activeOperationFlow,
+        pendingRestoreFlow,
+    ) { values ->
+        val settings = values[0] as com.cashcounter.ledger.core.model.UserSettings
+        val countTotal = values[1] as Int
+        val calcTotal = values[2] as Int
+        val updateState = values[3] as UpdateState
+        val activeOp = values[4] as SettingsOperation?
+        val pendingPlan = values[5] as PreparedRestorePlan?
         SettingsUiState(
             settings = settings,
             currency = Currencies.INR,
             savedCountsTotal = countTotal,
             savedCalculationsTotal = calcTotal,
             updateState = updateState,
+            activeOperation = activeOp,
+            pendingRestorePreview = pendingPlan?.preview,
         )
     }.flowOn(defaultDispatcher)
+        .catch { emit(SettingsUiState()) }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(30_000L),
+            started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = SettingsUiState(),
         )
 
+    fun tryBeginOperation(operation: SettingsOperation): Boolean {
+        if (activeOperationFlow.value != null) return false
+        activeOperationFlow.value = operation
+        return true
+    }
+
+    fun endOperation() {
+        activeOperationFlow.value = null
+    }
+
     fun setThemeMode(mode: String) {
-        viewModelScope.launch {
-            preferencesRepository.updateSettings { it.copy(themeMode = mode) }
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(themeMode = mode) } }
         }
     }
 
     fun setShowCoins(show: Boolean) {
-        viewModelScope.launch {
-            preferencesRepository.updateSettings { it.copy(showCoins = show) }
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(showCoins = show) } }
         }
     }
 
     fun setWordsLanguage(language: WordsLanguage) {
-        viewModelScope.launch {
-            preferencesRepository.updateSettings { it.copy(wordsLanguage = language) }
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(wordsLanguage = language) } }
         }
     }
 
     fun setHapticsEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            preferencesRepository.updateSettings { it.copy(hapticsEnabled = enabled) }
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(hapticsEnabled = enabled) } }
         }
     }
 
     fun setPrivacyScreenEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            preferencesRepository.updateSettings { it.copy(privacyScreenEnabled = enabled) }
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(privacyScreenEnabled = enabled) } }
         }
     }
 
     fun setAppLockEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            preferencesRepository.updateSettings { it.copy(appLockEnabled = enabled) }
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(appLockEnabled = enabled) } }
         }
     }
 
     fun completeOnboarding() {
-        viewModelScope.launch {
-            preferencesRepository.updateSettings { it.copy(onboardingCompleted = true) }
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(onboardingCompleted = true) } }
         }
     }
 
@@ -132,9 +186,14 @@ class SettingsViewModel(
             return
         }
         updateJob?.cancel()
-        updateJob = viewModelScope.launch {
+        updateJob = viewModelScope.launch(safeHandler) {
             updateStateFlow.value = UpdateState.Checking
-            updateStateFlow.value = when (val res = repo.checkForUpdate(githubRepoSlug, currentVersionName)) {
+            val res = runSuspendCatching {
+                repo.checkForUpdate(githubRepoSlug, currentVersionName)
+            }.getOrElse {
+                UpdateCheckResult.Failure("Could not check for updates right now")
+            }
+            updateStateFlow.value = when (res) {
                 is UpdateCheckResult.UpdateAvailable -> UpdateState.UpdateAvailable(res.release)
                 is UpdateCheckResult.UpToDate -> UpdateState.UpToDate(res.currentVersion)
                 UpdateCheckResult.NotConfigured -> UpdateState.NotConfigured
@@ -146,10 +205,14 @@ class SettingsViewModel(
     fun downloadUpdate(release: ReleaseInfo) {
         val repo = appUpdateRepository ?: return
         updateJob?.cancel()
-        updateJob = viewModelScope.launch {
+        updateJob = viewModelScope.launch(safeHandler) {
             updateStateFlow.value = UpdateState.Downloading(release = release, progressPercent = 0)
-            val result = repo.downloadUpdate(release) { pct ->
-                updateStateFlow.value = UpdateState.Downloading(release = release, progressPercent = pct)
+            val result = runSuspendCatching {
+                repo.downloadUpdate(release) { pct ->
+                    updateStateFlow.value = UpdateState.Downloading(release = release, progressPercent = pct)
+                }
+            }.getOrElse {
+                UpdateDownloadResult.Failure("Update download failed")
             }
             updateStateFlow.value = when (result) {
                 is UpdateDownloadResult.Success -> UpdateState.ReadyToInstall(
@@ -171,31 +234,114 @@ class SettingsViewModel(
         )
     }
 
-    suspend fun buildBackupPayload(): BackupExportPayload = withContext(defaultDispatcher) {
-        val cashCounts = cashCountRepository.getAllSnapshot()
-        val calculations = calculatorHistoryRepository.getAllSnapshot()
-        BackupExportPayload(
-            jsonContent = BackupCodec.encode(cashCounts, calculations),
-            cashSlipCount = cashCounts.size,
-            calcCount = calculations.size,
-            suggestedFileName = BackupCodec.suggestedFileName(),
-        )
+    suspend fun buildBackupPayloadChecked(): BackupExportPrepResult = withContext(defaultDispatcher) {
+        runSuspendCatching {
+            val cashCounts = cashCountRepository.getAllSnapshot()
+            val calculations = calculatorHistoryRepository.getAllSnapshot()
+            val currentSettings = preferencesRepository.settings.first()
+            val portableSettings = PortableSettings.fromUserSettings(currentSettings)
+            val draftCounts = runSuspendCatching { preferencesRepository.loadDraft().counts }
+                .getOrNull()
+                ?.takeIf { it.isNotEmpty() }
+
+            when (
+                val encoded = BackupCodec.encodeChecked(
+                    cashCounts = cashCounts,
+                    calculations = calculations,
+                    portableSettings = portableSettings,
+                    draftCounts = draftCounts,
+                )
+            ) {
+                is BackupEncodeResult.Success -> BackupExportPrepResult.Ready(
+                    BackupExportPayload(
+                        jsonContent = encoded.jsonContent,
+                        cashSlipCount = cashCounts.size,
+                        calcCount = calculations.size,
+                        includesSettings = true,
+                        includesDraft = draftCounts != null,
+                        suggestedFileName = BackupCodec.suggestedFileName(),
+                    ),
+                )
+                is BackupEncodeResult.Error -> BackupExportPrepResult.Failed(encoded.message)
+            }
+        }.onFailure { err ->
+            Log.e(TAG, "Failed preparing backup payload", err)
+        }.getOrElse {
+            BackupExportPrepResult.Failed("Could not prepare backup payload")
+        }
     }
 
+    suspend fun buildBackupPayload(): BackupExportPayload = when (val res = buildBackupPayloadChecked()) {
+        is BackupExportPrepResult.Ready -> res.payload
+        is BackupExportPrepResult.Failed -> throw IllegalStateException(res.message)
+    }
+
+    /**
+     * Validates a candidate `.caisse` file and stages a [BackupRestorePreview] without mutating
+     * Room or DataStore yet. Returns an error message if the file is malformed or fails integrity.
+     */
+    suspend fun stageBackupRestore(rawBytes: ByteArray): String? = withContext(defaultDispatcher) {
+        val result = runSuspendCatching {
+            val plan = buildRestorePlan(rawBytes)
+            when (plan) {
+                is RestorePlanResult.Error -> plan.message
+                is RestorePlanResult.Ready -> {
+                    pendingRestoreFlow.value = plan.plan
+                    null
+                }
+            }
+        }.onFailure { err ->
+            Log.e(TAG, "Failed staging backup restore", err)
+        }.getOrElse {
+            "Could not inspect backup file safely"
+        }
+        result
+    }
+
+    fun dismissPendingRestore() {
+        pendingRestoreFlow.value = null
+    }
+
+    suspend fun commitPendingRestore(): BackupRestoreSummary = withContext(defaultDispatcher) {
+        val plan = pendingRestoreFlow.value
+            ?: return@withContext BackupRestoreSummary.Failed("No pending backup to restore.")
+        pendingRestoreFlow.value = null
+        applyRestorePlan(plan)
+    }
+
+    /** Direct validate + atomic restore entry point (used by tests and programmatic callers). */
     suspend fun restoreBackup(rawBytes: ByteArray): BackupRestoreSummary = withContext(defaultDispatcher) {
-        when (val decoded = BackupCodec.decode(rawBytes)) {
-            is BackupImportResult.Error -> BackupRestoreSummary.Failed(decoded.message)
+        runSuspendCatching {
+            when (val planRes = buildRestorePlan(rawBytes)) {
+                is RestorePlanResult.Error -> BackupRestoreSummary.Failed(planRes.message)
+                is RestorePlanResult.Ready -> applyRestorePlan(planRes.plan)
+            }
+        }.onFailure { err ->
+            Log.e(TAG, "Backup restore failed", err)
+        }.getOrElse {
+            BackupRestoreSummary.Failed("Could not restore backup file safely")
+        }
+    }
+
+    private sealed interface RestorePlanResult {
+        data class Ready(val plan: PreparedRestorePlan) : RestorePlanResult
+        data class Error(val message: String) : RestorePlanResult
+    }
+
+    private suspend fun buildRestorePlan(rawBytes: ByteArray): RestorePlanResult {
+        return when (val decoded = BackupCodec.decode(rawBytes)) {
+            is BackupImportResult.Error -> RestorePlanResult.Error(decoded.message)
             is BackupImportResult.Success -> {
                 val existingSlips = cashCountRepository.getAllSnapshot()
                 val existingSlipKeys = HashSet<String>(existingSlips.size * 2)
                 for (rec in existingSlips) {
-                    existingSlipKeys.add("${rec.timestamp}|${rec.grandTotal}|${rec.flowType.name}|${rec.partyName}")
+                    existingSlipKeys.add(slipDedupKey(rec))
                 }
 
                 val existingCalcs = calculatorHistoryRepository.getAllSnapshot()
                 val existingCalcKeys = HashSet<String>(existingCalcs.size * 2)
                 for (calc in existingCalcs) {
-                    existingCalcKeys.add("${calc.timestamp}|${calc.expression}|${calc.result}")
+                    existingCalcKeys.add(calcDedupKey(calc))
                 }
 
                 val slipsToInsert = ArrayList<CashCountRecord>(decoded.bundle.cashCounts.size)
@@ -203,8 +349,7 @@ class SettingsViewModel(
                 var skipped = 0
 
                 for (rec in decoded.bundle.cashCounts) {
-                    val key = "${rec.timestamp}|${rec.grandTotal}|${rec.flowType.name}|${rec.partyName}"
-                    if (existingSlipKeys.add(key)) {
+                    if (existingSlipKeys.add(slipDedupKey(rec))) {
                         slipsToInsert.add(rec.copy(id = 0L))
                     } else {
                         skipped++
@@ -212,29 +357,102 @@ class SettingsViewModel(
                 }
 
                 for (calc in decoded.bundle.calculations) {
-                    val key = "${calc.timestamp}|${calc.expression}|${calc.result}"
-                    if (existingCalcKeys.add(key)) {
+                    if (existingCalcKeys.add(calcDedupKey(calc))) {
                         calcsToInsert.add(calc.copy(id = 0L))
                     } else {
                         skipped++
                     }
                 }
 
-                if (slipsToInsert.isNotEmpty()) {
-                    cashCountRepository.saveAll(slipsToInsert)
-                }
-                if (calcsToInsert.isNotEmpty()) {
-                    calculatorHistoryRepository.saveAll(calcsToInsert)
-                }
-
-                BackupRestoreSummary.Restored(
-                    cashSlipsAdded = slipsToInsert.size,
-                    calculationsAdded = calcsToInsert.size,
+                val preview = BackupRestorePreview(
+                    schemaVersion = decoded.bundle.schemaVersion,
+                    cashSlipsToAdd = slipsToInsert.size,
+                    calculationsToAdd = calcsToInsert.size,
                     duplicatesSkipped = skipped,
+                    includesPortableSettings = decoded.bundle.portableSettings != null,
+                    includesDraft = !decoded.bundle.draftCounts.isNullOrEmpty(),
+                )
+                RestorePlanResult.Ready(
+                    PreparedRestorePlan(
+                        bundle = decoded.bundle,
+                        slipsToInsert = slipsToInsert,
+                        calcsToInsert = calcsToInsert,
+                        duplicatesSkipped = skipped,
+                        preview = preview,
+                    ),
                 )
             }
         }
     }
+
+    private suspend fun applyRestorePlan(plan: PreparedRestorePlan): BackupRestoreSummary {
+        return runSuspendCatching {
+            val executor = backupRestoreExecutor
+            if (executor != null) {
+                executor.insertAtomically(plan.slipsToInsert, plan.calcsToInsert)
+            } else {
+                if (plan.slipsToInsert.isNotEmpty()) {
+                    cashCountRepository.saveAll(plan.slipsToInsert)
+                }
+                if (plan.calcsToInsert.isNotEmpty()) {
+                    calculatorHistoryRepository.saveAll(plan.calcsToInsert)
+                }
+            }
+
+            // Only apply portable preferences & unsaved draft AFTER the DB transaction commits
+            // so a database error never alters local preferences or draft state.
+            var settingsRestored = false
+            plan.bundle.portableSettings?.let { portable ->
+                preferencesRepository.updateSettings { current ->
+                    current.copy(
+                        showCoins = portable.showCoins,
+                        wordsLanguage = portable.wordsLanguage,
+                        themeMode = portable.themeMode,
+                        hapticsEnabled = portable.hapticsEnabled,
+                    )
+                }
+                settingsRestored = true
+            }
+
+            var draftRestored = false
+            val restoredDraft = plan.bundle.draftCounts
+            if (!restoredDraft.isNullOrEmpty()) {
+                val existingDraft = runSuspendCatching { preferencesRepository.loadDraft().counts }
+                    .getOrDefault(emptyMap())
+                if (existingDraft.isEmpty()) {
+                    preferencesRepository.saveDraft(restoredDraft)
+                    draftRestored = true
+                }
+            }
+
+            BackupRestoreSummary.Restored(
+                cashSlipsAdded = plan.slipsToInsert.size,
+                calculationsAdded = plan.calcsToInsert.size,
+                duplicatesSkipped = plan.duplicatesSkipped,
+                settingsRestored = settingsRestored,
+                draftRestored = draftRestored,
+            )
+        }.onFailure { err ->
+            Log.e(TAG, "Atomic restore commit failed", err)
+        }.getOrElse {
+            BackupRestoreSummary.Failed("Restore failed; your existing data was left unchanged.")
+        }
+    }
+
+    /**
+     * Include denomination breakdown, shiftTag, and remark in the dedup fingerprint so two distinct
+     * slips saved within the same millisecond or with the same total aren't misclassified as duplicates.
+     */
+    private fun slipDedupKey(rec: CashCountRecord): String {
+        val countsKey = rec.counts.entries
+            .filter { it.value.signum() > 0 }
+            .sortedBy { it.key }
+            .joinToString(",") { "${it.key}=${it.value}" }
+        return "${rec.timestamp}|${rec.grandTotal}|${rec.flowType.name}|${rec.shiftTag}|${rec.partyName}|${rec.remark}|$countsKey"
+    }
+
+    private fun calcDedupKey(calc: CalculationRecord): String =
+        "${calc.timestamp}|${calc.expression}|${calc.result}"
 
     suspend fun getAllCashCountsForPdf(): List<CashCountRecord> =
         cashCountRepository.getAllSnapshot()
@@ -243,10 +461,16 @@ class SettingsViewModel(
         calculatorHistoryRepository.getAllSnapshot()
 
     fun wipeAllData(onCompleted: () -> Unit) {
-        viewModelScope.launch {
-            wipeAllAction()
-            onCompleted()
+        viewModelScope.launch(safeHandler) {
+            val result = runSuspendCatching { wipeAllAction() }
+            if (result.isSuccess) {
+                onCompleted()
+            }
         }
+    }
+
+    companion object {
+        private const val TAG = "CaisseSettingsVM"
     }
 
     class Factory(
@@ -255,6 +479,7 @@ class SettingsViewModel(
         private val calculatorHistoryRepository: CalculatorHistoryRepository,
         private val wipeAllAction: suspend () -> Unit,
         private val appUpdateRepository: AppUpdateRepository? = null,
+        private val backupRestoreExecutor: BackupRestoreExecutor? = null,
         private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -264,6 +489,7 @@ class SettingsViewModel(
             calculatorHistoryRepository = calculatorHistoryRepository,
             wipeAllAction = wipeAllAction,
             appUpdateRepository = appUpdateRepository,
+            backupRestoreExecutor = backupRestoreExecutor,
             defaultDispatcher = defaultDispatcher,
         ) as T
     }

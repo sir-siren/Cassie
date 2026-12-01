@@ -1,7 +1,6 @@
 package com.cashcounter.ledger.feature.counter
 
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.LazyListState
@@ -17,10 +16,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cashcounter.ledger.core.common.runSuspendCatching
+import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
 import com.cashcounter.ledger.core.export.CashSlipImageExporter
 import com.cashcounter.ledger.core.export.CashSlipPdfExporter
 import com.cashcounter.ledger.core.ui.CaisseHaptics
+import com.cashcounter.ledger.core.ui.LocalExternalPickerGuard
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
+import com.cashcounter.ledger.core.ui.SafePlatformActions
 import com.cashcounter.ledger.core.ui.ShareUtils
 import com.cashcounter.ledger.core.ui.WindowSizeTier
 import kotlinx.coroutines.Dispatchers
@@ -28,8 +31,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Stateful Counter feature entry point that binds [CashCounterViewModel] and platform launchers
- * (SAF PDF export, PNG slip sharing, Clipboard, Share, Toast) to the pure stateless [CounterScreen].
+ * Stateful Counter feature entry point that binds [CashCounterViewModel] and crash-proof platform
+ * launchers (SAF PDF export with FileProvider Share fallback, PNG slip sharing, Clipboard, Share)
+ * to the pure stateless [CounterScreen].
  */
 @Composable
 fun CounterRoute(
@@ -42,28 +46,30 @@ fun CounterRoute(
     val context = LocalContext.current
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
+    val pickerGuard = LocalExternalPickerGuard.current
     val scope = rememberCoroutineScope()
+    val safeHandler = remember(context) {
+        safeCoroutineExceptionHandler {
+            SafePlatformActions.safeToast(context, "Action could not be completed safely")
+        }
+    }
     var showTargetInput by rememberSaveable { mutableStateOf(false) }
 
     val slipPdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf"),
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
+        scope.launch(safeHandler) {
             val record = viewModel.buildCurrentRecord()
             val lang = state.settings.wordsLanguage
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { stream ->
-                        CashSlipPdfExporter.exportSingleSlipToPdf(record, lang, stream)
-                    } ?: false
-                }.getOrDefault(false)
-            }
+            val ok = SafePlatformActions.safeWriteStagedToUri(context, uri, ".pdf") { stream ->
+                CashSlipPdfExporter.exportSingleSlipToPdf(record, lang, stream)
+            }.getOrDefault(false)
             if (ok) {
                 CaisseHaptics.confirm(view, hapticsEnabled)
-                Toast.makeText(context, "Cash slip saved as PDF", Toast.LENGTH_SHORT).show()
+                SafePlatformActions.safeToast(context, "Cash slip saved as PDF")
             } else {
-                Toast.makeText(context, "Could not save PDF file", Toast.LENGTH_SHORT).show()
+                SafePlatformActions.safeToast(context, "Could not save PDF file")
             }
         }
     }
@@ -71,7 +77,7 @@ fun CounterRoute(
     val onSave: () -> Unit = remember(viewModel, context) {
         {
             viewModel.saveCurrentCount {
-                Toast.makeText(context, "Saved to history", Toast.LENGTH_SHORT).show()
+                SafePlatformActions.safeToast(context, "Saved to history")
             }
         }
     }
@@ -85,8 +91,9 @@ fun CounterRoute(
             )
         }
     }
-    val onShare: () -> Unit = remember(viewModel, context) {
+    val onShare: () -> Unit = remember(viewModel, context, pickerGuard) {
         {
+            pickerGuard()
             ShareUtils.shareText(
                 context = context,
                 subject = "Caisse Cash Slip",
@@ -94,30 +101,77 @@ fun CounterRoute(
             )
         }
     }
-    val onShareImage: () -> Unit = remember(state.hasData, state.settings.wordsLanguage, viewModel, context, scope) {
+    val onShareImage: () -> Unit = remember(
+        state.hasData,
+        state.settings.wordsLanguage,
+        viewModel,
+        context,
+        scope,
+        safeHandler,
+        pickerGuard,
+    ) {
         {
             if (!state.hasData) {
-                Toast.makeText(context, "Enter counts first to share image", Toast.LENGTH_SHORT).show()
+                SafePlatformActions.safeToast(context, "Enter counts first to share image")
             } else {
-                scope.launch {
+                scope.launch(safeHandler) {
                     val record = viewModel.buildCurrentRecord()
                     val lang = state.settings.wordsLanguage
+                    pickerGuard()
                     val ok = withContext(Dispatchers.IO) {
-                        CashSlipImageExporter.shareSlipImage(context, record, lang)
+                        runSuspendCatching {
+                            CashSlipImageExporter.shareSlipImage(context, record, lang)
+                        }.getOrDefault(false)
                     }
                     if (!ok) {
-                        Toast.makeText(context, "Could not share slip image", Toast.LENGTH_SHORT).show()
+                        SafePlatformActions.safeToast(context, "Could not share slip image")
                     }
                 }
             }
         }
     }
-    val onExportPdf: () -> Unit = remember(state.hasData, context, slipPdfLauncher) {
+    val onExportPdf: () -> Unit = remember(
+        state.hasData,
+        state.settings.wordsLanguage,
+        viewModel,
+        context,
+        view,
+        hapticsEnabled,
+        slipPdfLauncher,
+        pickerGuard,
+        scope,
+        safeHandler,
+    ) {
         {
             if (!state.hasData) {
-                Toast.makeText(context, "Enter counts first to export PDF", Toast.LENGTH_SHORT).show()
+                SafePlatformActions.safeToast(context, "Enter counts first to export PDF")
             } else {
-                slipPdfLauncher.launch(CashSlipPdfExporter.suggestedSlipFileName())
+                val fileName = CashSlipPdfExporter.suggestedSlipFileName()
+                val launched = SafePlatformActions.safeLaunchCreateDocument(
+                    launcher = slipPdfLauncher,
+                    suggestedFileName = fileName,
+                    onBeforeLaunch = pickerGuard,
+                )
+                if (!launched) {
+                    scope.launch(safeHandler) {
+                        val record = viewModel.buildCurrentRecord()
+                        val lang = state.settings.wordsLanguage
+                        val bytes = CashSlipPdfExporter.renderSingleSlipPdfBytes(record, lang)
+                        val shared = bytes != null && SafePlatformActions.shareCacheExportFile(
+                            context = context,
+                            fileName = fileName,
+                            mimeType = "application/pdf",
+                            bytes = bytes,
+                            chooserTitle = "Export Cash Slip PDF",
+                            onBeforeLaunch = pickerGuard,
+                        )
+                        if (shared) {
+                            CaisseHaptics.confirm(view, hapticsEnabled)
+                        } else {
+                            SafePlatformActions.safeToast(context, "Could not export PDF on this device")
+                        }
+                    }
+                }
             }
         }
     }

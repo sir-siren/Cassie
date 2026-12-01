@@ -1,7 +1,6 @@
 package com.cashcounter.ledger.feature.calculator
 
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -14,20 +13,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cashcounter.ledger.core.common.runSuspendCatching
+import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
 import com.cashcounter.ledger.core.export.CalculationHistoryPdfExporter
 import com.cashcounter.ledger.core.ui.CaisseHaptics
+import com.cashcounter.ledger.core.ui.LocalExternalPickerGuard
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
+import com.cashcounter.ledger.core.ui.SafePlatformActions
 import com.cashcounter.ledger.core.ui.ShareUtils
 import com.cashcounter.ledger.core.ui.WindowSizeTier
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.math.BigInteger
 import java.math.RoundingMode
 
 /**
- * Stateful Calculator feature entry point binding [CalculatorViewModel] and platform launchers
- * (SAF PDF export, Clipboard, Toast) to the stateless [CalculatorScreen].
+ * Stateful Calculator feature entry point binding [CalculatorViewModel] and crash-proof platform
+ * launchers (SAF PDF export with FileProvider fallback, Clipboard, Toast) to [CalculatorScreen].
  */
 @Composable
 fun CalculatorRoute(
@@ -41,41 +42,77 @@ fun CalculatorRoute(
     val context = LocalContext.current
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
+    val pickerGuard = LocalExternalPickerGuard.current
     val scope = rememberCoroutineScope()
+    val safeHandler = remember(context) {
+        safeCoroutineExceptionHandler {
+            SafePlatformActions.safeToast(context, "Action could not be completed safely")
+        }
+    }
     var showTapeSheet by remember { mutableStateOf(false) }
 
     val pdfExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf"),
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val allHistory = viewModel.getAllHistoryForPdf()
-            val exportedCount = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { stream ->
-                        CalculationHistoryPdfExporter.exportToPdf(allHistory, stream)
-                    } ?: -1
-                }.getOrDefault(-1)
+        scope.launch(safeHandler) {
+            val allHistory = runSuspendCatching { viewModel.getAllHistoryForPdf() }.getOrNull()
+            if (allHistory == null) {
+                SafePlatformActions.safeToast(context, "Could not load calculations for PDF")
+                return@launch
             }
+            val exportedCount = SafePlatformActions.safeWriteStagedToUri(context, uri, ".pdf") { stream ->
+                CalculationHistoryPdfExporter.exportToPdf(allHistory, stream)
+            }.getOrDefault(-1)
             if (exportedCount >= 0) {
                 CaisseHaptics.confirm(view, hapticsEnabled)
-                Toast.makeText(
-                    context,
-                    "Exported $exportedCount calculations to PDF",
-                    Toast.LENGTH_SHORT,
-                ).show()
+                SafePlatformActions.safeToast(context, "Exported $exportedCount calculations to PDF")
             } else {
-                Toast.makeText(context, "Could not save PDF file", Toast.LENGTH_SHORT).show()
+                SafePlatformActions.safeToast(context, "Could not save PDF file")
             }
         }
     }
 
-    val onExportPdf: () -> Unit = remember(state.history.size, context, pdfExportLauncher) {
+    val onExportPdf: () -> Unit = remember(
+        state.history.size,
+        context,
+        view,
+        hapticsEnabled,
+        pdfExportLauncher,
+        pickerGuard,
+        scope,
+        safeHandler,
+        viewModel,
+    ) {
         {
             if (state.history.isEmpty()) {
-                Toast.makeText(context, "Save a calculation first to export PDF", Toast.LENGTH_SHORT).show()
+                SafePlatformActions.safeToast(context, "Save a calculation first to export PDF")
             } else {
-                pdfExportLauncher.launch(CalculationHistoryPdfExporter.suggestedFileName())
+                val fileName = CalculationHistoryPdfExporter.suggestedFileName()
+                val launched = SafePlatformActions.safeLaunchCreateDocument(
+                    launcher = pdfExportLauncher,
+                    suggestedFileName = fileName,
+                    onBeforeLaunch = pickerGuard,
+                )
+                if (!launched) {
+                    scope.launch(safeHandler) {
+                        val allHistory = runSuspendCatching { viewModel.getAllHistoryForPdf() }.getOrNull()
+                        val bytes = allHistory?.let { CalculationHistoryPdfExporter.renderToPdfBytes(it) }
+                        val shared = bytes != null && SafePlatformActions.shareCacheExportFile(
+                            context = context,
+                            fileName = fileName,
+                            mimeType = "application/pdf",
+                            bytes = bytes,
+                            chooserTitle = "Export Calculator Tape PDF",
+                            onBeforeLaunch = pickerGuard,
+                        )
+                        if (shared) {
+                            CaisseHaptics.confirm(view, hapticsEnabled)
+                        } else {
+                            SafePlatformActions.safeToast(context, "Could not export PDF on this device")
+                        }
+                    }
+                }
             }
         }
     }
@@ -94,7 +131,7 @@ fun CalculatorRoute(
     val onResetCountsAction: () -> Unit = remember(onResetCounterCounts, context) {
         {
             onResetCounterCounts()
-            Toast.makeText(context, "Counter counts reset", Toast.LENGTH_SHORT).show()
+            SafePlatformActions.safeToast(context, "Counter counts reset")
         }
     }
 
@@ -102,9 +139,13 @@ fun CalculatorRoute(
         {
             val value = state.numericValue
             if (value != null) {
-                val whole = value.setScale(0, RoundingMode.HALF_UP).toBigInteger().abs()
-                onApplyToCounterTarget(whole)
-                Toast.makeText(context, "Applied as Counter target", Toast.LENGTH_SHORT).show()
+                val whole = runCatching {
+                    value.setScale(0, RoundingMode.HALF_UP).toBigInteger().abs()
+                }.getOrNull()
+                if (whole != null) {
+                    onApplyToCounterTarget(whole)
+                    SafePlatformActions.safeToast(context, "Applied as Counter target")
+                }
             }
         }
     }
