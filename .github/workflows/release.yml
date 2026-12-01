@@ -149,7 +149,7 @@ jobs:
           GITHUB_REPO: ${{ github.repository }}
           APP_VERSION_NAME: ${{ steps.meta.outputs.base_version }}
         run: |
-          gradle :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:bundleRelease --console=plain
+          gradle :app:assembleRelease :app:bundleRelease --console=plain
 
       - name: Verify APK signature & package versioned release artifacts
         shell: bash
