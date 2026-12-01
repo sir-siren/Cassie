@@ -84,5 +84,5 @@ android analyze real/caisse-v2.2.0-release.apk
 android analyze real/caisse-v2.2.0-release.aab
 
 # Inspect real-device cold startup timing via adb (on local workstation)
-adb shell am start-activity -W -n com.cashcounter.ledger/com.example.MainActivity
+adb shell am start-activity -W -n com.cashcounter.ledger/.MainActivity
 ```

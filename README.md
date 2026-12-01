@@ -91,23 +91,23 @@ Push a semantic version tag (for example `v2.4.1`) after adding `KEYSTORE_BASE64
 
 | Category             | Constant / Setting                        | Default Value                     | Location                                                                 |
 | :------------------- | :---------------------------------------- | :-------------------------------- | :----------------------------------------------------------------------- |
-| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `2.4.1` (`20401`) / API `24`–`36` | `app/build.gradle.kts`                                                   |
-| **Denominations**    | Notes (`₹500`–`₹10`) & Coins (`₹20`–`₹1`) | `6` notes, `5` coins              | `app/src/main/java/com/example/core/model/DomainModels.kt`               |
-| **Precision Engine** | Counter / Calculator math types           | `BigInteger` / `BigDecimal`       | `app/src/main/java/com/example/domain/`                                  |
-| **Typography**       | Bundled variable font family              | `Google Sans Flex` only           | `app/src/main/java/com/example/core/designsystem/Type.kt`                |
-| **History Paging**   | `PAGE_SIZE`                               | `50` slips per page               | `app/src/main/java/com/example/feature/history/HistoryViewModel.kt`      |
-| **Formatter Cache**  | Bounded LRU cache                         | `128` formatted entries           | `app/src/main/java/com/example/core/common/CurrencyFormatter.kt`         |
-| **Database Schema**  | Room + SQLCipher (`AppDatabase`)          | `version = 3` (`MIGRATION_2_3`)   | `app/src/main/java/com/example/core/database/AppDatabase.kt`             |
-| **Release Updater**  | Host allowlist + integrity check          | Official GitHub HTTPS + `SHA-256` | `app/src/main/java/com/example/data/update/GitHubAppUpdateRepository.kt` |
+| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `2.5.0` (`20500`) / API `24`–`36` | `app/build.gradle.kts`                                                               |
+| **Denominations**    | Notes (`₹500`–`₹10`) & Coins (`₹20`–`₹1`) | `6` notes, `5` coins              | `app/src/main/java/com/cashcounter/ledger/core/model/DomainModels.kt`                |
+| **Precision Engine** | Counter / Calculator math types           | `BigInteger` / `BigDecimal`       | `app/src/main/java/com/cashcounter/ledger/domain/`                                   |
+| **Typography**       | Bundled variable font family              | `Google Sans Flex` only           | `app/src/main/java/com/cashcounter/ledger/core/designsystem/Type.kt`                 |
+| **History Paging**   | `PAGE_SIZE`                               | `50` slips per page               | `app/src/main/java/com/cashcounter/ledger/feature/history/HistoryViewModel.kt`       |
+| **Formatter Cache**  | Bounded LRU cache                         | `128` formatted entries           | `app/src/main/java/com/cashcounter/ledger/core/common/CurrencyFormatter.kt`          |
+| **Database Schema**  | Room + SQLCipher (`AppDatabase`)          | `version = 3` (`MIGRATION_2_3`)   | `app/src/main/java/com/cashcounter/ledger/core/database/AppDatabase.kt`              |
+| **Release Updater**  | Host allowlist + integrity check          | Official GitHub HTTPS + `SHA-256` | `app/src/main/java/com/cashcounter/ledger/data/update/GitHubAppUpdateRepository.kt`  |
 
 ## 🔧 Customization
 
 If you want to tweak things yourself, here's where to look:
 
-- **Emerald theme palette, container swatches, and shapes:** `app/src/main/java/com/example/core/designsystem/`
-- **Typography scale & Google Sans Flex variation axes:** `app/src/main/java/com/example/core/designsystem/Type.kt`
-- **Denominations, shift tags, and amount-in-words languages:** `app/src/main/java/com/example/core/model/DomainModels.kt` & `domain/counter/math/NumberToWordsConverter.kt`
-- **Calculator engine & quick actions (`+18% GST`, rounding):** `app/src/main/java/com/example/domain/calculator/math/CalculatorEngine.kt`
+- **Pastel theme palette, container swatches, and shapes:** `app/src/main/java/com/cashcounter/ledger/core/designsystem/`
+- **Typography scale & Google Sans Flex variation axes:** `app/src/main/java/com/cashcounter/ledger/core/designsystem/Type.kt`
+- **Denominations, shift tags, and amount-in-words languages:** `app/src/main/java/com/cashcounter/ledger/core/model/DomainModels.kt` & `domain/counter/math/NumberToWordsConverter.kt`
+- **Calculator engine & quick actions (`+18% GST`, rounding):** `app/src/main/java/com/cashcounter/ledger/domain/calculator/math/CalculatorEngine.kt`
 - **Performance budgets, local dev, and CI release guide:** `docs/performance-budgets.md`, `docs/action_release.md`, & `DEVELOPMENT.md`
 
 ## 📄 License

@@ -1,0 +1,305 @@
+package com.cashcounter.ledger.feature.calculator
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.cashcounter.ledger.core.model.CalculationRecord
+import com.cashcounter.ledger.domain.calculator.math.CalculatorEngine
+import com.cashcounter.ledger.domain.calculator.repository.CalculatorHistoryRepository
+import com.cashcounter.ledger.domain.settings.repository.PreferencesRepository
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.math.RoundingMode
+
+class CalculatorViewModel(
+    private val historyRepository: CalculatorHistoryRepository,
+    preferencesRepository: PreferencesRepository,
+    private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
+) : ViewModel() {
+
+    private val draftFlow = MutableStateFlow(CalculatorDraft())
+
+    val uiState: StateFlow<CalculatorUiState> = combine(
+        preferencesRepository.settings,
+        historyRepository.observeRecent(limit = 50),
+        draftFlow,
+    ) { settings, history, draft ->
+        val evalInput = stripTrailingOperators(draft.expression)
+        val eval = if (evalInput.isEmpty()) {
+            CalculatorEngine.EvalResult.Empty
+        } else {
+            CalculatorEngine.evaluate(evalInput)
+        }
+
+        val numericValue = (eval as? CalculatorEngine.EvalResult.Value)?.number
+        val formattedResult = when {
+            draft.errorText != null -> draft.errorText
+            numericValue != null -> CalculatorEngine.formatResult(numericValue, useIndianGrouping = true)
+            draft.expression.isEmpty() -> "0"
+            else -> ""
+        }
+
+        val hasOperator = draft.expression.any { it in OPERATORS || it == '%' }
+        val livePreview = if (!draft.justEvaluated && hasOperator && numericValue != null) {
+            "= $formattedResult"
+        } else {
+            ""
+        }
+
+        CalculatorUiState(
+            settings = settings,
+            expression = draft.expression,
+            lastEvaluatedExpression = draft.lastEvaluatedExpression,
+            livePreview = livePreview,
+            displayResult = if (draft.justEvaluated && formattedResult.isNotEmpty()) {
+                formattedResult
+            } else if (draft.expression.isEmpty()) {
+                "0"
+            } else {
+                draft.expression
+            },
+            numericValue = numericValue,
+            errorText = draft.errorText,
+            history = history,
+        )
+    }
+        .flowOn(defaultDispatcher)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(30_000L),
+            initialValue = CalculatorUiState(),
+        )
+
+    fun loadAmountFromCounter(amount: java.math.BigInteger) {
+        draftFlow.value = CalculatorDraft(
+            expression = amount.abs().toString(),
+            lastEvaluatedExpression = "From Counter",
+            justEvaluated = true,
+            errorText = null,
+        )
+    }
+
+    fun onDigit(digit: String) {
+        draftFlow.update { draft ->
+            if (draft.expression.length >= MAX_EXPR_LENGTH && !draft.justEvaluated) return@update draft
+            val base = if (draft.justEvaluated || draft.errorText != null) "" else draft.expression
+            val next = if (base == "0" && digit != ".") {
+                if (digit == "00") "0" else digit
+            } else if (base.isEmpty() && digit == "00") {
+                "0"
+            } else {
+                base + digit
+            }
+            draft.copy(
+                expression = next,
+                lastEvaluatedExpression = if (draft.justEvaluated) "" else draft.lastEvaluatedExpression,
+                justEvaluated = false,
+                errorText = null,
+            )
+        }
+    }
+
+    fun onDecimal() {
+        draftFlow.update { draft ->
+            val base = if (draft.justEvaluated || draft.errorText != null) "" else draft.expression
+            val currentSegment = lastNumberSegment(base)
+            if (currentSegment.contains('.')) return@update draft
+            val next = if (currentSegment.isEmpty() || base.endsWith('%')) {
+                base + "0."
+            } else {
+                base + "."
+            }
+            draft.copy(
+                expression = next,
+                justEvaluated = false,
+                errorText = null,
+            )
+        }
+    }
+
+    fun onOperator(op: Char) {
+        draftFlow.update { draft ->
+            val base = if (draft.errorText != null) "" else draft.expression
+            if (base.isEmpty()) {
+                if (op == '−') {
+                    return@update draft.copy(expression = "−", justEvaluated = false, errorText = null)
+                }
+                return@update draft
+            }
+            if (base == "−") return@update draft
+            val last = base.last()
+            val next = if (last in OPERATORS) {
+                base.dropLast(1) + op
+            } else {
+                base + op
+            }
+            draft.copy(
+                expression = next,
+                justEvaluated = false,
+                errorText = null,
+            )
+        }
+    }
+
+    fun onPercent() {
+        draftFlow.update { draft ->
+            if (draft.expression.isEmpty() || draft.errorText != null) return@update draft
+            val last = draft.expression.last()
+            if (last in OPERATORS || last == '%' || last == '.') return@update draft
+            draft.copy(
+                expression = draft.expression + "%",
+                justEvaluated = false,
+                errorText = null,
+            )
+        }
+    }
+
+    private fun currentNumericValue(): BigDecimal? {
+        val evalInput = stripTrailingOperators(draftFlow.value.expression)
+        if (evalInput.isEmpty()) return null
+        return (CalculatorEngine.evaluate(evalInput) as? CalculatorEngine.EvalResult.Value)?.number
+    }
+
+    fun onQuickAddGst(gstPercent: Int = 18) {
+        val currentVal = currentNumericValue() ?: return
+        val basePlain = CalculatorEngine.formatPlainForReuse(currentVal)
+        val gstExpr = "$basePlain+$gstPercent%"
+        draftFlow.value = CalculatorDraft(
+            expression = gstExpr,
+            justEvaluated = false,
+            errorText = null,
+        )
+        onEquals()
+    }
+
+    fun onQuickRoundWhole() {
+        val currentVal = currentNumericValue() ?: return
+        val rounded = currentVal.setScale(0, RoundingMode.HALF_UP)
+        val plain = CalculatorEngine.formatPlainForReuse(rounded)
+        draftFlow.value = CalculatorDraft(
+            expression = plain,
+            lastEvaluatedExpression = "Rounded ₹",
+            justEvaluated = true,
+            errorText = null,
+        )
+    }
+
+    fun onBackspace() {
+        draftFlow.update { draft ->
+            if (draft.errorText != null || draft.justEvaluated) {
+                return@update CalculatorDraft()
+            }
+            if (draft.expression.isEmpty()) return@update draft
+            draft.copy(expression = draft.expression.dropLast(1))
+        }
+    }
+
+    fun onClearAll() {
+        draftFlow.value = CalculatorDraft()
+    }
+
+    fun onEquals() {
+        val current = draftFlow.value
+        val raw = current.expression.trim()
+        if (raw.isEmpty()) return
+
+        val evalInput = stripTrailingOperators(raw)
+        if (evalInput.isEmpty()) return
+
+        when (val result = CalculatorEngine.evaluate(evalInput)) {
+            is CalculatorEngine.EvalResult.Value -> {
+                val plain = CalculatorEngine.formatPlainForReuse(result.number)
+                val formatted = CalculatorEngine.formatResult(result.number, useIndianGrouping = true)
+                val hadCalculation = evalInput.any { it in OPERATORS || it == '%' }
+
+                draftFlow.value = CalculatorDraft(
+                    expression = plain,
+                    lastEvaluatedExpression = if (hadCalculation) "$evalInput =" else "",
+                    justEvaluated = true,
+                    errorText = null,
+                )
+
+                if (hadCalculation) {
+                    viewModelScope.launch {
+                        historyRepository.save(
+                            CalculationRecord(
+                                expression = evalInput,
+                                result = formatted,
+                                timestamp = System.currentTimeMillis(),
+                            ),
+                        )
+                    }
+                }
+            }
+            CalculatorEngine.EvalResult.Error -> {
+                draftFlow.update {
+                    it.copy(
+                        errorText = "Cannot divide by 0",
+                        justEvaluated = false,
+                    )
+                }
+            }
+            CalculatorEngine.EvalResult.Empty -> Unit
+        }
+    }
+
+    fun reuseHistoryItem(record: CalculationRecord) {
+        val cleaned = record.result.replace(",", "")
+        draftFlow.value = CalculatorDraft(
+            expression = cleaned,
+            lastEvaluatedExpression = "${record.expression} =",
+            justEvaluated = true,
+            errorText = null,
+        )
+    }
+
+    fun deleteHistoryItem(id: Long) {
+        viewModelScope.launch { historyRepository.delete(id) }
+    }
+
+    fun clearHistory() {
+        viewModelScope.launch { historyRepository.clearAll() }
+    }
+
+    suspend fun getAllHistoryForPdf(): List<CalculationRecord> =
+        historyRepository.getAllSnapshot()
+
+    private fun stripTrailingOperators(expr: String): String {
+        var end = expr.length
+        while (end > 0 && (expr[end - 1] in OPERATORS || expr[end - 1] == '.')) {
+            end--
+        }
+        return expr.substring(0, end)
+    }
+
+    private fun lastNumberSegment(expr: String): String {
+        var idx = expr.length - 1
+        while (idx >= 0 && expr[idx] !in OPERATORS) {
+            idx--
+        }
+        return expr.substring(idx + 1)
+    }
+
+    class Factory(
+        private val historyRepository: CalculatorHistoryRepository,
+        private val preferencesRepository: PreferencesRepository,
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            CalculatorViewModel(historyRepository, preferencesRepository) as T
+    }
+
+    companion object {
+        private const val MAX_EXPR_LENGTH = 48
+        private val OPERATORS = charArrayOf('+', '−', '-', '×', '*', '÷', '/')
+    }
+}

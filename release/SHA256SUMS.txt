@@ -1,1 +1,2 @@
-25b37c51610fe6f9553145dd4b478e5475e229c64ff2cd181397f708fc3ed37e  caisse-v2.4.1-release.apk
+e18a24c85d09abe8bdf18dd5b345e0cc900ff4fadfedfe7e8e072e3b3be6f361  caisse-v2.5.0-release.apk
+1f652db7358fc37e5705e0406d7d104c51942879cfd458dafe818ea402b7138f  caisse-v2.5.0-release.zip

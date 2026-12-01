@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.MyApplication" parent="android:Theme.DeviceDefault.NoActionBar">
-        <item name="android:windowBackground">#F3FCF1</item>
+    <style name="Theme.Caisse" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">#F6F7F9</item>
     </style>
 </resources>

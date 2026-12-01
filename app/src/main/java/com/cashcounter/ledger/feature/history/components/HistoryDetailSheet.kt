@@ -1,0 +1,346 @@
+package com.cashcounter.ledger.feature.history.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.cashcounter.ledger.core.common.CurrencyFormatter
+import com.cashcounter.ledger.core.common.DateFormatter
+import com.cashcounter.ledger.core.designsystem.ConnectedActionItem
+import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedActionBar
+import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
+import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.designsystem.GoogleSansFlexNumeric
+import com.cashcounter.ledger.core.designsystem.HapticStyle
+import com.cashcounter.ledger.core.model.CashCountRecord
+import com.cashcounter.ledger.core.model.CashFlowType
+import com.cashcounter.ledger.core.model.Currencies
+import com.cashcounter.ledger.core.model.WordsLanguage
+import com.cashcounter.ledger.core.ui.AutoSizeAmountText
+import com.cashcounter.ledger.core.ui.denominationAccentColor
+import com.cashcounter.ledger.domain.counter.math.NumberToWordsConverter
+import java.math.BigInteger
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HistoryDetailSheet(
+    record: CashCountRecord,
+    wordsLanguage: WordsLanguage,
+    onDismiss: () -> Unit,
+    onReload: () -> Unit,
+    onCopy: () -> Unit,
+    onShare: () -> Unit,
+    onExportPdf: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
+    ) {
+        HistoryDetailContent(
+            record = record,
+            wordsLanguage = wordsLanguage,
+            onReload = onReload,
+            onCopy = onCopy,
+            onShare = onShare,
+            onExportPdf = onExportPdf,
+            onDelete = onDelete,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 4.dp),
+        )
+    }
+}
+
+/**
+ * Ergonomic slip detail content:
+ * - Glanceable top pastel Hero Total card with pieces badge & amount in words.
+ * - Color-coded 8dp denomination breakdown matching Counter pills.
+ * - Bottom thumb-zone action dock: Load in Counter + connected Copy/Share/PDF bar + intentional Delete button.
+ */
+@Composable
+fun HistoryDetailContent(
+    record: CashCountRecord,
+    wordsLanguage: WordsLanguage,
+    onReload: () -> Unit,
+    onCopy: () -> Unit,
+    onShare: () -> Unit,
+    onExportPdf: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val currency = Currencies.INR
+    val palette = ExpressiveTheme.palette
+    val cs = MaterialTheme.colorScheme
+    val activeDenoms = remember(record.id, record.counts) {
+        currency.denominations.mapNotNull { spec ->
+            val qty = record.counts[spec.id] ?: BigInteger.ZERO
+            if (qty.signum() > 0) spec to qty else null
+        }
+    }
+    val (flowBg, flowFg) = when (record.flowType) {
+        CashFlowType.CASH_IN -> palette.creditContainer to palette.onCreditContainer
+        CashFlowType.CASH_OUT -> palette.debitContainer to palette.onDebitContainer
+        CashFlowType.COUNT_ONLY -> cs.surfaceContainerHigh to cs.onSurfaceVariant
+    }
+
+    Column(
+        modifier = modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // Title & Metadata Tags
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Surface(shape = RoundedCornerShape(8.dp), color = flowBg) {
+                    Text(
+                        text = record.flowType.label,
+                        style = ExpressiveTheme.typography.labelSmallEmphasized,
+                        color = flowFg,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                    )
+                }
+                if (record.shiftTag.isNotBlank()) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = cs.tertiaryContainer) {
+                        Text(
+                            text = record.shiftTag,
+                            style = ExpressiveTheme.typography.labelSmallEmphasized,
+                            color = cs.onTertiaryContainer,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = DateFormatter.formatDateTime(record.timestamp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = record.partyName.ifBlank { "Caisse Cash Slip" },
+                style = ExpressiveTheme.typography.editorialHeadline,
+                color = cs.onSurface,
+            )
+            if (record.remark.isNotBlank()) {
+                Text(
+                    text = record.remark,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+        }
+
+        // Glanceable Pastel Total Hero Summary
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = palette.heroCardBg,
+            border = BorderStroke(1.dp, cs.primary.copy(alpha = if (palette.isDark) 0.28f else 0.20f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    AutoSizeAmountText(
+                        text = CurrencyFormatter.formatWhole(record.grandTotal, currency),
+                        color = palette.heroAmountColor,
+                        maxFontSize = 28.sp,
+                        minFontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 2,
+                        style = ExpressiveTheme.typography.numericHeadline,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = palette.heroPillBg,
+                        border = BorderStroke(1.dp, palette.heroCardFg.copy(alpha = 0.14f)),
+                    ) {
+                        Text(
+                            text = "${CurrencyFormatter.formatDigits(record.totalPieces, true)} PCS",
+                            style = ExpressiveTheme.typography.labelSmallEmphasized,
+                            color = palette.heroPillFg,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = NumberToWordsConverter.convert(record.grandTotal, currency, wordsLanguage),
+                    style = ExpressiveTheme.typography.editorialSubtitleItalic.copy(fontSize = 12.5.sp),
+                    color = palette.heroCardFg.copy(alpha = 0.88f),
+                )
+            }
+        }
+
+        // Visual Denomination Breakdown Card
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = cs.surfaceContainerLowest,
+            border = BorderStroke(1.dp, palette.border),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "DENOMINATION BREAKDOWN",
+                    style = ExpressiveTheme.typography.labelSmallEmphasized,
+                    color = cs.onSurfaceVariant,
+                )
+                activeDenoms.forEachIndexed { idx, (spec, qty) ->
+                    val subtotal = BigInteger.valueOf(spec.value).multiply(qty)
+                    val accent = denominationAccentColor(spec.value, spec.isCoin)
+                    if (idx > 0) {
+                        HorizontalDivider(color = palette.border.copy(alpha = 0.45f))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = accent,
+                            modifier = Modifier.defaultMinSize(minWidth = 64.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "${currency.symbol}${spec.label}",
+                                    style = ExpressiveTheme.typography.labelMediumEmphasized,
+                                    color = Color.White,
+                                )
+                            }
+                        }
+                        Text(
+                            text = "× ${CurrencyFormatter.formatDigits(qty, true)}",
+                            style = ExpressiveTheme.typography.numericBody.copy(fontFamily = GoogleSansFlexNumeric),
+                            color = cs.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        AutoSizeAmountText(
+                            text = CurrencyFormatter.formatWhole(subtotal, currency),
+                            color = cs.onSurface,
+                            maxFontSize = 15.sp,
+                            minFontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            textAlign = TextAlign.End,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Thumb-Zone Action Dock
+        ExpressiveMorphButton(
+            onClick = onReload,
+            hapticStyle = HapticStyle.CONFIRM,
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("history_reload_button"),
+        ) {
+            Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Load in Counter", style = ExpressiveTheme.typography.titleSmallEmphasized)
+        }
+
+        ExpressiveConnectedActionBar(
+            items = listOf(
+                ConnectedActionItem(
+                    label = "Copy",
+                    icon = Icons.Filled.ContentCopy,
+                    containerColor = cs.secondaryContainer,
+                    contentColor = cs.onSecondaryContainer,
+                    onClick = onCopy,
+                ),
+                ConnectedActionItem(
+                    label = "Share",
+                    icon = Icons.Filled.Share,
+                    containerColor = cs.tertiaryContainer,
+                    contentColor = cs.onTertiaryContainer,
+                    onClick = onShare,
+                ),
+                ConnectedActionItem(
+                    label = "PDF",
+                    icon = Icons.Filled.PictureAsPdf,
+                    containerColor = cs.primaryContainer,
+                    contentColor = cs.onPrimaryContainer,
+                    testTag = "history_detail_pdf_button",
+                    onClick = onExportPdf,
+                ),
+            ),
+        )
+
+        ExpressiveMorphButton(
+            onClick = onDelete,
+            containerColor = palette.debitContainer,
+            contentColor = palette.onDebitContainer,
+            hapticStyle = HapticStyle.HEAVY_CLEAR,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("history_delete_button"),
+        ) {
+            Icon(Icons.Filled.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Delete Slip", style = ExpressiveTheme.typography.labelLargeEmphasized)
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+    }
+}

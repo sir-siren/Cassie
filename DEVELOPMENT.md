@@ -258,4 +258,4 @@ Caisse includes two ready-to-use GitHub Actions workflows (`.github/workflows/ci
 
 - **`No value has been specified for property 'signingConfig.storePassword'`**: Export `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD` before running `assembleRelease` / `bundleRelease`.
 - **SQLCipher native library crashes on release build**: Ensure `app/proguard-rules.pro` keeps `net.zetetic.**` and `androidx.room.**` classes intact.
-- **Database schema changes**: Never bump `AppDatabase` version without adding an explicit `Migration` object in `core/database/AppDatabase.kt` and a corresponding migration preservation test in `app/src/test/java/com/example/data/CaisseViewModelAndDbTest.kt`.
+- **Database schema changes**: Never bump `AppDatabase` version without adding an explicit `Migration` object in `core/database/AppDatabase.kt` and a corresponding migration preservation test in `app/src/test/java/com/cashcounter/ledger/data/CaisseViewModelAndDbTest.kt`.

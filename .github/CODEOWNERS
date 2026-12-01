@@ -10,8 +10,8 @@
 /mise.toml @sir-siren
 
 # Security, local database migrations, and in-app updater
-/app/src/main/java/com/example/core/security/ @sir-siren
-/app/src/main/java/com/example/core/database/ @sir-siren
-/app/src/main/java/com/example/core/update/ @sir-siren
-/app/src/main/java/com/example/data/update/ @sir-siren
-/app/src/main/java/com/example/domain/update/ @sir-siren
+/app/src/main/java/com/cashcounter/ledger/core/security/ @sir-siren
+/app/src/main/java/com/cashcounter/ledger/core/database/ @sir-siren
+/app/src/main/java/com/cashcounter/ledger/core/update/ @sir-siren
+/app/src/main/java/com/cashcounter/ledger/data/update/ @sir-siren
+/app/src/main/java/com/cashcounter/ledger/domain/update/ @sir-siren

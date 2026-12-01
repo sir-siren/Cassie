@@ -1,0 +1,59 @@
+package com.cashcounter.ledger.di
+
+import android.content.Context
+import com.cashcounter.ledger.core.database.AppDatabase
+import com.cashcounter.ledger.core.datastore.PreferencesStore
+import com.cashcounter.ledger.core.security.CryptoVault
+import com.cashcounter.ledger.data.calculator.RoomCalculatorHistoryRepository
+import com.cashcounter.ledger.data.counter.RoomCashCountRepository
+import com.cashcounter.ledger.data.settings.DataStorePreferencesRepository
+import com.cashcounter.ledger.data.update.GitHubAppUpdateRepository
+import com.cashcounter.ledger.domain.calculator.repository.CalculatorHistoryRepository
+import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
+import com.cashcounter.ledger.domain.settings.repository.PreferencesRepository
+import com.cashcounter.ledger.domain.update.repository.AppUpdateRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Lightweight, zero-reflection dependency container engineered for fast cold start.
+ * Owned by [com.cashcounter.ledger.CaisseApplication] so handles survive Activity recreation.
+ * Neither SQLCipher nor AndroidKeyStore is touched on the main thread during startup.
+ */
+class AppContainer(context: Context) {
+    private val appContext = context.applicationContext
+
+    val cryptoVault: CryptoVault by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        CryptoVault(appContext)
+    }
+
+    val database: AppDatabase by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        AppDatabase.getInstance(appContext, cryptoVault)
+    }
+
+    private val preferencesStore: PreferencesStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        PreferencesStore(context = appContext, ioDispatcher = Dispatchers.IO) { cryptoVault }
+    }
+
+    val cashCountRepository: CashCountRepository by lazy(LazyThreadSafetyMode.NONE) {
+        RoomCashCountRepository(ioDispatcher = Dispatchers.IO) { database }
+    }
+
+    val calculatorHistoryRepository: CalculatorHistoryRepository by lazy(LazyThreadSafetyMode.NONE) {
+        RoomCalculatorHistoryRepository(ioDispatcher = Dispatchers.IO) { database }
+    }
+
+    val preferencesRepository: PreferencesRepository by lazy(LazyThreadSafetyMode.NONE) {
+        DataStorePreferencesRepository(preferencesStore)
+    }
+
+    val appUpdateRepository: AppUpdateRepository by lazy(LazyThreadSafetyMode.NONE) {
+        GitHubAppUpdateRepository(context = appContext, ioDispatcher = Dispatchers.IO)
+    }
+
+    suspend fun wipeAllEncryptedData() = withContext(Dispatchers.IO) {
+        cashCountRepository.clearAll()
+        calculatorHistoryRepository.clearAll()
+        preferencesRepository.clearDraft()
+    }
+}
