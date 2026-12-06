@@ -33,12 +33,12 @@ Caisse is a fast, private Android cash register and denomination counter built f
 
 ## ✨ Features
 
-- **Unlimited cash counting with separated notes & coins.** Dedicated color-coded containers for INR notes (`₹500`–`₹10`) and metallic coins (`₹20`–`₹1`), backed by arbitrary-precision `BigInteger` math, bundle step presets (`+1`, `+10`, `+50`, `+100`), press-and-hold repeat steppers, and auto-sizing totals that never truncate.
+- **Unlimited cash counting with separated notes & coins.** Dedicated botanical green & sand containers for INR notes (`₹500`–`₹10`) and metallic coins (`₹20`–`₹1`), backed by arbitrary-precision `BigInteger` math, bundle step presets (`+1`, `+10`, `+50`, `+100`), press-and-hold repeat steppers with system-respectful haptics, and auto-sizing totals that never truncate.
 - **Instant till reconciliation.** Enter an expected POS or shift target directly on the live hero card to see an immediate **Exact Match**, **Excess**, or **Shortage** variance banner — or send a calculated total straight from the Calculator via **Set Target**.
 - **Amount in words in 5 formats.** Converts live totals into Indian English (Lakhs & Crores), International English, Hindi (`हिन्दी`), Malayalam (`മലയാളം`), and Tamil (`தமிழ்`).
 - **Decimal-exact business calculator.** Powered by `BigDecimal` with smart percentage arithmetic (`1000+18% = 1180`), one-tap `+18% GST`, `Round ₹`, a persistent calculation tape, and multi-page A4 PDF export.
-- **Fast local history & grouped exports.** Filter saved cash slips across **Today**, **7 Days**, and **30 Days** windows, search by party, remark, or shift tag, reload any slip into the counter, or export **Cash PDF**, **Cash CSV**, and **Calc PDF** from a single connected button group in Settings.
-- **Private by design with in-place updates.** Optional Biometric / PIN App Lock, `FLAG_SECURE` Privacy Screen, clean Google Sans Flex typography across Light & Dark themes, adaptive tablet/foldable layouts, and a built-in **Check for Updates** flow that verifies SHA-256 checksums before updating in place.
+- **Fast local history, staged exports & atomic `.caisse` backups.** Filter saved cash slips across **Today**, **7 Days**, and **30 Days** windows, search by party, remark, or shift tag, reload any slip into the counter, export **Cash PDF**, **Cash CSV**, and **Calc PDF** via staged zero-permission SAF writes, and create or restore SHA-256-verified `.caisse` schema v2 backups (with backward compatibility for v1 files, preview confirmation, and transactional Room rollback).
+- **Green Material 3 Expressive UI & private by design.** Crisp `8dp` / `4dp` corner geometry on an `8dp` spacing grid across Light and Dark themes, locally bundled `Google Sans Flex` typography, adaptive tablet/foldable layouts, optional Biometric / PIN App Lock, `FLAG_SECURE` Privacy Screen, and one-tap **Check for Updates** via GitHub Releases with SHA-256 verification.
 
 ## 🚀 Usage
 
@@ -75,7 +75,7 @@ mise run package
 
 ### 5. Automated GitHub Releases
 
-Push a semantic version tag (for example `v2.4.1`) after adding `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's GitHub Actions secrets. See **[docs/action_release.md](docs/action_release.md)** for the full step-by-step GitHub Actions release & in-app update setup guide, and **[DEVELOPMENT.md](DEVELOPMENT.md)** for local Android CLI development.
+Push a semantic version tag (for example `v2.7.0`) after adding `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's GitHub Actions secrets. See **[docs/action_release.md](docs/action_release.md)** for the full step-by-step GitHub Actions release & in-app update setup guide, and **[DEVELOPMENT.md](DEVELOPMENT.md)** for local Android CLI development.
 
 ## 📱 Navigation & Quick Controls
 
@@ -91,24 +91,25 @@ Push a semantic version tag (for example `v2.4.1`) after adding `KEYSTORE_BASE64
 
 | Category             | Constant / Setting                        | Default Value                     | Location                                                                 |
 | :------------------- | :---------------------------------------- | :-------------------------------- | :----------------------------------------------------------------------- |
-| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `2.6.0` (`20600`) / API `24`–`36` | `app/build.gradle.kts`                                                               |
+| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `2.7.0` (`20700`) / API `24`–`36` | `app/build.gradle.kts`                                                               |
 | **Denominations**    | Notes (`₹500`–`₹10`) & Coins (`₹20`–`₹1`) | `6` notes, `5` coins              | `app/src/main/java/com/cashcounter/ledger/core/model/DomainModels.kt`                |
 | **Precision Engine** | Counter / Calculator math types           | `BigInteger` / `BigDecimal`       | `app/src/main/java/com/cashcounter/ledger/domain/`                                   |
 | **Typography**       | Bundled variable font family              | `Google Sans Flex` only           | `app/src/main/java/com/cashcounter/ledger/core/designsystem/Type.kt`                 |
 | **History Paging**   | `PAGE_SIZE`                               | `50` slips per page               | `app/src/main/java/com/cashcounter/ledger/feature/history/HistoryViewModel.kt`       |
 | **Formatter Cache**  | Bounded LRU cache                         | `128` formatted entries           | `app/src/main/java/com/cashcounter/ledger/core/common/CurrencyFormatter.kt`          |
 | **Database Schema**  | Room + SQLCipher (`AppDatabase`)          | `version = 3` (`MIGRATION_2_3`)   | `app/src/main/java/com/cashcounter/ledger/core/database/AppDatabase.kt`              |
+| **Backup Format**    | `.caisse` JSON + SHA-256 integrity        | Schema `v2` (`v1` compatible)     | `app/src/main/java/com/cashcounter/ledger/domain/settings/backup/BackupCodec.kt`     |
 | **Release Updater**  | Host allowlist + integrity check          | Official GitHub HTTPS + `SHA-256` | `app/src/main/java/com/cashcounter/ledger/data/update/GitHubAppUpdateRepository.kt`  |
 
 ## 🔧 Customization
 
 If you want to tweak things yourself, here's where to look:
 
-- **Pastel theme palette, container swatches, and shapes:** `app/src/main/java/com/cashcounter/ledger/core/designsystem/`
+- **Green Material 3 Expressive palette, container swatches, and `8dp`/`4dp` shapes:** `app/src/main/java/com/cashcounter/ledger/core/designsystem/`
 - **Typography scale & Google Sans Flex variation axes:** `app/src/main/java/com/cashcounter/ledger/core/designsystem/Type.kt`
 - **Denominations, shift tags, and amount-in-words languages:** `app/src/main/java/com/cashcounter/ledger/core/model/DomainModels.kt` & `domain/counter/math/NumberToWordsConverter.kt`
 - **Calculator engine & quick actions (`+18% GST`, rounding):** `app/src/main/java/com/cashcounter/ledger/domain/calculator/math/CalculatorEngine.kt`
-- **Performance budgets, local dev, and CI release guide:** `docs/performance-budgets.md`, `docs/action_release.md`, & `DEVELOPMENT.md`
+- **Performance budgets, font licenses, local dev, and CI release guide:** `docs/performance-budgets.md`, `docs/font-licenses.md`, `docs/action_release.md`, & `DEVELOPMENT.md`
 
 ## 📄 License
 

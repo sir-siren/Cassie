@@ -1,6 +1,6 @@
 # Developing & Building Caisse
 
-This guide provides exact, step-by-step instructions for setting up a local development environment, running and inspecting **Caisse** (`v2.4.1`) with the official **[Android CLI](https://developer.android.com/tools/agents/android-cli)**, executing all automated checks, and producing signed, R8-minified production APK and AAB releases.
+This guide provides exact, step-by-step instructions for setting up a local development environment, running and inspecting **Caisse** (`v2.7.0`) with the official **[Android CLI](https://developer.android.com/tools/agents/android-cli)**, executing all automated checks, and producing signed, R8-minified production APK and AAB releases.
 
 ---
 
@@ -105,7 +105,7 @@ android docs search "Baseline Profiles Jetpack Compose"
 Run these checks before every commit or release candidate. All tests run on the local JVM (via JUnit 4 + Robolectric SDK 36) without requiring a physical device:
 
 ```bash
-# 1. Run all domain, Room migration (v2 -> v3), ViewModel, and Compose E2E tests
+# 1. Run all domain, haptics policy, backup v2/v1 compat, Room atomic restore, migration (v2 -> v3), ViewModel, and Compose E2E tests
 mise run test
 # (equivalent to: gradle :app:testDebugUnitTest --console=plain)
 
@@ -116,6 +116,8 @@ mise run lint
 # 3. Run the combined check pipeline (test + lint + debug APK build)
 mise run check
 ```
+
+Formatting conventions (UTF-8, LF line endings, 4-space Kotlin/XML indentation, trailing newline) are enforced via `.editorconfig`.
 
 Inspect detailed reports after running:
 
@@ -133,8 +135,8 @@ To validate real-world performance against `docs/performance-budgets.md`:
 android profiler
 
 # Analyze APK / AAB download size, DEX methods, and resource footprint
-android analyze release/caisse-v2.4.1-release.apk
-android analyze release/caisse-v2.4.1-release.aab
+android analyze release/caisse-v2.7.0-release.apk
+android analyze release/caisse-v2.7.0-release.aab
 ```
 
 > **Note:** Always profile **release** or **benchmark** builds (`isMinifyEnabled = true`, Baseline Profiles installed via `profileinstaller`) on a real device — never extrapolate release frame times from a debug build.
@@ -199,10 +201,10 @@ gradle :app:assembleRelease :app:bundleRelease --console=plain
 
 # 3. Package versioned release artifacts into ./release/
 mkdir -p release
-cp -f app/build/outputs/apk/release/app-release.apk release/caisse-v2.4.1-release.apk
-cp -f app/build/outputs/bundle/release/app-release.aab release/caisse-v2.4.1-release.aab
-cp -f app/build/outputs/mapping/release/mapping.txt release/caisse-v2.4.1-mapping.txt
-(cd release && sha256sum caisse-v2.4.1-release.apk caisse-v2.4.1-release.aab caisse-v2.4.1-mapping.txt > SHA256SUMS.txt)
+cp -f app/build/outputs/apk/release/app-release.apk release/caisse-v2.7.0-release.apk
+cp -f app/build/outputs/bundle/release/app-release.aab release/caisse-v2.7.0-release.aab
+cp -f app/build/outputs/mapping/release/mapping.txt release/caisse-v2.7.0-mapping.txt
+(cd release && sha256sum caisse-v2.7.0-release.apk caisse-v2.7.0-release.aab caisse-v2.7.0-mapping.txt > SHA256SUMS.txt)
 ```
 
 ### Step 5: Verify Production Output & Signature
@@ -212,7 +214,7 @@ cp -f app/build/outputs/mapping/release/mapping.txt release/caisse-v2.4.1-mappin
 (cd release && sha256sum -c SHA256SUMS.txt)
 
 # Verify APK signature (requires Android SDK build-tools on PATH)
-apksigner verify --verbose --print-certs release/caisse-v2.4.1-release.apk
+apksigner verify --verbose --print-certs release/caisse-v2.7.0-release.apk
 
 # Analyze binary sizes & DEX count with Android CLI
 mise run android-analyze
@@ -222,9 +224,9 @@ mise run android-analyze
 
 | Artifact                            | Purpose                                                                       |
 | :---------------------------------- | :---------------------------------------------------------------------------- |
-| `release/caisse-v2.4.1-release.apk` | Signed, R8-minified universal release APK for direct sideloading / QA         |
-| `release/caisse-v2.4.1-release.aab` | Signed Android App Bundle for Google Play Console upload                      |
-| `release/caisse-v2.4.1-mapping.txt` | R8 deobfuscation mapping file — upload to Play Console for crash stack traces |
+| `release/caisse-v2.7.0-release.apk` | Signed, R8-minified universal release APK for direct sideloading / QA         |
+| `release/caisse-v2.7.0-release.aab` | Signed Android App Bundle for Google Play Console upload                      |
+| `release/caisse-v2.7.0-mapping.txt` | R8 deobfuscation mapping file — upload to Play Console for crash stack traces |
 | `release/SHA256SUMS.txt`            | SHA-256 integrity digests for release verification                            |
 
 ---
@@ -246,8 +248,8 @@ Caisse includes two ready-to-use GitHub Actions workflows (`.github/workflows/ci
     - `KEY_PASSWORD`: your key password (alias `upload`)
 3. **Publish a new version:** bump `versionCode` + `versionName` in `app/build.gradle.kts`, push to `main`, and push a matching SemVer tag:
     ```bash
-    git tag v2.4.1
-    git push origin v2.4.1
+    git tag v2.7.0
+    git push origin v2.7.0
     ```
 4. GitHub Actions automatically runs all tests & Android Lint, signs the release APK and AAB with your permanent keystore, bakes `BuildConfig.GITHUB_REPO` (`owner/repo`) into the APK, generates `SHA256SUMS.txt`, and publishes the GitHub Release.
 5. On any phone with a GitHub-Actions-signed Caisse APK installed, open **Settings → App Updates → Check for Updates** to download, SHA-256-verify, and install the newer version right over the existing app!

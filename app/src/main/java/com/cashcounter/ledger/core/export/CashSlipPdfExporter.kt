@@ -203,9 +203,11 @@ object CashSlipPdfExporter {
         val paints = SlipPaints()
         val currency = Currencies.INR
         val document = PdfDocument()
+        var activePage: PdfDocument.Page? = null
         try {
             val pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, 1).create()
             val page = document.startPage(pageInfo)
+            activePage = page
             val canvas = page.canvas
 
             drawHeader(
@@ -275,9 +277,11 @@ object CashSlipPdfExporter {
 
             drawFooter(canvas, paints, "Generated $generatedLabel", 1, 1)
             document.finishPage(page)
+            activePage = null
             document.writeTo(outputStream)
             outputStream.flush()
         } finally {
+            activePage?.let { runCatching { document.finishPage(it) } }
             runCatching { document.close() }
         }
     }
@@ -292,11 +296,13 @@ object CashSlipPdfExporter {
         val paints = SlipPaints()
         val currency = Currencies.INR
         val document = PdfDocument()
+        var activePage: PdfDocument.Page? = null
         val totalPages = pages.size.coerceAtLeast(1)
         try {
             pages.forEachIndexed { pageIndex, pageRecords ->
                 val pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageIndex + 1).create()
                 val page = document.startPage(pageInfo)
+                activePage = page
                 val canvas = page.canvas
 
                 drawHeader(
@@ -346,10 +352,12 @@ object CashSlipPdfExporter {
 
                 drawFooter(canvas, paints, "Caisse • Cash Register Report", pageIndex + 1, totalPages)
                 document.finishPage(page)
+                activePage = null
             }
             document.writeTo(outputStream)
             outputStream.flush()
         } finally {
+            activePage?.let { runCatching { document.finishPage(it) } }
             runCatching { document.close() }
         }
     }

@@ -39,7 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 
-private val NavTabClipShape = RoundedCornerShape(16.dp)
+private val NavTabClipShape = RoundedCornerShape(8.dp)
 
 /**
  * Editorial bottom navigation bar with pill active indicator,
@@ -81,17 +81,17 @@ fun CaisseNavigationBar(
                     val isSelected = activeTab == dest
                     val interactionSource = remember { MutableInteractionSource() }
                     val indicatorBg by animateColorAsState(
-                        targetValue = if (isSelected) cs.primary else Color.Transparent,
+                        targetValue = if (isSelected) cs.primaryContainer else Color.Transparent,
                         animationSpec = motion.fastEffectsSpec(),
                         label = "nav_indicator_${dest.name}",
                     )
                     val iconTint by animateColorAsState(
-                        targetValue = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
+                        targetValue = if (isSelected) cs.onPrimaryContainer else cs.onSurfaceVariant,
                         animationSpec = motion.fastEffectsSpec(),
                         label = "nav_icon_${dest.name}",
                     )
                     val labelColor by animateColorAsState(
-                        targetValue = if (isSelected) cs.onSurface else cs.onSurfaceVariant,
+                        targetValue = if (isSelected) cs.primary else cs.onSurfaceVariant,
                         animationSpec = motion.fastEffectsSpec(),
                         label = "nav_label_${dest.name}",
                     )
@@ -117,7 +117,7 @@ fun CaisseNavigationBar(
                             modifier = Modifier
                                 .size(width = 62.dp, height = 32.dp)
                                 .drawWithCache {
-                                    val pillCorner = CornerRadius(size.height * 0.5f)
+                                    val pillCorner = CornerRadius(8.dp.toPx(), 8.dp.toPx())
                                     onDrawBehind {
                                         if (indicatorBg.alpha > 0f) {
                                             drawRoundRect(color = indicatorBg, cornerRadius = pillCorner)

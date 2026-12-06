@@ -153,8 +153,13 @@ class AtomicRestoreAndSafeExportTest {
 
     @Test
     fun atomicRestore_rollsBackCompletelyWhenExecutorFailsMidTransaction() = runBlocking {
-        val failingExecutor = BackupRestoreExecutor { _, _ ->
-            throw IOException("Simulated disk full during Room transaction")
+        val failingExecutor = object : BackupRestoreExecutor {
+            override suspend fun insertAtomically(
+                cashSlips: List<CashCountRecord>,
+                calculations: List<CalculationRecord>,
+            ) {
+                throw IOException("Simulated disk full during Room transaction")
+            }
         }
         val settingsVm = SettingsViewModel(
             preferencesRepository = prefsRepo,
@@ -253,7 +258,7 @@ class AtomicRestoreAndSafeExportTest {
     }
 
     @Test
-    fun safeWriteStagedToUri_cleansTempFileOnSuccessAndFailureAndFailsOnUnwritableUri() = runBlocking {
+    fun safeWriteStagedToUri_cleansTempFileOnSuccessAndFailureAndFailsOnUnwritableUri(): Unit = runBlocking {
         val outFile = File(context.cacheDir, "staged_export_target.pdf")
         outFile.delete()
         val fileUri = Uri.fromFile(outFile)
@@ -337,7 +342,7 @@ class AtomicRestoreAndSafeExportTest {
 
         val t3 = System.nanoTime()
         val pdfBytes = ByteArrayOutputStream().use { out ->
-            val exported = CashSlipPdfExporter.exportHistoryToPdf(slips.take(100), WordsLanguage.EN_IN, out)
+            val exported = CashSlipPdfExporter.exportRegisterReportToPdf(slips.take(100), out)
             assertEquals(100, exported)
             out.toByteArray()
         }

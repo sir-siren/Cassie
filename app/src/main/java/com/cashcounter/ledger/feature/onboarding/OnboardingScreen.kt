@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -63,13 +62,15 @@ import com.cashcounter.ledger.core.ui.LedgerCard
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import kotlinx.coroutines.launch
 
-private val HeroCardShape = RoundedCornerShape(28.dp)
-private val FeatureCardShape = RoundedCornerShape(22.dp)
-private val IconBadgeShape = RoundedCornerShape(16.dp)
+private val HeroCardShape = RoundedCornerShape(8.dp)
+private val FeatureCardShape = RoundedCornerShape(8.dp)
+private val IconBadgeShape = RoundedCornerShape(4.dp)
+private val BrandChipShape = RoundedCornerShape(8.dp)
+private val IndicatorBarShape = RoundedCornerShape(4.dp)
 
 /**
- * Clean, Material 3 Expressive onboarding flow for Caisse.
- * Vibrant pastel color-blocked cards and scalloped cookie emblems covering cash counting,
+ * Clean, Green Material 3 Expressive onboarding flow for Caisse.
+ * Crisp 8dp/4dp botanical cards and emblems covering cash counting,
  * offline privacy, and theme/language setup.
  */
 @Composable
@@ -97,7 +98,7 @@ fun OnboardingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // Top bar with crisp brand mark + Skip
@@ -109,7 +110,7 @@ fun OnboardingScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Surface(
-                    shape = CircleShape,
+                    shape = BrandChipShape,
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                 ) {
@@ -189,7 +190,7 @@ fun OnboardingScreen(
                         label = "onboard_dot_c_$idx",
                     )
                     Surface(
-                        shape = CircleShape,
+                        shape = IndicatorBarShape,
                         color = color,
                         modifier = Modifier
                             .width(width)
@@ -255,7 +256,7 @@ private fun OnboardingCounterPage() {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -397,7 +398,7 @@ private fun OnboardingPersonalizePage(
         LedgerCard(
             modifier = Modifier.fillMaxWidth(),
             shape = FeatureCardShape,
-            contentPadding = 18.dp,
+            contentPadding = 16.dp,
         ) {
             Text(
                 text = "Theme",

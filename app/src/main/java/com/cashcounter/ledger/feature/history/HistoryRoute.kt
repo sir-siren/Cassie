@@ -138,8 +138,12 @@ fun HistoryRoute(
             if (!launched) {
                 pendingPdfRecord = null
                 scope.launch(safeHandler) {
-                    val bytes = CashSlipPdfExporter.renderSingleSlipPdfBytes(record, state.wordsLanguage)
-                    val shared = bytes != null && SafePlatformActions.shareCacheExportFile(
+                    val bytes = withContext(Dispatchers.IO) {
+                        runSuspendCatching {
+                            CashSlipPdfExporter.renderSingleSlipPdfBytes(record, state.wordsLanguage)
+                        }.getOrNull()
+                    }
+                    val shared = bytes != null && bytes.isNotEmpty() && SafePlatformActions.shareCacheExportFile(
                         context = context,
                         fileName = fileName,
                         mimeType = "application/pdf",

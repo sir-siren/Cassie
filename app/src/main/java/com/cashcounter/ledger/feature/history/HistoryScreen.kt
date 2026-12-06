@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -69,8 +68,11 @@ import com.cashcounter.ledger.feature.history.components.HistoryDetailContent
 import com.cashcounter.ledger.feature.history.components.HistoryDetailSheet
 import com.cashcounter.ledger.feature.history.components.HistorySummaryBento
 
-private val DetailCardShape = RoundedCornerShape(24.dp)
-private val FlowIconShape = RoundedCornerShape(14.dp)
+private val DetailCardShape = RoundedCornerShape(8.dp)
+private val FlowIconShape = RoundedCornerShape(4.dp)
+private val FilterChipShape = RoundedCornerShape(8.dp)
+private val SearchBoxShape = RoundedCornerShape(8.dp)
+private val ChipShape4 = RoundedCornerShape(4.dp)
 
 @Composable
 fun HistoryScreen(
@@ -175,7 +177,7 @@ fun HistoryScreen(
                 onLoadMore = onLoadMore,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 14.dp),
+                    .padding(horizontal = 16.dp),
             )
 
             // Bottom Thumb-Zone 8dp Search & Flow Filter Dock
@@ -209,7 +211,7 @@ private fun HistoryTopHeader(totalCount: Int) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 14.dp, top = 8.dp, bottom = 4.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -220,7 +222,7 @@ private fun HistoryTopHeader(totalCount: Int) {
             modifier = Modifier.weight(1f),
         )
         Surface(
-            shape = CircleShape,
+            shape = ChipShape4,
             color = MaterialTheme.colorScheme.tertiaryContainer,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f)),
         ) {
@@ -273,10 +275,10 @@ private fun HistoryThumbFilterDock(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
-                        horizontal = if (showTopDivider) 14.dp else 0.dp,
+                        horizontal = if (showTopDivider) 16.dp else 0.dp,
                         vertical = if (showTopDivider) 8.dp else 0.dp,
                     ),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -310,7 +312,7 @@ private fun HistoryThumbFilterDock(
                                 CaisseHaptics.tick(view, hapticsEnabled)
                                 onFlowFilterChange(option)
                             },
-                            shape = CircleShape,
+                            shape = FilterChipShape,
                             color = bg,
                             contentColor = fg,
                             border = BorderStroke(
@@ -341,9 +343,9 @@ private fun HistoryThumbFilterDock(
                     }
                 }
 
-                // Expressive Pill Bottom-Zone Search Input
+                // Crisp 8dp Bottom-Zone Search Input
                 Surface(
-                    shape = CircleShape,
+                    shape = SearchBoxShape,
                     color = cs.surfaceContainerLow,
                     border = BorderStroke(1.dp, palette.border),
                     modifier = Modifier
@@ -395,7 +397,7 @@ private fun HistoryThumbFilterDock(
                                     CaisseHaptics.click(view, hapticsEnabled)
                                     searchField.clear()
                                 },
-                                shape = CircleShape,
+                                shape = ChipShape4,
                                 color = cs.surfaceContainerHighest,
                                 modifier = Modifier.size(30.dp),
                             ) {
@@ -627,7 +629,7 @@ private fun HistorySlipRow(
                 ) {
                     if (record.shiftTag.isNotBlank()) {
                         Surface(
-                            shape = CircleShape,
+                            shape = ChipShape4,
                             color = cs.tertiaryContainer,
                         ) {
                             Text(

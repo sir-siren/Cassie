@@ -1,6 +1,6 @@
 # Caisse Performance Budgets
 
-This document defines the target hardware tiers, measurable performance budgets, engineering guardrails, and verification workflow for **Caisse** (`v2.2.0`, `minSdk = 24`, `targetSdk = 36`).
+This document defines the target hardware tiers, measurable performance budgets, engineering guardrails, and verification workflow for **Caisse** (`v2.7.0`, `minSdk = 24`, `targetSdk = 36`).
 
 ---
 
@@ -56,7 +56,7 @@ This document defines the target hardware tiers, measurable performance budgets,
 
 | Metric                             | Budget   | Notes                                                                                                     |
 | :--------------------------------- | :------- | :-------------------------------------------------------------------------------------------------------- |
-| **Release AAB Size**               | <= 15 MB | Includes SQLCipher native `.so` ABIs (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) + bundled Google Fonts |
+| **Release AAB Size**               | <= 15 MB | Includes SQLCipher native ARM ABIs (`arm64-v8a`, `armeabi-v7a`) + bundled `Google Sans Flex` font |
 | **Per-ABI Play Delivery Size**     | <= 8 MB  | Play Store splits native libraries per device ABI                                                         |
 | **Steady-State Java/Kotlin Heap**  | <= 64 MB | Bounded caches (`128` formatter entries, `50`-row History window)                                         |
 | **Leaked Activities / ViewModels** | **0**    | Verified via lifecycle-scoped `collectAsStateWithLifecycle` & `ON_STOP` lock observer                     |
@@ -67,7 +67,7 @@ This document defines the target hardware tiers, measurable performance budgets,
 
 ### Verified in Cloud Build Container (Automated)
 
-- JVM unit tests, Room `MIGRATION_2_3` schema preservation test, `DenominationRowState` referential reuse test, bounded LRU cache test, PDF/CSV export tests, and Robolectric E2E UI tests (`gradle :app:testDebugUnitTest`).
+- JVM unit tests, haptics policy & rate-limiting tests, `.caisse` schema v2/v1 codec tests, transactional Room atomic restore & staged SAF export tests, 500-slip backup/CSV/PDF/history aggregation performance sanity test, Room `MIGRATION_2_3` schema preservation test, `DenominationRowState` referential reuse test, bounded LRU cache test, and Robolectric Compose UI/E2E tests (`gradle :app:testDebugUnitTest`).
 - Android Lint static analysis (`gradle :app:lintDebug`, 0 errors / 0 warnings).
 - R8 release minification, resource shrinking, and signed APK/AAB build (`gradle :app:assembleRelease :app:bundleRelease`).
 
@@ -80,8 +80,8 @@ The cloud build container has no physical Android device or ADB emulator attache
 android profiler
 
 # Inspect APK/AAB binary size and DEX metrics
-android analyze real/caisse-v2.2.0-release.apk
-android analyze real/caisse-v2.2.0-release.aab
+android analyze release/caisse-v2.7.0-release.apk
+android analyze release/caisse-v2.7.0-release.aab
 
 # Inspect real-device cold startup timing via adb (on local workstation)
 adb shell am start-activity -W -n com.cashcounter.ledger/.MainActivity

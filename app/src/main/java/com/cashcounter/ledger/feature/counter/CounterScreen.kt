@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -179,7 +179,7 @@ fun CounterScreen(
                     onClearExpected = onClearExpected,
                     onExpectedFocusChanged = { isExpectedFocused = it },
                     onDismissKeyboard = dismissKeyboard,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
                 DenominationList(
                     noteRows = state.noteRows,
@@ -215,7 +215,7 @@ fun CounterScreen(
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 14.dp),
+                        .padding(horizontal = 16.dp),
                 )
 
                 // Ergonomic single-action Thumb-Zone Save Dock directly above bottom nav bar
@@ -256,7 +256,7 @@ private fun CounterThumbSaveDock(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 ExpressiveMorphButton(
                     onClick = onSave,
@@ -292,7 +292,7 @@ private fun CounterTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 14.dp, top = 8.dp, bottom = 6.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ExpressiveCookieBadge(
@@ -306,7 +306,7 @@ private fun CounterTopBar(
                 modifier = Modifier.size(23.dp),
             )
         }
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = "Caisse",
             style = ExpressiveTheme.typography.editorialBrand,
@@ -314,7 +314,7 @@ private fun CounterTopBar(
             modifier = Modifier.weight(1f),
         )
         Surface(
-            shape = CircleShape,
+            shape = RoundedCornerShape(8.dp),
             color = if (hasValues) palette.debitContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
             border = BorderStroke(
                 width = 1.dp,

@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -65,17 +64,19 @@ import com.cashcounter.ledger.core.ui.WindowSizeTier
 import com.cashcounter.ledger.domain.update.model.ReleaseInfo
 import com.cashcounter.ledger.domain.update.model.UpdateState
 
-private val HeroCardShape = RoundedCornerShape(28.dp)
-private val SectionCardShape = RoundedCornerShape(24.dp)
-private val BentoTileShape = RoundedCornerShape(20.dp)
-private val IconTileShape = RoundedCornerShape(14.dp)
-private val DialogShape = RoundedCornerShape(28.dp)
+private val HeroCardShape = RoundedCornerShape(8.dp)
+private val SectionCardShape = RoundedCornerShape(8.dp)
+private val BentoTileShape = RoundedCornerShape(8.dp)
+private val IconTileShape = RoundedCornerShape(4.dp)
+private val DialogShape = RoundedCornerShape(8.dp)
+private val DialogButtonShape = RoundedCornerShape(8.dp)
+private val ChipShape4 = RoundedCornerShape(4.dp)
 
 /**
- * Material 3 Expressive Pastel Settings Screen:
- * - Top Caisse hero container (28dp) houses the scalloped cookie12 brand mark, pill version chip, and App Updates.
- * - 2-column ergonomic Bento toggle tiles (20dp) with pill CaisseToggle switches.
- * - Wrapped pill language selector chips and connected expressive export & backup bars.
+ * Green Material 3 Expressive Settings Screen:
+ * - Top Caisse hero container (8dp) houses the brand emblem, 4dp version chip, and App Updates.
+ * - 2-column ergonomic Bento toggle tiles (8dp) with crisp 8dp/4dp CaisseToggle switches.
+ * - Wrapped 4dp language selector chips and connected 8dp/4dp export & backup bars.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -121,9 +122,9 @@ fun SettingsScreen(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = if (windowTier.isDualPane) 24.dp else 14.dp)
+                .padding(horizontal = if (windowTier.isDualPane) 24.dp else 16.dp)
                 .testTag("settings_list"),
-            contentPadding = PaddingValues(top = 2.dp, bottom = bottomClearance + 24.dp),
+            contentPadding = PaddingValues(top = 4.dp, bottom = bottomClearance + 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -147,7 +148,7 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .widthIn(max = 720.dp),
                     shape = SectionCardShape,
-                    contentPadding = 14.dp,
+                    contentPadding = 16.dp,
                 ) {
                     SectionHeader(
                         icon = CaisseIcons.Palette,
@@ -182,7 +183,7 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .widthIn(max = 720.dp),
                     shape = SectionCardShape,
-                    contentPadding = 14.dp,
+                    contentPadding = 16.dp,
                 ) {
                     val palette = ExpressiveTheme.palette
                     SectionHeader(
@@ -238,7 +239,7 @@ fun SettingsScreen(
                                     CaisseHaptics.click(view, hapticsEnabled)
                                     onWordsLanguageChange(lang)
                                 },
-                                shape = CircleShape,
+                                shape = ChipShape4,
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.primaryContainer
                                 } else {
@@ -297,7 +298,7 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .widthIn(max = 720.dp),
                     shape = SectionCardShape,
-                    contentPadding = 14.dp,
+                    contentPadding = 16.dp,
                 ) {
                     SectionHeader(
                         icon = CaisseIcons.Security,
@@ -457,7 +458,7 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = onConfirmWipe,
-                    shape = CircleShape,
+                    shape = DialogButtonShape,
                     modifier = Modifier.testTag("settings_wipe_confirm_button"),
                 ) {
                     Text(
@@ -468,7 +469,7 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = onDismissWipe, shape = CircleShape) {
+                TextButton(onClick = onDismissWipe, shape = DialogButtonShape) {
                     Text(
                         text = "Cancel",
                         color = MaterialTheme.colorScheme.primary,
@@ -525,7 +526,7 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = onConfirmPendingRestore,
-                    shape = CircleShape,
+                    shape = DialogButtonShape,
                     modifier = Modifier.testTag("settings_restore_confirm_button"),
                 ) {
                     Text(
@@ -538,7 +539,7 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(
                     onClick = onDismissPendingRestore,
-                    shape = CircleShape,
+                    shape = DialogButtonShape,
                     modifier = Modifier.testTag("settings_restore_cancel_button"),
                 ) {
                     Text(
@@ -616,9 +617,9 @@ private fun CaisseBrandAndUpdateCard(
                     }
                 }
 
-                // Pill Version Chip in top-right corner
+                // Crisp 4dp Version Chip in top-right corner
                 Surface(
-                    shape = CircleShape,
+                    shape = ChipShape4,
                     color = palette.heroPillBg,
                     border = BorderStroke(1.dp, palette.heroCardFg.copy(alpha = 0.14f)),
                     modifier = Modifier.testTag("settings_version_chip"),

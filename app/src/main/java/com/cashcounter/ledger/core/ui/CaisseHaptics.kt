@@ -1,5 +1,6 @@
 package com.cashcounter.ledger.core.ui
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
@@ -48,6 +49,8 @@ data class HapticDecision(
 object HapticFeedbackPolicy {
     const val MIN_REPEAT_INTERVAL_MS = 45L
 
+    // Constants CONFIRM/REJECT (API 30+) are explicitly guarded by apiLevel >= Build.VERSION_CODES.R.
+    @SuppressLint("InlinedApi")
     fun evaluate(
         action: HapticAction,
         inAppEnabled: Boolean,
@@ -177,6 +180,7 @@ object CaisseHaptics {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun isSystemHapticFeedbackEnabled(context: Context): Boolean = runCatching {
         // Default to 1 (enabled) when the setting has never been written on the device.
         Settings.System.getInt(

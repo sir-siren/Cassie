@@ -105,10 +105,12 @@ object CalculationHistoryPdfExporter {
         outputStream: OutputStream,
     ) {
         val document = PdfDocument()
+        var activePage: PdfDocument.Page? = null
         try {
             for (pageIndex in 0 until totalPages) {
                 val pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageIndex + 1).create()
                 val page = document.startPage(pageInfo)
+                activePage = page
                 val canvas = page.canvas
 
                 drawPageHeader(
@@ -157,11 +159,13 @@ object CalculationHistoryPdfExporter {
 
                 drawPageFooter(canvas, paints, pageIndex + 1, totalPages)
                 document.finishPage(page)
+                activePage = null
             }
 
             document.writeTo(outputStream)
             outputStream.flush()
         } finally {
+            activePage?.let { runCatching { document.finishPage(it) } }
             runCatching { document.close() }
         }
     }

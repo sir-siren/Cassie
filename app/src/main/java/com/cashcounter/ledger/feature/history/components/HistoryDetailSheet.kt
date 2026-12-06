@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -56,9 +55,10 @@ import com.cashcounter.ledger.core.ui.denominationAccentColor
 import com.cashcounter.ledger.domain.counter.math.NumberToWordsConverter
 import java.math.BigInteger
 
-private val HeroCardShape = RoundedCornerShape(24.dp)
-private val BreakdownCardShape = RoundedCornerShape(20.dp)
-private val TopSheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+private val HeroCardShape = RoundedCornerShape(8.dp)
+private val BreakdownCardShape = RoundedCornerShape(8.dp)
+private val TopSheetShape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
+private val ChipShape4 = RoundedCornerShape(4.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,7 +92,7 @@ fun HistoryDetailSheet(
             onDelete = onDelete,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 4.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
         )
     }
 }
@@ -140,7 +140,7 @@ fun HistoryDetailContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Surface(shape = CircleShape, color = flowBg) {
+                Surface(shape = ChipShape4, color = flowBg) {
                     Text(
                         text = record.flowType.label,
                         style = ExpressiveTheme.typography.labelSmallEmphasized,
@@ -149,7 +149,7 @@ fun HistoryDetailContent(
                     )
                 }
                 if (record.shiftTag.isNotBlank()) {
-                    Surface(shape = CircleShape, color = cs.tertiaryContainer) {
+                    Surface(shape = ChipShape4, color = cs.tertiaryContainer) {
                         Text(
                             text = record.shiftTag,
                             style = ExpressiveTheme.typography.labelSmallEmphasized,
@@ -208,7 +208,7 @@ fun HistoryDetailContent(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Surface(
-                        shape = CircleShape,
+                        shape = ChipShape4,
                         color = palette.heroPillBg,
                         border = BorderStroke(1.dp, palette.heroCardFg.copy(alpha = 0.14f)),
                     ) {
@@ -236,7 +236,7 @@ fun HistoryDetailContent(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
@@ -256,7 +256,7 @@ fun HistoryDetailContent(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Surface(
-                            shape = CircleShape,
+                            shape = ChipShape4,
                             color = accent,
                             modifier = Modifier.defaultMinSize(minWidth = 64.dp),
                         ) {

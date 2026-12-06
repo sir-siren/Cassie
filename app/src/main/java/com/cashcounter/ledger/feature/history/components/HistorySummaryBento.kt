@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -30,15 +29,16 @@ import com.cashcounter.ledger.core.ui.AutoSizeAmountText
 import com.cashcounter.ledger.feature.history.HistoryUiState
 import com.cashcounter.ledger.feature.history.SummaryWindow
 
-private val HeroCardShape = RoundedCornerShape(28.dp)
-private val MetricTileShape = RoundedCornerShape(18.dp)
+private val HeroCardShape = RoundedCornerShape(8.dp)
+private val MetricTileShape = RoundedCornerShape(8.dp)
+private val SlipsBadgeShape = RoundedCornerShape(4.dp)
 
 /**
- * Material 3 Expressive Pastel History Summary:
- * - Dedicated, evenly spaced 3-column Today / 7 Days / 30 Days pill segmented control.
- * - Solid pastel Cash Flow hero card (28dp) directly beneath with Net Flow readout,
- *   active slip count pill, and balanced 2-column Cash In / Cash Out expressive tiles.
- * - Compact solid-pastel dual-bar chart shown for 7-Day and 30-Day windows.
+ * Green Material 3 Expressive History Summary:
+ * - Dedicated, evenly spaced 3-column Today / 7 Days / 30 Days segmented control (8dp/4dp).
+ * - Solid botanical Cash Flow hero card (8dp) directly beneath with Net Flow readout,
+ *   active slip count badge (4dp), and balanced 2-column Cash In / Cash Out tiles (8dp).
+ * - Compact dual-bar chart shown for 7-Day and 30-Day windows.
  */
 @Composable
 fun HistorySummaryBento(
@@ -77,8 +77,8 @@ fun HistorySummaryBento(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -103,7 +103,7 @@ fun HistorySummaryBento(
                         )
                     }
                     Surface(
-                        shape = CircleShape,
+                        shape = SlipsBadgeShape,
                         color = palette.heroPillBg,
                         border = BorderStroke(1.dp, palette.heroCardFg.copy(alpha = 0.14f)),
                     ) {

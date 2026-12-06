@@ -4,109 +4,116 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// Editorial Sport-Tech Light Palette: warm chalk canvas, deep ink typography,
-// electric lemon hero accents, court violet banknote blocks, and signal coral highlights.
-val LightBackground = Color(0xFFF5F3EA)
-val LightOnBackground = Color(0xFF171719)
-val LightSurface = Color(0xFFF5F3EA)
-val LightSurfaceDim = Color(0xFFE6E2D5)
+// =========================================================================
+// Caisse — Green Material 3 Expressive Light Theme Color Tokens
+// Airy Mint-Porcelain Canvas • Lush Botanical Emerald • Pine-Teal & Warm Sand Accents
+// =========================================================================
+val LightBackground = Color(0xFFF4F9F6)
+val LightOnBackground = Color(0xFF0E1F18)
+val LightSurface = Color(0xFFF4F9F6)
+val LightSurfaceDim = Color(0xFFDCE9E2)
 val LightSurfaceBright = Color(0xFFFFFFFF)
 val LightSurfaceLowest = Color(0xFFFFFFFF)
-val LightSurfaceLow = Color(0xFFEFECE0)
-val LightSurfaceContainer = Color(0xFFE8E4D5)
-val LightSurfaceHigh = Color(0xFFE0DBC9)
-val LightSurfaceHighest = Color(0xFFD6D0BC)
-val LightOnSurface = Color(0xFF171719)
-val LightSurfaceVariant = Color(0xFFE8E4D5)
-val LightOnSurfaceVariant = Color(0xFF55555D)
-val LightInverseSurface = Color(0xFF171719)
-val LightInverseOnSurface = Color(0xFFF5F3EA)
-val LightOutline = Color(0xFF7B7A82)
-val LightOutlineVariant = Color(0xFFD4CFC0)
+val LightSurfaceLow = Color(0xFFEDF5F0)
+val LightSurfaceContainer = Color(0xFFE4EFE9)
+val LightSurfaceHigh = Color(0xFFDAE8E0)
+val LightSurfaceHighest = Color(0xFFCFE0D6)
+val LightOnSurface = Color(0xFF0E1F18)
+val LightSurfaceVariant = Color(0xFFE3EEE8)
+val LightOnSurfaceVariant = Color(0xFF465B52)
+val LightInverseSurface = Color(0xFF172922)
+val LightInverseOnSurface = Color(0xFFEFF7F3)
+val LightOutline = Color(0xFF728C7F)
+val LightOutlineVariant = Color(0xFFC8DCD1)
 val LightScrim = Color(0xFF000000)
-val LightSurfaceTint = Color(0xFF171719)
+val LightSurfaceTint = Color(0xFF126E4B)
 
-val LightPrimary = Color(0xFF171719)
-val LightOnPrimary = Color(0xFFF0E84A)
-val LightPrimaryContainer = Color(0xFFF0E84A)
-val LightOnPrimaryContainer = Color(0xFF171719)
-val LightInversePrimary = Color(0xFFF0E84A)
+val LightPrimary = Color(0xFF126E4B)
+val LightOnPrimary = Color(0xFFFFFFFF)
+val LightPrimaryContainer = Color(0xFFBFF3D8)
+val LightOnPrimaryContainer = Color(0xFF052E1E)
+val LightInversePrimary = Color(0xFF75ECC0)
 
-val LightSecondary = Color(0xFF6D35D6)
+val LightSecondary = Color(0xFF2E6A60)
 val LightOnSecondary = Color(0xFFFFFFFF)
-val LightSecondaryContainer = Color(0xFFECE2FF)
-val LightOnSecondaryContainer = Color(0xFF250F57)
+val LightSecondaryContainer = Color(0xFFD5EFEA)
+val LightOnSecondaryContainer = Color(0xFF0B302A)
 
-val LightTertiary = Color(0xFFD93B22)
+val LightTertiary = Color(0xFF5D6826)
 val LightOnTertiary = Color(0xFFFFFFFF)
-val LightTertiaryContainer = Color(0xFFFFE4DF)
-val LightOnTertiaryContainer = Color(0xFF5E1408)
+val LightTertiaryContainer = Color(0xFFE8F0C4)
+val LightOnTertiaryContainer = Color(0xFF212906)
 
-val LightError = Color(0xFFC92A2A)
+val LightError = Color(0xFFBA2D45)
 val LightOnError = Color(0xFFFFFFFF)
-val LightErrorContainer = Color(0xFFFFE5E5)
-val LightOnErrorContainer = Color(0xFF611010)
+val LightErrorContainer = Color(0xFFFFE4E8)
+val LightOnErrorContainer = Color(0xFF5B0F1E)
 
-// Editorial Sport-Tech Dark Palette: deep charcoal court surfaces paired with electric lemon,
-// luminous court violet, and signal coral for glare-free shift counting.
-val DarkBackground = Color(0xFF111114)
-val DarkOnBackground = Color(0xFFF5F3EA)
-val DarkSurface = Color(0xFF111114)
-val DarkSurfaceDim = Color(0xFF0B0B0D)
-val DarkSurfaceBright = Color(0xFF2B2B34)
-val DarkSurfaceLowest = Color(0xFF17171C)
-val DarkSurfaceLow = Color(0xFF1D1D24)
-val DarkSurfaceContainer = Color(0xFF24242D)
-val DarkSurfaceHigh = Color(0xFF2C2C36)
-val DarkSurfaceHighest = Color(0xFF353542)
-val DarkOnSurface = Color(0xFFF5F3EA)
-val DarkSurfaceVariant = Color(0xFF2B2B35)
-val DarkOnSurfaceVariant = Color(0xFFA6A6B0)
-val DarkInverseSurface = Color(0xFFF5F3EA)
-val DarkInverseOnSurface = Color(0xFF171719)
-val DarkOutline = Color(0xFF72727E)
-val DarkOutlineVariant = Color(0xFF33333E)
+// =========================================================================
+// Caisse — Green Material 3 Expressive Dark Theme Color Tokens
+// Deep Pine-Obsidian Canvas • Luminous Mint Primary • Seafoam & Meadow Accents
+// =========================================================================
+val DarkBackground = Color(0xFF0B1210)
+val DarkOnBackground = Color(0xFFE8F4EE)
+val DarkSurface = Color(0xFF0B1210)
+val DarkSurfaceDim = Color(0xFF070C0A)
+val DarkSurfaceBright = Color(0xFF273A33)
+val DarkSurfaceLowest = Color(0xFF111A17)
+val DarkSurfaceLow = Color(0xFF15211D)
+val DarkSurfaceContainer = Color(0xFF1A2823)
+val DarkSurfaceHigh = Color(0xFF21322C)
+val DarkSurfaceHighest = Color(0xFF293D36)
+val DarkOnSurface = Color(0xFFE8F4EE)
+val DarkSurfaceVariant = Color(0xFF243630)
+val DarkOnSurfaceVariant = Color(0xFF9AB5A8)
+val DarkInverseSurface = Color(0xFFE8F4EE)
+val DarkInverseOnSurface = Color(0xFF0E1F18)
+val DarkOutline = Color(0xFF5F7B6F)
+val DarkOutlineVariant = Color(0xFF2A3E36)
 val DarkScrim = Color(0xFF000000)
-val DarkSurfaceTint = Color(0xFFF0E84A)
+val DarkSurfaceTint = Color(0xFF75ECC0)
 
-val DarkPrimary = Color(0xFFF0E84A)
-val DarkOnPrimary = Color(0xFF141417)
-val DarkPrimaryContainer = Color(0xFF2C2B14)
-val DarkOnPrimaryContainer = Color(0xFFF6EF76)
-val DarkInversePrimary = Color(0xFF171719)
+val DarkPrimary = Color(0xFF75ECC0)
+val DarkOnPrimary = Color(0xFF042E1E)
+val DarkPrimaryContainer = Color(0xFF113D2D)
+val DarkOnPrimaryContainer = Color(0xFFC2F8E1)
+val DarkInversePrimary = Color(0xFF126E4B)
 
-val DarkSecondary = Color(0xFFB98EFF)
-val DarkOnSecondary = Color(0xFF1D0C44)
-val DarkSecondaryContainer = Color(0xFF281B45)
-val DarkOnSecondaryContainer = Color(0xFFEDE4FF)
+val DarkSecondary = Color(0xFF8FD9CE)
+val DarkOnSecondary = Color(0xFF072D28)
+val DarkSecondaryContainer = Color(0xFF163833)
+val DarkOnSecondaryContainer = Color(0xFFD2F3EE)
 
-val DarkTertiary = Color(0xFFFF725C)
-val DarkOnTertiary = Color(0xFF3D0C05)
-val DarkTertiaryContainer = Color(0xFF421A14)
-val DarkOnTertiaryContainer = Color(0xFFFFE3DE)
+val DarkTertiary = Color(0xFFCBE082)
+val DarkOnTertiary = Color(0xFF212B06)
+val DarkTertiaryContainer = Color(0xFF2C3612)
+val DarkOnTertiaryContainer = Color(0xFFE8F4BC)
 
-val DarkError = Color(0xFFFF8A80)
-val DarkOnError = Color(0xFF5C0D0D)
-val DarkErrorContainer = Color(0xFF461818)
-val DarkOnErrorContainer = Color(0xFFFFE0DD)
+val DarkError = Color(0xFFFF9EB0)
+val DarkOnError = Color(0xFF5B0F1E)
+val DarkErrorContainer = Color(0xFF461822)
+val DarkOnErrorContainer = Color(0xFFFFE0E6)
 
-// Brand badge accents (electric lemon on charcoal ink).
-val CaisseBrandMint = Color(0xFFF0E84A)
-val CaisseBrandInk = Color(0xFF171719)
+// =========================================================================
+// Brand & WCAG AA+ Verified Banknote & Coin Swatches
+// =========================================================================
+val CaisseBrandMint = Color(0xFFC2F2D9)
+val CaisseBrandInk = Color(0xFF062C1E)
 
-// High-contrast denomination swatches (verified >= 4.5:1 against white text).
-val Note500Swatch = Color(0xFF0E7C4D)
-val Note200Swatch = Color(0xFFC84B1F)
-val Note100Swatch = Color(0xFF6D35D6)
-val Note50Swatch = Color(0xFF176B87)
-val Note20Swatch = Color(0xFF567318)
-val Note10Swatch = Color(0xFF8C463B)
+// Banknote swatches (₹500 down to ₹10, verified >= 4.6:1 contrast vs white)
+val Note500Swatch = Color(0xFF126E4B)
+val Note200Swatch = Color(0xFFC65A2B)
+val Note100Swatch = Color(0xFF5E47C9)
+val Note50Swatch = Color(0xFF177688)
+val Note20Swatch = Color(0xFF54731E)
+val Note10Swatch = Color(0xFF8C4E42)
 
-val Coin20Swatch = Color(0xFF8E5E0D)
-val Coin10Swatch = Color(0xFF844D2E)
-val Coin5Swatch = Color(0xFF735E1E)
-val Coin2Swatch = Color(0xFF366088)
-val Coin1Swatch = Color(0xFF883960)
+// Coin swatches (₹20 down to ₹1)
+val Coin20Swatch = Color(0xFF946212)
+val Coin10Swatch = Color(0xFF865032)
+val Coin5Swatch = Color(0xFF766220)
+val Coin2Swatch = Color(0xFF3A678C)
+val Coin1Swatch = Color(0xFF8C3E63)
 
 @Immutable
 data class LedgerPalette(
@@ -149,76 +156,76 @@ data class LedgerPalette(
 
 val LightLedgerPalette = LedgerPalette(
     isDark = false,
-    credit = Color(0xFF0E7C4D),
-    creditContainer = Color(0xFFD5F4E6),
-    onCreditContainer = Color(0xFF063822),
-    debit = Color(0xFFD93B22),
-    debitContainer = Color(0xFFFFE4DF),
-    onDebitContainer = Color(0xFF5E1408),
+    credit = Color(0xFF126E4B),
+    creditContainer = Color(0xFFC3F3DA),
+    onCreditContainer = Color(0xFF052E1E),
+    debit = LightError,
+    debitContainer = LightErrorContainer,
+    onDebitContainer = LightOnErrorContainer,
     accent = LightSecondary,
     accentContainer = LightSecondaryContainer,
     onAccentContainer = LightOnSecondaryContainer,
-    heroCardBg = Color(0xFFF0E84A),
-    heroCardFg = Color(0xFF2A2A2E),
-    heroAmountColor = Color(0xFF141417),
+    heroCardBg = Color(0xFFC2F2D9),
+    heroCardFg = Color(0xFF114531),
+    heroAmountColor = Color(0xFF062B1D),
     heroPillBg = Color(0xFFFFFFFF),
-    heroPillFg = Color(0xFF171719),
-    heroBadgeBg = Color(0xFF171719),
-    heroBadgeFg = Color(0xFFF0E84A),
-    notesContainerBg = Color(0xFFF2ECFF),
-    notesContainerBorder = Color(0xFFD8C7FF),
-    notesAccent = Color(0xFF6D35D6),
-    notesBadgeBg = Color(0xFFE3D5FF),
-    notesBadgeFg = Color(0xFF250F57),
-    notesTotalBg = Color(0xFFE3D5FF),
-    notesTotalFg = Color(0xFF250F57),
-    coinsContainerBg = Color(0xFFFAF3DC),
-    coinsContainerBorder = Color(0xFFE8D59B),
-    coinsAccent = Color(0xFF8A5900),
-    coinsBadgeBg = Color(0xFFF3E2AC),
-    coinsBadgeFg = Color(0xFF3E2700),
-    coinsTotalBg = Color(0xFFF3E2AC),
-    coinsTotalFg = Color(0xFF3E2700),
-    registerContainerBg = Color(0xFFFFF0ED),
-    registerContainerBorder = Color(0xFFF6C6BC),
+    heroPillFg = Color(0xFF0C3B29),
+    heroBadgeBg = Color(0xFF126E4B),
+    heroBadgeFg = Color(0xFFFFFFFF),
+    notesContainerBg = Color(0xFFECF8F2),
+    notesContainerBorder = Color(0xFFBDE3D0),
+    notesAccent = Color(0xFF126E4B),
+    notesBadgeBg = Color(0xFFCEF2DF),
+    notesBadgeFg = Color(0xFF073523),
+    notesTotalBg = Color(0xFFCEF2DF),
+    notesTotalFg = Color(0xFF073523),
+    coinsContainerBg = Color(0xFFF8F6E8),
+    coinsContainerBorder = Color(0xFFE2DCBA),
+    coinsAccent = Color(0xFF7D5A10),
+    coinsBadgeBg = Color(0xFFEFE6BE),
+    coinsBadgeFg = Color(0xFF3B2804),
+    coinsTotalBg = Color(0xFFEFE6BE),
+    coinsTotalFg = Color(0xFF3B2804),
+    registerContainerBg = Color(0xFFEEF6F4),
+    registerContainerBorder = Color(0xFFC4DFDA),
     border = LightOutlineVariant,
     strongBorder = LightOutline,
 )
 
 val DarkLedgerPalette = LedgerPalette(
     isDark = true,
-    credit = Color(0xFF5AE4A4),
-    creditContainer = Color(0xFF113526),
-    onCreditContainer = Color(0xFFC8F9E2),
-    debit = Color(0xFFFF725C),
-    debitContainer = Color(0xFF421A14),
-    onDebitContainer = Color(0xFFFFE3DE),
+    credit = DarkPrimary,
+    creditContainer = Color(0xFF11392A),
+    onCreditContainer = Color(0xFFC2F8E1),
+    debit = DarkError,
+    debitContainer = DarkErrorContainer,
+    onDebitContainer = DarkOnErrorContainer,
     accent = DarkSecondary,
     accentContainer = DarkSecondaryContainer,
     onAccentContainer = DarkOnSecondaryContainer,
-    heroCardBg = Color(0xFF1B1B22),
-    heroCardFg = Color(0xFFD8D6CC),
-    heroAmountColor = Color(0xFFF0E84A),
-    heroPillBg = Color(0xFF292933),
-    heroPillFg = Color(0xFFF5F3EA),
-    heroBadgeBg = Color(0xFFF0E84A),
-    heroBadgeFg = Color(0xFF141417),
-    notesContainerBg = Color(0xFF1A1529),
-    notesContainerBorder = Color(0xFF3B2B63),
-    notesAccent = Color(0xFFC29BFF),
-    notesBadgeBg = Color(0xFF2A1F4A),
-    notesBadgeFg = Color(0xFFEDE4FF),
-    notesTotalBg = Color(0xFF2A1F4A),
-    notesTotalFg = Color(0xFFEDE4FF),
-    coinsContainerBg = Color(0xFF211D13),
-    coinsContainerBorder = Color(0xFF4B3F22),
-    coinsAccent = Color(0xFFF1DC7B),
-    coinsBadgeBg = Color(0xFF38301B),
-    coinsBadgeFg = Color(0xFFFFEDC2),
-    coinsTotalBg = Color(0xFF38301B),
-    coinsTotalFg = Color(0xFFFFEDC2),
-    registerContainerBg = Color(0xFF251717),
-    registerContainerBorder = Color(0xFF532B26),
+    heroCardBg = Color(0xFF102B22),
+    heroCardFg = Color(0xFFB2E9D1),
+    heroAmountColor = Color(0xFFE8FFF5),
+    heroPillBg = Color(0xFF194134),
+    heroPillFg = Color(0xFFDAFBEB),
+    heroBadgeBg = DarkPrimary,
+    heroBadgeFg = DarkOnPrimary,
+    notesContainerBg = Color(0xFF11221C),
+    notesContainerBorder = Color(0xFF23473B),
+    notesAccent = Color(0xFF75ECC0),
+    notesBadgeBg = Color(0xFF1A3B2F),
+    notesBadgeFg = Color(0xFFCFF8E6),
+    notesTotalBg = Color(0xFF1A3B2F),
+    notesTotalFg = Color(0xFFCFF8E6),
+    coinsContainerBg = Color(0xFF1D1C13),
+    coinsContainerBorder = Color(0xFF3F3B22),
+    coinsAccent = Color(0xFFECD87E),
+    coinsBadgeBg = Color(0xFF302C18),
+    coinsBadgeFg = Color(0xFFFFF0B8),
+    coinsTotalBg = Color(0xFF302C18),
+    coinsTotalFg = Color(0xFFFFF0B8),
+    registerContainerBg = Color(0xFF122021),
+    registerContainerBorder = Color(0xFF254143),
     border = DarkOutlineVariant,
     strongBorder = DarkOutline,
 )

@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -66,24 +65,26 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val StepperSquircleShape = RoundedCornerShape(16.dp)
-private val CalcKeySquircleShape = RoundedCornerShape(22.dp)
+private val PrimaryRadius8Shape = RoundedCornerShape(8.dp)
+private val CompactRadius4Shape = RoundedCornerShape(4.dp)
+private val StepperSquircleShape = RoundedCornerShape(8.dp)
+private val CalcKeySquircleShape = RoundedCornerShape(8.dp)
 private val ConnectedStartShape = RoundedCornerShape(
-    topStart = 22.dp,
-    bottomStart = 22.dp,
+    topStart = 8.dp,
+    bottomStart = 8.dp,
+    topEnd = 4.dp,
+    bottomEnd = 4.dp,
+)
+private val ConnectedMiddleShape = RoundedCornerShape(4.dp)
+private val ConnectedEndShape = RoundedCornerShape(
+    topStart = 4.dp,
+    bottomStart = 4.dp,
     topEnd = 8.dp,
     bottomEnd = 8.dp,
 )
-private val ConnectedMiddleShape = RoundedCornerShape(8.dp)
-private val ConnectedEndShape = RoundedCornerShape(
-    topStart = 8.dp,
-    bottomStart = 8.dp,
-    topEnd = 22.dp,
-    bottomEnd = 22.dp,
-)
 
 /**
- * Material 3 Expressive Full-Pill Tactile Button with zero-recomposition GPU scale bounce
+ * Material 3 Expressive Tactile Button (8dp radius) with zero-recomposition GPU scale bounce
  * and crisp native haptics.
  */
 @Composable
@@ -94,8 +95,8 @@ fun ExpressiveMorphButton(
     containerColor: Color = MaterialTheme.colorScheme.primary,
     contentColor: Color = MaterialTheme.colorScheme.onPrimary,
     border: BorderStroke? = null,
-    shape: Shape = CircleShape,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 13.dp),
+    shape: Shape = PrimaryRadius8Shape,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
     hapticStyle: HapticStyle = HapticStyle.CLICK,
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -212,7 +213,7 @@ fun CaisseToggle(
             .width(52.dp)
             .height(32.dp)
             .drawWithCache {
-                val corner = CornerRadius(size.height * 0.5f)
+                val corner = CornerRadius(8.dp.toPx(), 8.dp.toPx())
                 onDrawBehind {
                     drawRoundRect(color = trackColor, cornerRadius = corner)
                 }
@@ -229,7 +230,7 @@ fun CaisseToggle(
         contentAlignment = Alignment.CenterStart,
     ) {
         Surface(
-            shape = CircleShape,
+            shape = CompactRadius4Shape,
             color = thumbColor,
             border = if (!checked && !palette.isDark) BorderStroke(0.5.dp, palette.border) else null,
             modifier = Modifier
@@ -262,7 +263,7 @@ fun <T> ExpressiveConnectedButtonGroup(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = CircleShape,
+        shape = PrimaryRadius8Shape,
         color = unselectedContainerColor,
         border = BorderStroke(1.dp, palette.border.copy(alpha = 0.7f)),
     ) {
@@ -288,7 +289,7 @@ fun <T> ExpressiveConnectedButtonGroup(
 
                 val baseMod = Modifier
                     .weight(1f)
-                    .defaultMinSize(minHeight = 42.dp)
+                    .defaultMinSize(minHeight = 40.dp)
 
                 Surface(
                     onClick = {
@@ -300,7 +301,7 @@ fun <T> ExpressiveConnectedButtonGroup(
                     } else {
                         baseMod
                     },
-                    shape = CircleShape,
+                    shape = CompactRadius4Shape,
                     color = bgColor,
                     contentColor = fgColor,
                 ) {
@@ -353,9 +354,9 @@ fun ExpressiveSegmentedListSurface(
             index = index,
             count = count,
             isEmphasized = isEmphasized,
-            outerRadius = 20.dp,
-            innerRadius = 8.dp,
-            activeRadius = 20.dp,
+            outerRadius = 8.dp,
+            innerRadius = 4.dp,
+            activeRadius = 8.dp,
         )
         RoundedCornerShape(
             topStart = topRadius,
@@ -651,7 +652,7 @@ fun ExpressiveConnectedActionBar(
             )
 
             val itemShape = when {
-                items.size <= 1 -> CircleShape
+                items.size <= 1 -> PrimaryRadius8Shape
                 idx == 0 -> ConnectedStartShape
                 idx == lastIdx -> ConnectedEndShape
                 else -> ConnectedMiddleShape

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -35,11 +34,12 @@ import com.cashcounter.ledger.feature.history.DailyFlowPoint
 import com.cashcounter.ledger.feature.history.SummaryWindow
 import java.math.BigInteger
 
-private val ChartCardRadius = RoundedCornerShape(24.dp)
+private val ChartCardRadius = RoundedCornerShape(8.dp)
+private val LegendDotShape = RoundedCornerShape(4.dp)
 
 /**
- * Lightweight solid-pastel dual-bar chart displaying Cash In vs Cash Out across
- * 7-day (daily) or 30-day (5-day grouped) periods with expressive pill bars and 24dp card.
+ * Lightweight dual-bar chart displaying Cash In vs Cash Out across
+ * 7-day (daily) or 30-day (5-day grouped) periods with crisp 4dp bars and 8dp card.
  */
 @Composable
 fun HistoryFlowChart(
@@ -72,7 +72,7 @@ fun HistoryFlowChart(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -111,7 +111,7 @@ fun HistoryFlowChart(
                 val groupW = chartW / points.size.coerceAtLeast(1)
                 val barGap = 3.dp.toPx()
                 val barW = ((groupW * 0.62f - barGap) / 2f).coerceIn(5.dp.toPx(), 16.dp.toPx())
-                val corner = CornerRadius(barW * 0.5f, barW * 0.5f)
+                val corner = CornerRadius(4.dp.toPx(), 4.dp.toPx())
                 val minBarH = 4.dp.toPx()
 
                 // Baseline & subtle midpoint reference line
@@ -193,7 +193,7 @@ private fun LegendDot(color: Color, label: String) {
         Box(
             modifier = Modifier
                 .size(8.dp)
-                .clip(CircleShape)
+                .clip(LegendDotShape)
                 .background(color),
         )
         Text(

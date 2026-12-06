@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -48,10 +47,11 @@ import com.cashcounter.ledger.core.ui.filterAsciiDigits
 import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
 import com.cashcounter.ledger.feature.counter.CashCounterUiState
 
-private val HeroCardShape = RoundedCornerShape(28.dp)
-private val CompactBarShape = RoundedCornerShape(22.dp)
-private val PiecesBadgeShape = RoundedCornerShape(18.dp)
-private val InputBoxShape = RoundedCornerShape(16.dp)
+private val HeroCardShape = RoundedCornerShape(8.dp)
+private val CompactBarShape = RoundedCornerShape(8.dp)
+private val PiecesBadgeShape = RoundedCornerShape(8.dp)
+private val InputBoxShape = RoundedCornerShape(8.dp)
+private val CompactChipShape = RoundedCornerShape(4.dp)
 
 /**
  * Material 3 Expressive Live Register Hero Banner:
@@ -122,7 +122,7 @@ fun CounterTotalCard(
 
                 Surface(
                     onClick = onDismissKeyboard,
-                    shape = CircleShape,
+                    shape = CompactChipShape,
                     color = palette.heroBadgeBg,
                     contentColor = palette.heroBadgeFg,
                     modifier = Modifier
@@ -177,7 +177,7 @@ fun CounterTotalCard(
 
                 Surface(
                     onClick = onToggleTargetInput,
-                    shape = CircleShape,
+                    shape = CompactChipShape,
                     color = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeBg else palette.heroPillBg,
                     contentColor = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeFg else palette.heroPillFg,
                     modifier = Modifier
@@ -355,7 +355,7 @@ fun CounterTotalCard(
                                         expectedField.clear()
                                         onClearExpected()
                                     },
-                                    shape = CircleShape,
+                                    shape = CompactChipShape,
                                     color = palette.heroCardFg.copy(alpha = 0.18f),
                                     modifier = Modifier
                                         .size(30.dp)

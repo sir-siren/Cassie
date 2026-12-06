@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -52,8 +51,9 @@ import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.caisseTextFieldColors
 import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
 
-private val RegisterCardShape = RoundedCornerShape(24.dp)
-private val FieldShape = RoundedCornerShape(16.dp)
+private val RegisterCardShape = RoundedCornerShape(8.dp)
+private val FieldShape = RoundedCornerShape(8.dp)
+private val TagChipShape = RoundedCornerShape(4.dp)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -98,7 +98,7 @@ fun RegisterEntryCard(
         containerColor = palette.registerContainerBg,
         borderColor = palette.registerContainerBorder,
         shape = RegisterCardShape,
-        contentPadding = 18.dp,
+        contentPadding = 16.dp,
         modifier = Modifier.testTag("register_entry_card"),
     ) {
         Text(
@@ -142,7 +142,7 @@ fun RegisterEntryCard(
                         CaisseHaptics.tick(view, hapticsEnabled)
                         onShiftTagChange(tag)
                     },
-                    shape = CircleShape,
+                    shape = TagChipShape,
                     color = if (selected) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {

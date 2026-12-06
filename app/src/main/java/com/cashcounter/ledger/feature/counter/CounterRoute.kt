@@ -156,8 +156,12 @@ fun CounterRoute(
                     scope.launch(safeHandler) {
                         val record = viewModel.buildCurrentRecord()
                         val lang = state.settings.wordsLanguage
-                        val bytes = CashSlipPdfExporter.renderSingleSlipPdfBytes(record, lang)
-                        val shared = bytes != null && SafePlatformActions.shareCacheExportFile(
+                        val bytes = withContext(Dispatchers.IO) {
+                            runSuspendCatching {
+                                CashSlipPdfExporter.renderSingleSlipPdfBytes(record, lang)
+                            }.getOrNull()
+                        }
+                        val shared = bytes != null && bytes.isNotEmpty() && SafePlatformActions.shareCacheExportFile(
                             context = context,
                             fileName = fileName,
                             mimeType = "application/pdf",

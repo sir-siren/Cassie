@@ -62,7 +62,7 @@ import com.cashcounter.ledger.core.designsystem.Note20Swatch
 import com.cashcounter.ledger.core.designsystem.Note500Swatch
 import com.cashcounter.ledger.core.designsystem.Note50Swatch
 
-private val CardShape24 = RoundedCornerShape(24.dp)
+private val CardShape8 = RoundedCornerShape(8.dp)
 
 /**
  * Optional extra bottom clearance for scrollable lists when docked overlays are used.
@@ -220,8 +220,8 @@ fun LedgerCard(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
     borderColor: Color = LocalLedgerPalette.current.border,
-    shape: Shape = CardShape24,
-    contentPadding: Dp = 18.dp,
+    shape: Shape = CardShape8,
+    contentPadding: Dp = 16.dp,
     tonalElevation: Dp = ExpressiveTheme.elevation.level0,
     content: @Composable ColumnScope.() -> Unit,
 ) {
