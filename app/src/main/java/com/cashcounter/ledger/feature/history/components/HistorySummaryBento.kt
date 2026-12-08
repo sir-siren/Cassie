@@ -1,5 +1,6 @@
 package com.cashcounter.ledger.feature.history.components
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,11 +49,14 @@ fun HistorySummaryBento(
 ) {
     val palette = ExpressiveTheme.palette
     val cs = MaterialTheme.colorScheme
+    val motion = ExpressiveTheme.motion
     val window = state.filterState.summaryWindow
 
     Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .animateContentSize(animationSpec = motion.defaultSpatialSpec()),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         // Dedicated, crisp 3-equal-column Period Switcher (Today | 7 Days | 30 Days)
         ExpressiveConnectedButtonGroup(
@@ -67,18 +71,18 @@ fun HistorySummaryBento(
             itemTestTag = { "history_window_${it.name.lowercase()}" },
         )
 
-        // Calm Pastel Cash Flow Summary Card
+        // Compact Cash Flow Summary Card
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = HeroCardShape,
             color = palette.heroCardBg,
-            border = BorderStroke(1.dp, cs.primary.copy(alpha = if (palette.isDark) 0.28f else 0.20f)),
+            border = BorderStroke(1.dp, if (palette.isDark) palette.border else cs.primary.copy(alpha = 0.20f)),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -91,12 +95,12 @@ fun HistorySummaryBento(
                             style = ExpressiveTheme.typography.labelSmallEmphasized,
                             color = palette.heroCardFg.copy(alpha = 0.78f),
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Spacer(modifier = Modifier.height(1.dp))
                         AutoSizeAmountText(
                             text = state.todayNetFormatted,
                             color = palette.heroAmountColor,
-                            maxFontSize = 26.sp,
-                            minFontSize = 15.sp,
+                            maxFontSize = 22.sp,
+                            minFontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
                             style = ExpressiveTheme.typography.numericHeadline,

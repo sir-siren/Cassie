@@ -115,17 +115,17 @@ fun SettingsScreen(
             text = "Settings",
             style = ExpressiveTheme.typography.editorialHeadline,
             color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
+            modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 4.dp),
         )
 
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = if (windowTier.isDualPane) 24.dp else 16.dp)
+                .padding(horizontal = if (windowTier.isDualPane) 16.dp else 8.dp)
                 .testTag("settings_list"),
-            contentPadding = PaddingValues(top = 4.dp, bottom = bottomClearance + 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(top = 2.dp, bottom = bottomClearance + 18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // 1. Top Caisse Brand & Embedded App Updates Container (with version chip in top-right)
@@ -148,7 +148,7 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .widthIn(max = 720.dp),
                     shape = SectionCardShape,
-                    contentPadding = 16.dp,
+                    contentPadding = 12.dp,
                 ) {
                     SectionHeader(
                         icon = CaisseIcons.Palette,
@@ -183,7 +183,7 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .widthIn(max = 720.dp),
                     shape = SectionCardShape,
-                    contentPadding = 16.dp,
+                    contentPadding = 12.dp,
                 ) {
                     val palette = ExpressiveTheme.palette
                     SectionHeader(
@@ -299,7 +299,7 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .widthIn(max = 720.dp),
                     shape = SectionCardShape,
-                    contentPadding = 16.dp,
+                    contentPadding = 12.dp,
                 ) {
                     SectionHeader(
                         icon = CaisseIcons.Security,
@@ -585,14 +585,14 @@ private fun CaisseBrandAndUpdateCard(
     Surface(
         shape = HeroCardShape,
         color = palette.heroCardBg,
-        border = BorderStroke(1.dp, cs.primary.copy(alpha = if (palette.isDark) 0.28f else 0.22f)),
+        border = BorderStroke(1.dp, if (palette.isDark) palette.border else cs.primary.copy(alpha = 0.22f)),
         modifier = modifier.testTag("settings_updates_card"),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             // Top Row: Caisse Cookie Brand Mark + Name on left, Pill Version Chip in top-right
             Row(

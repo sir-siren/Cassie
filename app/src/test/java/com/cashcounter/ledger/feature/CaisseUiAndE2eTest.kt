@@ -155,8 +155,8 @@ class CaisseUiAndE2eTest {
         assertEquals(0, composeRule.onAllNodesWithText("Main Till").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithText("Counter 2").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithText("Float").fetchSemanticsNodes().size)
-        composeRule.onNodeWithTag("counter_thumb_dock").assertIsDisplayed()
-        composeRule.onNodeWithTag("counter_quick_save_button").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("counter_thumb_dock").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("counter_quick_save_button").fetchSemanticsNodes().size)
         assertNoTechnicalStorageJargonDisplayed()
 
         // Enter 50,000 notes of ₹500 -> ₹2,50,00,000

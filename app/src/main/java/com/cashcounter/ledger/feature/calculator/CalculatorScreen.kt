@@ -108,7 +108,7 @@ fun CalculatorScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -166,14 +166,14 @@ fun CalculatorScreen(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Column(
                     modifier = Modifier
                         .weight(1.15f)
                         .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     CalculatorReadoutDeck(
                         state = state,
@@ -203,7 +203,7 @@ fun CalculatorScreen(
                         .weight(0.85f)
                         .fillMaxHeight(),
                     shape = TapeCardShape,
-                    contentPadding = 16.dp,
+                    contentPadding = 12.dp,
                 ) {
                     CalculationTapeContent(
                         records = state.history,
@@ -219,8 +219,8 @@ fun CalculatorScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance + 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = bottomClearance + 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 CalculatorReadoutDeck(
                     state = state,
@@ -286,13 +286,13 @@ private fun CalculatorReadoutDeck(
         modifier = Modifier.fillMaxWidth(),
         shape = ReadoutDeckShape,
         color = palette.heroCardBg,
-        border = BorderStroke(1.dp, cs.primary.copy(alpha = if (palette.isDark) 0.28f else 0.20f)),
+        border = BorderStroke(1.dp, if (palette.isDark) palette.border else cs.primary.copy(alpha = 0.20f)),
         shadowElevation = if (palette.isDark) 0.dp else ExpressiveTheme.elevation.level1,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             // Top expression breadcrumb
             Box(

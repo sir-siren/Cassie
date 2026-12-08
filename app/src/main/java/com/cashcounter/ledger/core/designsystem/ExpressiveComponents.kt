@@ -68,7 +68,6 @@ import kotlinx.coroutines.launch
 private val PrimaryRadius8Shape = RoundedCornerShape(8.dp)
 private val CompactRadius4Shape = RoundedCornerShape(4.dp)
 private val StepperSquircleShape = RoundedCornerShape(8.dp)
-private val CalcKeySquircleShape = RoundedCornerShape(8.dp)
 private val ConnectedStartShape = RoundedCornerShape(
     topStart = 8.dp,
     bottomStart = 8.dp,
@@ -107,10 +106,16 @@ fun ExpressiveMorphButton(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scaleState = animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.965f else 1f,
+        targetValue = if (isPressed && enabled) 0.96f else 1f,
         animationSpec = motion.fastSpatialSpec(),
         label = "btn_scale_spring",
     )
+    val morphCorner by animateDpAsState(
+        targetValue = if (isPressed && enabled) 4.dp else 8.dp,
+        animationSpec = motion.fastSpatialSpec(),
+        label = "btn_corner_morph",
+    )
+    val effectiveShape = if (shape === PrimaryRadius8Shape) RoundedCornerShape(morphCorner) else shape
     val animatedBg by animateColorAsState(
         targetValue = if (enabled) containerColor else MaterialTheme.colorScheme.surfaceContainerHighest,
         animationSpec = motion.fastEffectsSpec(),
@@ -144,7 +149,7 @@ fun ExpressiveMorphButton(
                 scaleX = s
                 scaleY = s
             },
-        shape = shape,
+        shape = effectiveShape,
         color = animatedBg,
         contentColor = animatedFg,
         border = border,
@@ -545,9 +550,14 @@ fun ExpressiveCalcKey(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scaleState = animateFloatAsState(
-        targetValue = if (isPressed) 0.935f else 1f,
+        targetValue = if (isPressed) 0.93f else 1f,
         animationSpec = motion.fastSpatialSpec(),
         label = "calc_key_scale",
+    )
+    val keyCorner by animateDpAsState(
+        targetValue = if (isPressed) 4.dp else 8.dp,
+        animationSpec = motion.fastSpatialSpec(),
+        label = "calc_key_corner",
     )
 
     Surface(
@@ -571,7 +581,7 @@ fun ExpressiveCalcKey(
                 scaleX = s
                 scaleY = s
             },
-        shape = CalcKeySquircleShape,
+        shape = RoundedCornerShape(keyCorner),
         color = containerColor,
         contentColor = contentColor,
         border = border,

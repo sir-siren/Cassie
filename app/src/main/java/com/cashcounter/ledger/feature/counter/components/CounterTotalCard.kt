@@ -1,5 +1,11 @@
 package com.cashcounter.ledger.feature.counter.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,10 +26,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -37,6 +45,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
@@ -78,7 +87,7 @@ fun CounterTotalCard(
     val cs = MaterialTheme.colorScheme
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
-    val heroBorder = BorderStroke(1.dp, cs.primary.copy(alpha = if (palette.isDark) 0.34f else 0.20f))
+    val heroBorder = BorderStroke(1.dp, if (palette.isDark) palette.border else cs.primary.copy(alpha = 0.20f))
 
     if (isCompactTypingMode) {
         Surface(
@@ -158,8 +167,11 @@ fun CounterTotalCard(
         return
     }
 
+    val motion = ExpressiveTheme.motion
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .animateContentSize(animationSpec = motion.defaultSpatialSpec()),
         shape = HeroCardShape,
         color = palette.heroCardBg,
         border = heroBorder,
@@ -168,9 +180,9 @@ fun CounterTotalCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = if (isExpanded) 14.dp else 9.dp),
+                .padding(horizontal = 12.dp, vertical = if (isExpanded) 12.dp else 8.dp),
         ) {
-            // Compact Top bar: LIVE REGISTER eyebrow + Expected Cash pill
+            // Compact Top bar: LIVE REGISTER eyebrow + Expected Cash pill (zero phantom top spacer)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -179,44 +191,45 @@ fun CounterTotalCard(
                 Text(
                     text = "LIVE REGISTER",
                     style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 10.sp),
-                    color = palette.heroCardFg.copy(alpha = 0.82f),
+                    color = palette.heroCardFg.copy(alpha = 0.84f),
                     maxLines = 1,
                 )
 
-                Surface(
-                    onClick = onToggleTargetInput,
-                    shape = CompactChipShape,
-                    color = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeBg else palette.heroPillBg,
-                    contentColor = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeFg else palette.heroPillFg,
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 28.dp)
-                        .testTag("counter_reconcile_toggle"),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                    Surface(
+                        onClick = onToggleTargetInput,
+                        shape = CompactChipShape,
+                        color = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeBg else palette.heroPillBg,
+                        contentColor = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeFg else palette.heroPillFg,
+                        border = if (showTargetInput || state.expectedAmount != null) null else BorderStroke(1.dp, palette.border),
+                        modifier = Modifier.testTag("counter_reconcile_toggle"),
                     ) {
-                        Icon(
-                            imageVector = CaisseIcons.Flag,
-                            contentDescription = null,
-                            modifier = Modifier.size(12.dp),
-                        )
-                        Text(
-                            text = if (state.expectedAmount != null) {
-                                "Target ${state.formattedExpectedAmount}"
-                            } else {
-                                "Expected Cash"
-                            },
-                            style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 10.5.sp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = CaisseIcons.Flag,
+                                contentDescription = null,
+                                modifier = Modifier.size(12.dp),
+                            )
+                            Text(
+                                text = if (state.expectedAmount != null) {
+                                    "Target ${state.formattedExpectedAmount}"
+                                } else {
+                                    "Expected Cash"
+                                },
+                                style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 10.5.sp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             // Slim Hero Row: Single-Line Auto-Sizing Grand Total + Inline Pieces Badge
             Row(
@@ -285,8 +298,12 @@ fun CounterTotalCard(
                     .testTag("counter_amount_words"),
             )
 
-            // Expandable Expected Cash Input + Live Variance Banner
-            if (showTargetInput) {
+            // Expandable Expected Cash Input + Live Variance Banner with M3 Expressive Spring Motion
+            AnimatedVisibility(
+                visible = showTargetInput,
+                enter = expandVertically(animationSpec = motion.defaultSpatialSpec()) + fadeIn(animationSpec = motion.fastEffectsSpec()),
+                exit = shrinkVertically(animationSpec = motion.fastSpatialSpec()) + fadeOut(animationSpec = motion.fastEffectsSpec()),
+            ) {
                 val expectedField = rememberCursorSafeTextFieldState(
                     externalValue = state.expectedAmountText,
                     key = "expected_cash_input",

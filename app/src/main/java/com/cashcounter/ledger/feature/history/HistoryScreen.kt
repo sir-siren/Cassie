@@ -28,7 +28,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -105,32 +104,34 @@ fun HistoryScreen(
             HistorySummaryBento(
                 state = state,
                 onSelectWindow = onSelectWindow,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             )
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Column(
                     modifier = Modifier
                         .weight(1.05f)
                         .fillMaxHeight(),
                 ) {
-                    HistoryThumbFilterDock(
+                    HistoryFilterControls(
                         filterState = state.filterState,
                         onSearchChange = onSearchChange,
                         onFlowFilterChange = onFlowFilterChange,
-                        showTopDivider = false,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                     HistoryFeedList(
                         state = state,
                         listState = listState,
                         includeInlineSummary = false,
+                        includeInlineFilters = false,
                         isSearchingWithIme = false,
                         onSelectWindow = onSelectWindow,
+                        onSearchChange = onSearchChange,
+                        onFlowFilterChange = onFlowFilterChange,
                         onSelectRecord = onSelectRecord,
                         onLoadMore = onLoadMore,
                         modifier = Modifier.weight(1f),
@@ -142,7 +143,7 @@ fun HistoryScreen(
                         .weight(0.95f)
                         .fillMaxHeight(),
                     shape = DetailCardShape,
-                    contentPadding = 16.dp,
+                    contentPadding = 12.dp,
                 ) {
                     val selected = state.selectedRecord
                     if (selected != null) {
@@ -167,25 +168,21 @@ fun HistoryScreen(
                 }
             }
         } else {
+            // Full-height, unobstructed scrollable History feed with inline summary + search/filters
             HistoryFeedList(
                 state = state,
                 listState = listState,
                 includeInlineSummary = !isImeVisible,
+                includeInlineFilters = true,
                 isSearchingWithIme = isImeVisible,
                 onSelectWindow = onSelectWindow,
+                onSearchChange = onSearchChange,
+                onFlowFilterChange = onFlowFilterChange,
                 onSelectRecord = onSelectRecord,
                 onLoadMore = onLoadMore,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 16.dp),
-            )
-
-            // Bottom Thumb-Zone 8dp Search & Flow Filter Dock
-            HistoryThumbFilterDock(
-                filterState = state.filterState,
-                onSearchChange = onSearchChange,
-                onFlowFilterChange = onFlowFilterChange,
-                showTopDivider = true,
+                    .padding(horizontal = 8.dp),
             )
         }
     }
@@ -211,7 +208,7 @@ private fun HistoryTopHeader(totalCount: Int) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+            .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -230,18 +227,17 @@ private fun HistoryTopHeader(totalCount: Int) {
                 text = "$totalCount TOTAL",
                 style = ExpressiveTheme.typography.labelSmallEmphasized,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
     }
 }
 
 @Composable
-private fun HistoryThumbFilterDock(
+private fun HistoryFilterControls(
     filterState: HistoryFilterState,
     onSearchChange: (String) -> Unit,
     onFlowFilterChange: (CashFlowType?) -> Unit,
-    showTopDivider: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -257,160 +253,142 @@ private fun HistoryThumbFilterDock(
         onValueChange = onSearchChange,
     )
 
-    Surface(
-        color = if (showTopDivider) {
-            if (palette.isDark) cs.surfaceContainerLow else cs.surfaceContainerLowest
-        } else {
-            cs.background
-        },
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("history_thumb_filter_dock"),
+            .testTag("history_filter_controls"),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (showTopDivider) {
-                HorizontalDivider(thickness = 1.dp, color = palette.border)
-            }
-            Column(
+        // Sleek 8dp inline Search Bar
+        Surface(
+            shape = SearchBoxShape,
+            color = cs.surfaceContainerLow,
+            border = BorderStroke(1.dp, palette.border),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp),
+        ) {
+            Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        horizontal = if (showTopDivider) 16.dp else 0.dp,
-                        vertical = if (showTopDivider) 8.dp else 0.dp,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .fillMaxSize()
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    options.forEach { option ->
-                        val selected = filterState.flowFilter == option
-                        val bg by animateColorAsState(
-                            targetValue = when {
-                                selected && option == CashFlowType.CASH_IN -> palette.creditContainer
-                                selected && option == CashFlowType.CASH_OUT -> palette.debitContainer
-                                selected -> cs.primaryContainer
-                                else -> cs.surfaceContainerLow
-                            },
-                            animationSpec = motion.fastEffectsSpec(),
-                            label = "hist_flow_bg_${option?.name ?: "ALL"}",
-                        )
-                        val fg by animateColorAsState(
-                            targetValue = when {
-                                selected && option == CashFlowType.CASH_IN -> palette.onCreditContainer
-                                selected && option == CashFlowType.CASH_OUT -> palette.onDebitContainer
-                                selected -> cs.onPrimaryContainer
-                                else -> cs.onSurfaceVariant
-                            },
-                            animationSpec = motion.fastEffectsSpec(),
-                            label = "hist_flow_fg_${option?.name ?: "ALL"}",
-                        )
-                        Surface(
-                            onClick = {
-                                CaisseHaptics.tick(view, hapticsEnabled)
-                                onFlowFilterChange(option)
-                            },
-                            shape = FilterChipShape,
-                            color = bg,
-                            contentColor = fg,
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = if (selected) fg.copy(alpha = 0.28f) else palette.border,
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 36.dp)
-                                .testTag("history_filter_${option?.name?.lowercase() ?: "all"}"),
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = cs.onSurfaceVariant,
+                    modifier = Modifier.size(17.dp),
+                )
+                BasicTextField(
+                    value = searchField.value,
+                    onValueChange = searchField.onValueChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurface),
+                    cursorBrush = SolidColor(cs.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("history_search_input"),
+                    decorationBox = { inner ->
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (searchField.value.text.isEmpty()) {
                                 Text(
-                                    text = option?.label ?: "All",
-                                    style = if (selected) {
-                                        ExpressiveTheme.typography.labelMediumEmphasized
-                                    } else {
-                                        MaterialTheme.typography.labelMedium
-                                    },
+                                    text = "Search party, shift, or remark…",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = cs.onSurfaceVariant.copy(alpha = 0.72f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            inner()
+                        }
+                    },
+                )
+                if (searchField.value.text.isNotEmpty()) {
+                    Surface(
+                        onClick = {
+                            CaisseHaptics.click(view, hapticsEnabled)
+                            searchField.clear()
+                        },
+                        shape = ChipShape4,
+                        color = cs.surfaceContainerHighest,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Clear search",
+                                tint = cs.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp),
+                            )
                         }
                     }
                 }
+            }
+        }
 
-                // Crisp 8dp Bottom-Zone Search Input
+        // Crisp 4-way Cash Flow Filter Chips
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            options.forEach { option ->
+                val selected = filterState.flowFilter == option
+                val bg by animateColorAsState(
+                    targetValue = when {
+                        selected && option == CashFlowType.CASH_IN -> palette.creditContainer
+                        selected && option == CashFlowType.CASH_OUT -> palette.debitContainer
+                        selected -> cs.primaryContainer
+                        else -> cs.surfaceContainerLow
+                    },
+                    animationSpec = motion.fastEffectsSpec(),
+                    label = "hist_flow_bg_${option?.name ?: "ALL"}",
+                )
+                val fg by animateColorAsState(
+                    targetValue = when {
+                        selected && option == CashFlowType.CASH_IN -> palette.onCreditContainer
+                        selected && option == CashFlowType.CASH_OUT -> palette.onDebitContainer
+                        selected -> cs.onPrimaryContainer
+                        else -> cs.onSurfaceVariant
+                    },
+                    animationSpec = motion.fastEffectsSpec(),
+                    label = "hist_flow_fg_${option?.name ?: "ALL"}",
+                )
                 Surface(
-                    shape = SearchBoxShape,
-                    color = cs.surfaceContainerLow,
-                    border = BorderStroke(1.dp, palette.border),
+                    onClick = {
+                        CaisseHaptics.tick(view, hapticsEnabled)
+                        onFlowFilterChange(option)
+                    },
+                    shape = FilterChipShape,
+                    color = bg,
+                    contentColor = fg,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (selected) fg.copy(alpha = 0.30f) else palette.border,
+                    ),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp),
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 34.dp)
+                        .testTag("history_filter_${option?.name?.lowercase() ?: "all"}"),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Box(
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Search,
-                            contentDescription = null,
-                            tint = cs.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        BasicTextField(
-                            value = searchField.value,
-                            onValueChange = searchField.onValueChange,
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurface),
-                            cursorBrush = SolidColor(cs.primary),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("history_search_input"),
-                            decorationBox = { inner ->
-                                Box(contentAlignment = Alignment.CenterStart) {
-                                    if (searchField.value.text.isEmpty()) {
-                                        Text(
-                                            text = "Search party, shift, or remark…",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = cs.onSurfaceVariant.copy(alpha = 0.72f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                    inner()
-                                }
+                        Text(
+                            text = option?.label ?: "All",
+                            style = if (selected) {
+                                ExpressiveTheme.typography.labelMediumEmphasized
+                            } else {
+                                MaterialTheme.typography.labelMedium
                             },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        if (searchField.value.text.isNotEmpty()) {
-                            Surface(
-                                onClick = {
-                                    CaisseHaptics.click(view, hapticsEnabled)
-                                    searchField.clear()
-                                },
-                                shape = ChipShape4,
-                                color = cs.surfaceContainerHighest,
-                                modifier = Modifier.size(30.dp),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Close,
-                                        contentDescription = "Clear search",
-                                        tint = cs.onSurfaceVariant,
-                                        modifier = Modifier.size(15.dp),
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -423,20 +401,24 @@ private fun HistoryFeedList(
     state: HistoryUiState,
     listState: LazyListState,
     includeInlineSummary: Boolean,
+    includeInlineFilters: Boolean,
     isSearchingWithIme: Boolean,
     onSelectWindow: (SummaryWindow) -> Unit,
+    onSearchChange: (String) -> Unit,
+    onFlowFilterChange: (CashFlowType?) -> Unit,
     onSelectRecord: (CashCountRecord) -> Unit,
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val bottomClearance = LocalBottomBarClearance.current
+    val motion = ExpressiveTheme.motion
 
     LazyColumn(
         state = listState,
         modifier = modifier.testTag("history_feed_list"),
         contentPadding = PaddingValues(
-            top = if (isSearchingWithIme) 6.dp else 4.dp,
-            bottom = bottomClearance + 16.dp,
+            top = if (isSearchingWithIme) 6.dp else 2.dp,
+            bottom = bottomClearance + 14.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -445,7 +427,18 @@ private fun HistoryFeedList(
                 HistorySummaryBento(
                     state = state,
                     onSelectWindow = onSelectWindow,
-                    modifier = Modifier.padding(bottom = 4.dp),
+                    modifier = Modifier.padding(bottom = 2.dp),
+                )
+            }
+        }
+
+        if (includeInlineFilters) {
+            item(key = "history_inline_filters", contentType = "inline_filters") {
+                HistoryFilterControls(
+                    filterState = state.filterState,
+                    onSearchChange = onSearchChange,
+                    onFlowFilterChange = onFlowFilterChange,
+                    modifier = Modifier.padding(bottom = 2.dp),
                 )
             }
         }
@@ -460,13 +453,13 @@ private fun HistoryFeedList(
                         "No Saved Slips Yet"
                     },
                     subtitle = if (state.filterState.searchQuery.isNotBlank() || state.filterState.flowFilter != null) {
-                        "Try clearing your search text or switching the cash flow filter below."
+                        "Try clearing your search text or switching the cash flow filter above."
                     } else {
-                        "Count notes in Counter and tap Save Slip to build your daily ledger."
+                        "Count notes in Counter and tap Save to History to build your daily ledger."
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 28.dp),
+                        .padding(vertical = 24.dp),
                 )
             }
         } else {
@@ -502,6 +495,11 @@ private fun HistoryFeedList(
                         groupSize = group.items.size,
                         isSelected = state.filterState.selectedRecordId == item.record.id,
                         onClick = { onSelectRecord(item.record) },
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = motion.fastEffectsSpec(),
+                            placementSpec = motion.defaultSpatialSpec(),
+                            fadeOutSpec = motion.fastEffectsSpec(),
+                        ),
                     )
                 }
             }
@@ -537,6 +535,7 @@ private fun HistorySlipRow(
     groupSize: Int,
     isSelected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val record = item.record
     val palette = ExpressiveTheme.palette
@@ -570,7 +569,7 @@ private fun HistorySlipRow(
         emphasizedColor = cs.primaryContainer.copy(alpha = 0.25f),
         defaultColor = cs.surfaceContainerLowest,
         onClick = onClick,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .testTag("history_record_${record.id}"),
     ) {

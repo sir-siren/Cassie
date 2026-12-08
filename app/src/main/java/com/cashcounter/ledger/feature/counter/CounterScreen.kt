@@ -3,13 +3,11 @@ package com.cashcounter.ledger.feature.counter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,9 +45,7 @@ import com.cashcounter.ledger.R
 import com.cashcounter.ledger.core.designsystem.CaisseBrandMint
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
-import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
-import com.cashcounter.ledger.core.designsystem.HapticStyle
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.ShiftTag
 import com.cashcounter.ledger.core.ui.LocalBottomBarClearance
@@ -110,8 +105,8 @@ fun CounterScreen(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 DenominationList(
                     noteRows = state.noteRows,
@@ -179,7 +174,7 @@ fun CounterScreen(
                     onClearExpected = onClearExpected,
                     onExpectedFocusChanged = { isExpectedFocused = it },
                     onDismissKeyboard = dismissKeyboard,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                 )
                 DenominationList(
                     noteRows = state.noteRows,
@@ -189,12 +184,12 @@ fun CounterScreen(
                     noteStepSize = state.noteStepSize,
                     onNoteStepSizeChange = onNoteStepSizeChange,
                     listState = listState,
-                    bottomPadding = bottomClearance + 16.dp,
+                    bottomPadding = bottomClearance + 14.dp,
                     onCountChange = onCountChange,
                     onStepCount = onStepCount,
                     onClearDenomination = onClearDenomination,
                     footerContent = {
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
                         RegisterEntryCard(
                             flowType = state.flowType,
                             shiftTag = state.shiftTag,
@@ -215,69 +210,8 @@ fun CounterScreen(
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = 8.dp),
                 )
-
-                // Ergonomic single-action Thumb-Zone Save Dock directly above bottom nav bar
-                if (!isImeVisible) {
-                    CounterThumbSaveDock(
-                        hasData = state.hasData,
-                        isEditing = state.editingRecordId > 0L,
-                        onSave = onSave,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * Clean, 100% ergonomic thumb-zone dock anchored directly above the bottom navigation bar.
- * Full-width 8dp primary action button for effortless one-handed slip saving.
- */
-@Composable
-private fun CounterThumbSaveDock(
-    hasData: Boolean,
-    isEditing: Boolean,
-    onSave: () -> Unit,
-) {
-    val cs = MaterialTheme.colorScheme
-    val palette = ExpressiveTheme.palette
-
-    Surface(
-        color = if (palette.isDark) cs.surfaceContainerLow else cs.surfaceContainerLowest,
-        tonalElevation = 0.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("counter_thumb_dock"),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(thickness = 1.dp, color = palette.border.copy(alpha = 0.55f))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                ExpressiveMorphButton(
-                    onClick = onSave,
-                    enabled = hasData,
-                    containerColor = cs.primary,
-                    contentColor = cs.onPrimary,
-                    hapticStyle = HapticStyle.CONFIRM,
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp)
-                        .testTag("counter_quick_save_button"),
-                ) {
-                    Icon(CaisseIcons.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (isEditing) "Update Slip" else "Save Slip",
-                        style = ExpressiveTheme.typography.titleSmallEmphasized,
-                        maxLines = 1,
-                    )
-                }
             }
         }
     }
@@ -292,7 +226,7 @@ private fun CounterTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 4.dp),
+            .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ExpressiveCookieBadge(

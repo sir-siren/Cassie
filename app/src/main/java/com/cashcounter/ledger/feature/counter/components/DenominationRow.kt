@@ -115,7 +115,7 @@ fun DenominationSectionContainer(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 14.dp),
+                .padding(horizontal = 8.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             // Compact Section Header + Live Section Total Pill
@@ -345,7 +345,7 @@ fun DenominationRow(
         isEmphasized = isActive,
         emphasizedColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         defaultColor = if (palette.isDark) {
-            MaterialTheme.colorScheme.surfaceContainer
+            MaterialTheme.colorScheme.surfaceContainerLow
         } else {
             MaterialTheme.colorScheme.surfaceContainerLowest
         },

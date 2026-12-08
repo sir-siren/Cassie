@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -152,10 +154,20 @@ fun CashLedgerAppContent(
                 targetState = activeTab,
                 modifier = contentMod,
                 transitionSpec = {
-                    (fadeIn(motion.fastEffectsSpec()) + scaleIn(
-                        initialScale = 0.985f,
-                        animationSpec = motion.fastSpatialSpec(),
-                    )) togetherWith fadeOut(motion.fastEffectsSpec())
+                    val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                    (fadeIn(motion.fastEffectsSpec()) +
+                        slideInHorizontally(
+                            animationSpec = motion.defaultSpatialSpec(),
+                            initialOffsetX = { width -> (width * 0.06f * direction).toInt() },
+                        ) +
+                        scaleIn(
+                            initialScale = 0.985f,
+                            animationSpec = motion.defaultSpatialSpec(),
+                        )) togetherWith (fadeOut(motion.fastEffectsSpec()) +
+                        slideOutHorizontally(
+                            animationSpec = motion.fastSpatialSpec(),
+                            targetOffsetX = { width -> (-width * 0.04f * direction).toInt() },
+                        ))
                 },
                 label = "caisse_tab_transition",
             ) { destination ->

@@ -98,7 +98,7 @@ fun RegisterEntryCard(
         containerColor = palette.registerContainerBg,
         borderColor = palette.registerContainerBorder,
         shape = RegisterCardShape,
-        contentPadding = 16.dp,
+        contentPadding = 12.dp,
         modifier = Modifier.testTag("register_entry_card"),
     ) {
         Text(

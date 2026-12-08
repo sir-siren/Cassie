@@ -39,7 +39,7 @@ Caisse is a fast, private Android cash register and denomination counter built f
 - **Amount in words in 5 formats.** Converts live totals into Indian English (Lakhs & Crores with Indian comma grouping), **International English · US** (American short-scale Thousand, Million, Billion, Trillion & beyond with 3-digit comma grouping across UI, PDFs, and slip images), Hindi (`हिन्दी`), Malayalam (`മലയാളം`), and Tamil (`தமிழ்`).
 - **Decimal-exact business calculator.** Powered by `BigDecimal` with smart percentage arithmetic (`1000+18% = 1180`), one-tap `+18% GST`, `Round ₹`, a persistent calculation tape, and multi-page A4 PDF export.
 - **Fast local history, staged exports & atomic `.caisse` backups.** Filter saved cash slips across **Today**, **7 Days**, and **30 Days** windows, search by party, remark, or shift tag, reload any slip into the counter, export **Cash PDF**, **Cash CSV**, and **Calc PDF** via staged zero-permission SAF writes, and create or restore SHA-256-verified `.caisse` schema v2 backups (with backward compatibility for v1 files, preview confirmation, and transactional Room rollback).
-- **Pure Dark & Light Green Material 3 Expressive UI — private by design.** Crisp `8dp` / `4dp` corner geometry on an `8dp` spacing grid, pure black and neutral charcoal dark surfaces paired with vivid emerald accents, a compact icon-only bottom navigation bar (switching to a side `NavigationRail` on tablets/foldables), locally bundled `Google Sans Flex` typography, optional Biometric / PIN App Lock, `FLAG_SECURE` Privacy Screen, and one-tap **Check for Updates** via GitHub Releases with SHA-256 verification.
+- **AMOLED True Black Dark & Light Material 3 Expressive UI — private by design.** Crisp `8dp` / `4dp` corner geometry on an `8dp` spacing grid, true `#000000` AMOLED black dark surfaces with monochrome hairline borders and vivid emerald accents, a compact icon-only bottom navigation bar (switching to a side `NavigationRail` on tablets/foldables), locally bundled `Google Sans Flex` typography, optional Biometric / PIN App Lock, `FLAG_SECURE` Privacy Screen, and one-tap **Check for Updates** via GitHub Releases with SHA-256 verification.
 
 ## 🚀 Usage
 
@@ -107,7 +107,7 @@ Push a semantic version tag (for example `v2.8.0`) after adding `KEYSTORE_BASE64
 
 If you want to tweak things yourself, here's where to look:
 
-- **Pure Dark & Light Green Material 3 Expressive palette, container swatches, and `8dp`/`4dp` shapes:** `app/src/main/java/com/cashcounter/ledger/core/designsystem/`
+- **AMOLED True Black Dark & Light Green Material 3 Expressive palette, container swatches, and `8dp`/`4dp` shapes:** `app/src/main/java/com/cashcounter/ledger/core/designsystem/`
 - **Wave-like haptic waveform profiles & toggle policy:** `app/src/main/java/com/cashcounter/ledger/core/ui/CaisseHaptics.kt`
 - **Typography scale & Google Sans Flex variation axes:** `app/src/main/java/com/cashcounter/ledger/core/designsystem/Type.kt`
 - **Denominations, shift tags, and amount-in-words languages (Indian & American short-scale):** `app/src/main/java/com/cashcounter/ledger/core/model/DomainModels.kt` & `domain/counter/math/NumberToWordsConverter.kt`
