@@ -76,7 +76,7 @@ mise run package
 
 ### 5. Automated GitHub Releases
 
-Push a semantic version tag (for example `v2.8.0`) after adding `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's GitHub Actions secrets. See **[docs/action_release.md](docs/action_release.md)** for the full step-by-step GitHub Actions release & in-app update setup guide, and **[DEVELOPMENT.md](DEVELOPMENT.md)** for local Android CLI development.
+Push a semantic version tag (for example `v2.9.0`) after adding `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's GitHub Actions secrets. See **[docs/action_release.md](docs/action_release.md)** for the full step-by-step GitHub Actions release & in-app update setup guide, and **[DEVELOPMENT.md](DEVELOPMENT.md)** for local Android CLI development.
 
 ## 📱 Navigation & Quick Controls
 
@@ -92,7 +92,7 @@ Push a semantic version tag (for example `v2.8.0`) after adding `KEYSTORE_BASE64
 
 | Category             | Constant / Setting                        | Default Value                     | Location                                                                 |
 | :------------------- | :---------------------------------------- | :-------------------------------- | :----------------------------------------------------------------------- |
-| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `2.8.0` (`20800`) / API `24`–`36` | `app/build.gradle.kts`                                                               |
+| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `2.9.0` (`20900`) / API `24`–`36` | `app/build.gradle.kts`                                                               |
 | **Denominations**    | Notes (`₹500`–`₹10`) & Coins (`₹20`–`₹1`) | `6` notes, `5` coins              | `app/src/main/java/com/cashcounter/ledger/core/model/DomainModels.kt`                |
 | **Precision Engine** | Counter / Calculator math types           | `BigInteger` / `BigDecimal`       | `app/src/main/java/com/cashcounter/ledger/domain/`                                   |
 | **Haptics Engine**   | Wave-shaped tactile vibration             | In-app toggle gated (`Vibrator`)  | `app/src/main/java/com/cashcounter/ledger/core/ui/CaisseHaptics.kt`                  |
