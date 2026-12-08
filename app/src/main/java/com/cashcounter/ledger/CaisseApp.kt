@@ -39,6 +39,16 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -52,6 +62,9 @@ import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalBottomBarClearance
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
+import com.cashcounter.ledger.core.ui.LocalWindowPosture
+import com.cashcounter.ledger.core.ui.SafePlatformActions
+import com.cashcounter.ledger.core.ui.WindowPosture
 import com.cashcounter.ledger.core.ui.WindowSizeTier
 import com.cashcounter.ledger.di.AppContainer
 import com.cashcounter.ledger.feature.calculator.CalculatorRoute
@@ -137,6 +150,7 @@ fun CashLedgerAppContent(
     val counterListState = rememberLazyListState()
     val historyListState = rememberLazyListState()
     val settingsListState = rememberLazyListState()
+    val context = LocalContext.current
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
 
@@ -144,12 +158,59 @@ fun CashLedgerAppContent(
         activeTab = AppDestination.COUNTER
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    val keyboardShortcutModifier = Modifier.onPreviewKeyEvent { event: KeyEvent ->
+        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        val primaryModifier = event.isCtrlPressed || event.isMetaPressed
+        if (primaryModifier) {
+            when (event.key) {
+                Key.One -> {
+                    activeTab = AppDestination.COUNTER
+                    return@onPreviewKeyEvent true
+                }
+                Key.Two -> {
+                    activeTab = AppDestination.CALCULATOR
+                    return@onPreviewKeyEvent true
+                }
+                Key.Three -> {
+                    activeTab = AppDestination.HISTORY
+                    return@onPreviewKeyEvent true
+                }
+                Key.Four -> {
+                    activeTab = AppDestination.SETTINGS
+                    return@onPreviewKeyEvent true
+                }
+                Key.S -> {
+                    if (activeTab == AppDestination.COUNTER) {
+                        val currentState = counterViewModel.uiState.value
+                        if (currentState.hasData) {
+                            counterViewModel.saveCurrentCount {
+                                CaisseHaptics.confirm(view, hapticsEnabled)
+                                SafePlatformActions.safeToast(context, "Cash slip saved to History")
+                            }
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                }
+            }
+        }
+        if (activeTab == AppDestination.CALCULATOR && !primaryModifier) {
+            return@onPreviewKeyEvent dispatchCalculatorHardwareKey(event, calculatorViewModel)
+        }
+        false
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .then(keyboardShortcutModifier),
+    ) {
         val windowTier = WindowSizeTier.fromWidth(maxWidth)
+        val windowPosture = WindowPosture.resolve(maxWidth, maxHeight)
         val palette = ExpressiveTheme.palette
         val motion = ExpressiveTheme.motion
 
         val screenContent: @Composable (Modifier) -> Unit = { contentMod ->
+            CompositionLocalProvider(LocalWindowPosture provides windowPosture) {
             AnimatedContent(
                 targetState = activeTab,
                 modifier = contentMod,
@@ -211,6 +272,7 @@ fun CashLedgerAppContent(
                         )
                     }
                 }
+            }
             }
         }
 
@@ -324,5 +386,49 @@ fun CashLedgerAppContent(
                 }
             }
         }
+    }
+}
+
+private fun dispatchCalculatorHardwareKey(
+    event: KeyEvent,
+    viewModel: CalculatorViewModel,
+): Boolean {
+    if (event.isShiftPressed) {
+        when (event.key) {
+            Key.Equals, Key.Plus -> {
+                viewModel.onOperator('+')
+                return true
+            }
+            Key.Eight -> {
+                viewModel.onOperator('×')
+                return true
+            }
+            Key.Five -> {
+                viewModel.onPercent()
+                return true
+            }
+            else -> Unit
+        }
+    }
+    return when (event.key) {
+        Key.Zero, Key.NumPad0 -> { viewModel.onDigit("0"); true }
+        Key.One, Key.NumPad1 -> { viewModel.onDigit("1"); true }
+        Key.Two, Key.NumPad2 -> { viewModel.onDigit("2"); true }
+        Key.Three, Key.NumPad3 -> { viewModel.onDigit("3"); true }
+        Key.Four, Key.NumPad4 -> { viewModel.onDigit("4"); true }
+        Key.Five, Key.NumPad5 -> { viewModel.onDigit("5"); true }
+        Key.Six, Key.NumPad6 -> { viewModel.onDigit("6"); true }
+        Key.Seven, Key.NumPad7 -> { viewModel.onDigit("7"); true }
+        Key.Eight, Key.NumPad8 -> { viewModel.onDigit("8"); true }
+        Key.Nine, Key.NumPad9 -> { viewModel.onDigit("9"); true }
+        Key.Period, Key.NumPadDot -> { viewModel.onDecimal(); true }
+        Key.Plus, Key.NumPadAdd -> { viewModel.onOperator('+'); true }
+        Key.Minus, Key.NumPadSubtract -> { viewModel.onOperator('−'); true }
+        Key.Multiply, Key.NumPadMultiply -> { viewModel.onOperator('×'); true }
+        Key.Slash, Key.NumPadDivide -> { viewModel.onOperator('÷'); true }
+        Key.Enter, Key.NumPadEnter, Key.Equals, Key.NumPadEquals -> { viewModel.onEquals(); true }
+        Key.Backspace -> { viewModel.onBackspace(); true }
+        Key.Escape, Key.Delete -> { viewModel.onClearAll(); true }
+        else -> false
     }
 }

@@ -3,6 +3,7 @@ package com.cashcounter.ledger
 import android.app.Application
 import android.content.ComponentCallbacks2
 import com.cashcounter.ledger.core.common.CurrencyFormatter
+import com.cashcounter.ledger.core.safety.CaisseCrashShield
 import com.cashcounter.ledger.di.AppContainer
 
 /**
@@ -17,6 +18,11 @@ class CaisseApplication : Application() {
     val appContainer: AppContainer by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         containerInitialized = true
         AppContainer(this)
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        CaisseCrashShield.install(this)
     }
 
     override fun onTrimMemory(level: Int) {

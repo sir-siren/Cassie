@@ -4,18 +4,24 @@ import com.cashcounter.ledger.core.model.CalculationRecord
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
+import com.cashcounter.ledger.core.model.HapticIntensity
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.model.WordsLanguage
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigInteger
 import java.security.MessageDigest
+import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import javax.crypto.Cipher
+import javax.crypto.Mac
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
 /**
- * Portable user preferences included in schema v2 `.caisse` backups.
+ * Portable user preferences included in schema v2/v3 `.caisse` backups.
  * Device-bound security toggles (`appLockEnabled`, `privacyScreenEnabled`, `onboardingCompleted`)
  * and encryption keys are intentionally excluded so restoring onto a new device never locks the
  * user out or transfers device keystore state.
@@ -25,6 +31,7 @@ data class PortableSettings(
     val wordsLanguage: WordsLanguage = WordsLanguage.EN_IN,
     val themeMode: String = "SYSTEM",
     val hapticsEnabled: Boolean = true,
+    val hapticIntensity: HapticIntensity = HapticIntensity.MEDIUM,
 ) {
     companion object {
         fun fromUserSettings(settings: UserSettings): PortableSettings = PortableSettings(
@@ -32,6 +39,7 @@ data class PortableSettings(
             wordsLanguage = settings.wordsLanguage,
             themeMode = settings.themeMode,
             hapticsEnabled = settings.hapticsEnabled,
+            hapticIntensity = settings.hapticIntensity,
         )
     }
 }
@@ -43,12 +51,14 @@ data class BackupBundle(
     val exportedAtMillis: Long = 0L,
     val portableSettings: PortableSettings? = null,
     val draftCounts: Map<String, BigInteger>? = null,
+    val isEncrypted: Boolean = false,
 )
 
 sealed interface BackupEncodeResult {
     data class Success(
         val jsonContent: String,
         val byteSize: Int,
+        val isEncrypted: Boolean = false,
     ) : BackupEncodeResult
 
     data class Error(val message: String) : BackupEncodeResult
@@ -56,39 +66,67 @@ sealed interface BackupEncodeResult {
 
 sealed interface BackupImportResult {
     data class Success(val bundle: BackupBundle) : BackupImportResult
+    data object PassphraseRequired : BackupImportResult
     data class Error(val message: String) : BackupImportResult
 }
 
 /**
- * Versioned `.caisse` backup codec with symmetric encode/decode limits and SHA-256 integrity
- * verification.
+ * Versioned `.caisse` backup codec with symmetric encode/decode limits, SHA-256 integrity
+ * verification (v1/v2), and post-quantum-resistant AES-256-GCM + PBKDF2-HMAC-SHA512
+ * passphrase-encrypted backups (v3).
  *
  * Compatibility & safety invariants:
- * - Schema v2 writes cash slips, calculator history, portable display/haptic preferences, and any
- *   non-empty unsaved counter draft.
+ * - Schema v3 encrypts the entire backup payload with AES-256-GCM (128-bit AEAD tag,
+ *   fresh 96-bit SecureRandom IV, authenticated AAD) using a 256-bit key derived from the user's
+ *   passphrase via RFC 2898 PBKDF2-HMAC-SHA512 (120,000 iterations, 256-bit random salt).
+ * - Schema v2 writes plain JSON with SHA-256 integrity check (slips, calculator history,
+ *   portable preferences, and active draft).
  * - Schema v1 files (slips + calculator history only) remain 100% importable.
  * - Both encode and decode enforce the exact same 10 MB file size cap and 10,000-row per-table
  *   limit so Caisse never creates a backup file that its own importer would refuse.
- * - SHA-256 guards against accidental file corruption or partial writes; it is an integrity check,
- *   not encryption. Totals are recomputed from validated denomination counts on import.
+ * - Totals are always recomputed from validated denomination counts on import.
  */
 object BackupCodec {
 
     const val FORMAT_ID = "caisse-backup"
     const val MIN_SUPPORTED_SCHEMA_VERSION = 1
     const val SCHEMA_VERSION = 2
+    const val ENCRYPTED_SCHEMA_VERSION = 3
     const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
     const val MAX_RECORDS_PER_TABLE = 10_000
+    const val PBKDF2_ITERATIONS = 120_000
+    const val MIN_PASSPHRASE_LENGTH = 6
+    private const val MIN_DECODE_ITERATIONS = 10_000
+    private const val MAX_DECODE_ITERATIONS = 1_000_000
+    private const val SALT_BYTES = 32
+    private const val GCM_IV_BYTES = 12
+    private const val GCM_TAG_BITS = 128
+    private const val DERIVED_KEY_BYTES = 32
+    private const val KDF_NAME = "PBKDF2-HMAC-SHA512"
+    private const val CIPHER_NAME = "AES-256-GCM"
+    private const val AES_GCM_TRANSFORMATION = "AES/GCM/NoPadding"
     private val VALID_THEME_MODES = setOf("SYSTEM", "LIGHT", "DARK")
+
+    private val secureRandom = SecureRandom()
 
     private val fileStampFormat = object : ThreadLocal<SimpleDateFormat>() {
         override fun initialValue(): SimpleDateFormat =
             SimpleDateFormat("yyyyMMdd_HHmm", Locale.US)
     }
 
-    fun suggestedFileName(nowMillis: Long = System.currentTimeMillis()): String =
-        "caisse_backup_${(fileStampFormat.get() ?: SimpleDateFormat("yyyyMMdd_HHmm", Locale.US)).format(Date(nowMillis))}.caisse"
+    fun suggestedFileName(
+        nowMillis: Long = System.currentTimeMillis(),
+        encrypted: Boolean = false,
+    ): String {
+        val stamp = (fileStampFormat.get() ?: SimpleDateFormat("yyyyMMdd_HHmm", Locale.US))
+            .format(Date(nowMillis))
+        val suffix = if (encrypted) "_encrypted" else ""
+        return "caisse_backup_${stamp}${suffix}.caisse"
+    }
 
+    /**
+     * Encodes a backup into schema v2 (plain SHA-256 verified JSON).
+     */
     fun encodeChecked(
         cashCounts: List<CashCountRecord>,
         calculations: List<CalculationRecord>,
@@ -102,6 +140,264 @@ object BackupCodec {
             )
         }
 
+        val payloadJson = buildPayloadJson(
+            cashCounts = cashCounts,
+            calculations = calculations,
+            portableSettings = portableSettings,
+            draftCounts = draftCounts,
+        )
+        val digestHex = sha256Hex(payloadJson.toByteArray(Charsets.UTF_8))
+
+        val envelope = JSONObject()
+            .put("format", FORMAT_ID)
+            .put("schemaVersion", SCHEMA_VERSION)
+            .put("exportedAt", exportedAtMillis)
+            .put("sha256", digestHex)
+            .put("payload", payloadJson)
+            .toString(2)
+
+        val byteSize = envelope.toByteArray(Charsets.UTF_8).size
+        if (byteSize > MAX_BACKUP_BYTES) {
+            return BackupEncodeResult.Error("Backup exceeds the 10 MB safety limit.")
+        }
+        return BackupEncodeResult.Success(
+            jsonContent = envelope,
+            byteSize = byteSize,
+            isEncrypted = false,
+        )
+    }
+
+    /**
+     * Encodes a schema v3 passphrase-encrypted `.caisse` backup using AES-256-GCM +
+     * PBKDF2-HMAC-SHA512 (256-bit key, 256-bit salt, 96-bit IV, authenticated AAD).
+     *
+     * Note: The caller should wipe [passphrase] (`fill('\u0000')`) after this call returns.
+     */
+    fun encodeEncryptedChecked(
+        cashCounts: List<CashCountRecord>,
+        calculations: List<CalculationRecord>,
+        passphrase: CharArray,
+        exportedAtMillis: Long = System.currentTimeMillis(),
+        portableSettings: PortableSettings? = null,
+        draftCounts: Map<String, BigInteger>? = null,
+        iterations: Int = PBKDF2_ITERATIONS,
+    ): BackupEncodeResult {
+        if (passphrase.size < MIN_PASSPHRASE_LENGTH) {
+            return BackupEncodeResult.Error(
+                "Passphrase must be at least $MIN_PASSPHRASE_LENGTH characters.",
+            )
+        }
+        if (cashCounts.size > MAX_RECORDS_PER_TABLE || calculations.size > MAX_RECORDS_PER_TABLE) {
+            return BackupEncodeResult.Error(
+                "Backup exceeds maximum record limit ($MAX_RECORDS_PER_TABLE per table).",
+            )
+        }
+        val safeIterations = iterations.coerceIn(MIN_DECODE_ITERATIONS, MAX_DECODE_ITERATIONS)
+        val payloadJson = buildPayloadJson(
+            cashCounts = cashCounts,
+            calculations = calculations,
+            portableSettings = portableSettings,
+            draftCounts = draftCounts,
+        )
+
+        val salt = ByteArray(SALT_BYTES).also { secureRandom.nextBytes(it) }
+        val iv = ByteArray(GCM_IV_BYTES).also { secureRandom.nextBytes(it) }
+        val plainBytes = payloadJson.toByteArray(Charsets.UTF_8)
+        val derivedKey = deriveAes256Key(passphrase, salt, safeIterations)
+
+        val ciphertext = try {
+            val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
+            cipher.init(
+                Cipher.ENCRYPT_MODE,
+                SecretKeySpec(derivedKey, "AES"),
+                GCMParameterSpec(GCM_TAG_BITS, iv),
+            )
+            cipher.updateAAD(buildV3Aad(safeIterations))
+            cipher.doFinal(plainBytes)
+        } catch (_: Exception) {
+            return BackupEncodeResult.Error("Could not encrypt backup payload safely.")
+        } finally {
+            derivedKey.fill(0)
+            plainBytes.fill(0)
+        }
+
+        val envelope = JSONObject()
+            .put("format", FORMAT_ID)
+            .put("schemaVersion", ENCRYPTED_SCHEMA_VERSION)
+            .put("exportedAt", exportedAtMillis)
+            .put("cipher", CIPHER_NAME)
+            .put("kdf", KDF_NAME)
+            .put("iterations", safeIterations)
+            .put("salt", bytesToBase64(salt))
+            .put("iv", bytesToBase64(iv))
+            .put("ciphertext", bytesToBase64(ciphertext))
+            .toString(2)
+
+        salt.fill(0)
+        iv.fill(0)
+        ciphertext.fill(0)
+
+        val byteSize = envelope.toByteArray(Charsets.UTF_8).size
+        if (byteSize > MAX_BACKUP_BYTES) {
+            return BackupEncodeResult.Error("Backup exceeds the 10 MB safety limit.")
+        }
+        return BackupEncodeResult.Success(
+            jsonContent = envelope,
+            byteSize = byteSize,
+            isEncrypted = true,
+        )
+    }
+
+    fun encode(
+        cashCounts: List<CashCountRecord>,
+        calculations: List<CalculationRecord>,
+        exportedAtMillis: Long = System.currentTimeMillis(),
+        portableSettings: PortableSettings? = null,
+        draftCounts: Map<String, BigInteger>? = null,
+    ): String = when (
+        val res = encodeChecked(
+            cashCounts = cashCounts,
+            calculations = calculations,
+            exportedAtMillis = exportedAtMillis,
+            portableSettings = portableSettings,
+            draftCounts = draftCounts,
+        )
+    ) {
+        is BackupEncodeResult.Success -> res.jsonContent
+        is BackupEncodeResult.Error -> throw IllegalArgumentException(res.message)
+    }
+
+    /**
+     * Decodes a `.caisse` v1, v2, or encrypted v3 backup.
+     * For encrypted v3 files, returns [BackupImportResult.PassphraseRequired] when [passphrase]
+     * is null or empty.
+     */
+    fun decode(rawBytes: ByteArray, passphrase: CharArray? = null): BackupImportResult {
+        if (rawBytes.isEmpty()) {
+            return BackupImportResult.Error("Backup file is empty.")
+        }
+        if (rawBytes.size > MAX_BACKUP_BYTES) {
+            return BackupImportResult.Error("Backup file exceeds the 10 MB safety limit.")
+        }
+        val rawText = rawBytes.toString(Charsets.UTF_8)
+        val root = runCatching { JSONObject(rawText) }.getOrElse {
+            return BackupImportResult.Error("Backup file is not valid Caisse backup data.")
+        }
+
+        val format = root.optString("format", "")
+        if (format != FORMAT_ID) {
+            return BackupImportResult.Error("Unsupported backup format.")
+        }
+        val schemaVersion = root.optInt("schemaVersion", -1)
+        if (schemaVersion !in MIN_SUPPORTED_SCHEMA_VERSION..ENCRYPTED_SCHEMA_VERSION) {
+            return BackupImportResult.Error("Unsupported backup version ($schemaVersion).")
+        }
+
+        val exportedAt = root.optLong("exportedAt", 0L).coerceAtLeast(0L)
+
+        if (schemaVersion == ENCRYPTED_SCHEMA_VERSION) {
+            return decodeEncryptedV3(root, exportedAt, passphrase)
+        }
+
+        val expectedHex = root.optString("sha256", "").trim().lowercase(Locale.US)
+        val payloadRaw = root.optString("payload", "")
+        if (expectedHex.length != 64 || payloadRaw.isEmpty()) {
+            return BackupImportResult.Error("Backup file is missing integrity metadata.")
+        }
+
+        val actualBytes = sha256Bytes(payloadRaw.toByteArray(Charsets.UTF_8))
+        val expectedBytes = hexToBytesOrNull(expectedHex)
+            ?: return BackupImportResult.Error("Backup integrity checksum is malformed.")
+        if (!MessageDigest.isEqual(actualBytes, expectedBytes)) {
+            return BackupImportResult.Error("Backup file failed integrity verification and was rejected.")
+        }
+
+        return parseValidatedPayload(
+            payloadRaw = payloadRaw,
+            schemaVersion = schemaVersion,
+            exportedAt = exportedAt,
+            isEncrypted = false,
+        )
+    }
+
+    private fun decodeEncryptedV3(
+        root: JSONObject,
+        exportedAt: Long,
+        passphrase: CharArray?,
+    ): BackupImportResult {
+        val cipherName = root.optString("cipher", "")
+        val kdfName = root.optString("kdf", "")
+        val iterations = root.optInt("iterations", -1)
+        val saltB64 = root.optString("salt", "")
+        val ivB64 = root.optString("iv", "")
+        val ctB64 = root.optString("ciphertext", "")
+
+        if (cipherName != CIPHER_NAME || kdfName != KDF_NAME) {
+            return BackupImportResult.Error("Unsupported backup encryption algorithm.")
+        }
+        if (iterations !in MIN_DECODE_ITERATIONS..MAX_DECODE_ITERATIONS) {
+            return BackupImportResult.Error("Backup key-derivation parameters are invalid.")
+        }
+        if (saltB64.isEmpty() || ivB64.isEmpty() || ctB64.isEmpty()) {
+            return BackupImportResult.Error("Encrypted backup is missing required cryptographic fields.")
+        }
+
+        if (passphrase == null || passphrase.isEmpty()) {
+            return BackupImportResult.PassphraseRequired
+        }
+
+        val salt = base64ToBytesOrNull(saltB64)
+            ?: return BackupImportResult.Error("Encrypted backup salt is malformed.")
+        val iv = base64ToBytesOrNull(ivB64)
+            ?: return BackupImportResult.Error("Encrypted backup IV is malformed.")
+        val ciphertext = base64ToBytesOrNull(ctB64)
+            ?: return BackupImportResult.Error("Encrypted backup ciphertext is malformed.")
+
+        if (salt.size != SALT_BYTES || iv.size != GCM_IV_BYTES || ciphertext.size <= (GCM_TAG_BITS / 8)) {
+            salt.fill(0)
+            iv.fill(0)
+            ciphertext.fill(0)
+            return BackupImportResult.Error("Encrypted backup metadata lengths are invalid.")
+        }
+
+        val derivedKey = deriveAes256Key(passphrase, salt, iterations)
+        val plainBytes = try {
+            val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                SecretKeySpec(derivedKey, "AES"),
+                GCMParameterSpec(GCM_TAG_BITS, iv),
+            )
+            cipher.updateAAD(buildV3Aad(iterations))
+            cipher.doFinal(ciphertext)
+        } catch (_: Exception) {
+            return BackupImportResult.Error("Incorrect passphrase or tampered encrypted backup.")
+        } finally {
+            derivedKey.fill(0)
+            salt.fill(0)
+            iv.fill(0)
+            ciphertext.fill(0)
+        }
+
+        return try {
+            val payloadRaw = String(plainBytes, Charsets.UTF_8)
+            parseValidatedPayload(
+                payloadRaw = payloadRaw,
+                schemaVersion = ENCRYPTED_SCHEMA_VERSION,
+                exportedAt = exportedAt,
+                isEncrypted = true,
+            )
+        } finally {
+            plainBytes.fill(0)
+        }
+    }
+
+    private fun buildPayloadJson(
+        cashCounts: List<CashCountRecord>,
+        calculations: List<CalculationRecord>,
+        portableSettings: PortableSettings?,
+        draftCounts: Map<String, BigInteger>?,
+    ): String {
         val countsArray = JSONArray()
         for (rec in cashCounts) {
             val countsObj = JSONObject()
@@ -148,7 +444,8 @@ object BackupCodec {
                     .put("showCoins", portableSettings.showCoins)
                     .put("wordsLanguage", portableSettings.wordsLanguage.name)
                     .put("themeMode", normalizedTheme)
-                    .put("hapticsEnabled", portableSettings.hapticsEnabled),
+                    .put("hapticsEnabled", portableSettings.hapticsEnabled)
+                    .put("hapticIntensity", portableSettings.hapticIntensity.name),
             )
         }
 
@@ -164,77 +461,15 @@ object BackupCodec {
             }
         }
 
-        val payloadJson = payloadObj.toString()
-        val digestHex = sha256Hex(payloadJson.toByteArray(Charsets.UTF_8))
-
-        val envelope = JSONObject()
-            .put("format", FORMAT_ID)
-            .put("schemaVersion", SCHEMA_VERSION)
-            .put("exportedAt", exportedAtMillis)
-            .put("sha256", digestHex)
-            .put("payload", payloadJson)
-            .toString(2)
-
-        val byteSize = envelope.toByteArray(Charsets.UTF_8).size
-        if (byteSize > MAX_BACKUP_BYTES) {
-            return BackupEncodeResult.Error("Backup exceeds the 10 MB safety limit.")
-        }
-        return BackupEncodeResult.Success(jsonContent = envelope, byteSize = byteSize)
+        return payloadObj.toString()
     }
 
-    fun encode(
-        cashCounts: List<CashCountRecord>,
-        calculations: List<CalculationRecord>,
-        exportedAtMillis: Long = System.currentTimeMillis(),
-        portableSettings: PortableSettings? = null,
-        draftCounts: Map<String, BigInteger>? = null,
-    ): String = when (
-        val res = encodeChecked(
-            cashCounts = cashCounts,
-            calculations = calculations,
-            exportedAtMillis = exportedAtMillis,
-            portableSettings = portableSettings,
-            draftCounts = draftCounts,
-        )
-    ) {
-        is BackupEncodeResult.Success -> res.jsonContent
-        is BackupEncodeResult.Error -> throw IllegalArgumentException(res.message)
-    }
-
-    fun decode(rawBytes: ByteArray): BackupImportResult {
-        if (rawBytes.isEmpty()) {
-            return BackupImportResult.Error("Backup file is empty.")
-        }
-        if (rawBytes.size > MAX_BACKUP_BYTES) {
-            return BackupImportResult.Error("Backup file exceeds the 10 MB safety limit.")
-        }
-        val rawText = rawBytes.toString(Charsets.UTF_8)
-        val root = runCatching { JSONObject(rawText) }.getOrElse {
-            return BackupImportResult.Error("Backup file is not valid Caisse backup data.")
-        }
-
-        val format = root.optString("format", "")
-        if (format != FORMAT_ID) {
-            return BackupImportResult.Error("Unsupported backup format.")
-        }
-        val schemaVersion = root.optInt("schemaVersion", -1)
-        if (schemaVersion !in MIN_SUPPORTED_SCHEMA_VERSION..SCHEMA_VERSION) {
-            return BackupImportResult.Error("Unsupported backup version ($schemaVersion).")
-        }
-
-        val expectedHex = root.optString("sha256", "").trim().lowercase(Locale.US)
-        val payloadRaw = root.optString("payload", "")
-        if (expectedHex.length != 64 || payloadRaw.isEmpty()) {
-            return BackupImportResult.Error("Backup file is missing integrity metadata.")
-        }
-
-        val actualBytes = sha256Bytes(payloadRaw.toByteArray(Charsets.UTF_8))
-        val expectedBytes = hexToBytesOrNull(expectedHex)
-            ?: return BackupImportResult.Error("Backup integrity checksum is malformed.")
-        if (!MessageDigest.isEqual(actualBytes, expectedBytes)) {
-            return BackupImportResult.Error("Backup file failed integrity verification and was rejected.")
-        }
-
+    private fun parseValidatedPayload(
+        payloadRaw: String,
+        schemaVersion: Int,
+        exportedAt: Long,
+        isEncrypted: Boolean,
+    ): BackupImportResult {
         val payloadObj = runCatching { JSONObject(payloadRaw) }.getOrElse {
             return BackupImportResult.Error("Backup payload is corrupted.")
         }
@@ -307,19 +542,21 @@ object BackupCodec {
             val lang = runCatching { WordsLanguage.valueOf(rawLang) }.getOrDefault(WordsLanguage.EN_IN)
             val rawTheme = s.optString("themeMode", "SYSTEM")
             val theme = if (rawTheme in VALID_THEME_MODES) rawTheme else "SYSTEM"
+            val rawIntensity = s.optString("hapticIntensity", HapticIntensity.MEDIUM.name)
+            val intensity = runCatching { HapticIntensity.valueOf(rawIntensity) }
+                .getOrDefault(HapticIntensity.MEDIUM)
             PortableSettings(
                 showCoins = s.optBoolean("showCoins", true),
                 wordsLanguage = lang,
                 themeMode = theme,
                 hapticsEnabled = s.optBoolean("hapticsEnabled", true),
+                hapticIntensity = intensity,
             )
         }
 
         val parsedDraft = payloadObj.optJSONObject("draftCounts")
             ?.let { parseDenominationCounts(it, currency) }
             ?.takeIf { it.isNotEmpty() }
-
-        val exportedAt = root.optLong("exportedAt", 0L).coerceAtLeast(0L)
 
         return BackupImportResult.Success(
             BackupBundle(
@@ -329,9 +566,50 @@ object BackupCodec {
                 exportedAtMillis = exportedAt,
                 portableSettings = parsedSettings,
                 draftCounts = parsedDraft,
+                isEncrypted = isEncrypted,
             ),
         )
     }
+
+    /**
+     * Standard RFC 2898 PBKDF2-HMAC-SHA512 deriving a 256-bit (32-byte) AES key.
+     * Built on standard JCA `HmacSHA512` (available on API 1 through Android 18 & JVM)
+     * so Android 7.0/7.1 devices get identical 512-bit HMAC key stretching without API 26 limits.
+     */
+    internal fun deriveAes256Key(
+        passphrase: CharArray,
+        salt: ByteArray,
+        iterations: Int,
+    ): ByteArray {
+        val passwordBytes = String(passphrase).toByteArray(Charsets.UTF_8)
+        val mac = Mac.getInstance("HmacSHA512")
+        val keySpec = SecretKeySpec(passwordBytes, "HmacSHA512")
+        val saltPlusIndex = ByteArray(salt.size + 4)
+        System.arraycopy(salt, 0, saltPlusIndex, 0, salt.size)
+        // Block index = 1 (big-endian): HmacSHA512 outputs 64 bytes >= 32 bytes needed.
+        saltPlusIndex[salt.size + 3] = 1
+        return try {
+            mac.init(keySpec)
+            var u = mac.doFinal(saltPlusIndex)
+            val t = u.copyOf()
+            for (i in 2..iterations) {
+                u = mac.doFinal(u)
+                for (b in t.indices) {
+                    t[b] = (t[b].toInt() xor u[b].toInt()).toByte()
+                }
+            }
+            val derived = t.copyOfRange(0, DERIVED_KEY_BYTES)
+            u.fill(0)
+            t.fill(0)
+            derived
+        } finally {
+            passwordBytes.fill(0)
+            saltPlusIndex.fill(0)
+        }
+    }
+
+    private fun buildV3Aad(iterations: Int): ByteArray =
+        "$FORMAT_ID:v$ENCRYPTED_SCHEMA_VERSION:$CIPHER_NAME:$KDF_NAME:$iterations".toByteArray(Charsets.UTF_8)
 
     private fun parseDenominationCounts(
         countsObj: JSONObject,
@@ -375,5 +653,61 @@ object BackupCodec {
             out[i] = ((hi shl 4) or lo).toByte()
         }
         return out
+    }
+
+    private const val BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+    private fun bytesToBase64(bytes: ByteArray): String {
+        val out = StringBuilder(((bytes.size + 2) / 3) * 4)
+        var i = 0
+        while (i < bytes.size) {
+            val b0 = bytes[i].toInt() and 0xFF
+            val hasB1 = i + 1 < bytes.size
+            val hasB2 = i + 2 < bytes.size
+            val b1 = if (hasB1) bytes[i + 1].toInt() and 0xFF else 0
+            val b2 = if (hasB2) bytes[i + 2].toInt() and 0xFF else 0
+            out.append(BASE64_ALPHABET[b0 shr 2])
+            out.append(BASE64_ALPHABET[((b0 and 0x03) shl 4) or (b1 shr 4)])
+            out.append(if (hasB1) BASE64_ALPHABET[((b1 and 0x0F) shl 2) or (b2 shr 6)] else '=')
+            out.append(if (hasB2) BASE64_ALPHABET[b2 and 0x3F] else '=')
+            i += 3
+        }
+        return out.toString()
+    }
+
+    private fun base64ToBytesOrNull(input: String): ByteArray? {
+        val clean = input.filter { !it.isWhitespace() }
+        if (clean.isEmpty() || clean.length % 4 != 0) return null
+        val padding = when {
+            clean.endsWith("==") -> 2
+            clean.endsWith("=") -> 1
+            else -> 0
+        }
+        val out = ByteArray((clean.length / 4) * 3 - padding)
+        var outIdx = 0
+        var i = 0
+        while (i < clean.length) {
+            val c0 = decodeBase64Char(clean[i])
+            val c1 = decodeBase64Char(clean[i + 1])
+            val c2 = if (clean[i + 2] == '=') -2 else decodeBase64Char(clean[i + 2])
+            val c3 = if (clean[i + 3] == '=') -2 else decodeBase64Char(clean[i + 3])
+            if (c0 < 0 || c1 < 0 || c2 == -1 || c3 == -1) return null
+            val triple = (c0 shl 18) or (c1 shl 12) or
+                ((if (c2 >= 0) c2 else 0) shl 6) or (if (c3 >= 0) c3 else 0)
+            out[outIdx++] = ((triple shr 16) and 0xFF).toByte()
+            if (c2 >= 0 && outIdx < out.size) out[outIdx++] = ((triple shr 8) and 0xFF).toByte()
+            if (c3 >= 0 && outIdx < out.size) out[outIdx++] = (triple and 0xFF).toByte()
+            i += 4
+        }
+        return out
+    }
+
+    private fun decodeBase64Char(ch: Char): Int = when (ch) {
+        in 'A'..'Z' -> ch.code - 'A'.code
+        in 'a'..'z' -> ch.code - 'a'.code + 26
+        in '0'..'9' -> ch.code - '0'.code + 52
+        '+' -> 62
+        '/' -> 63
+        else -> -1
     }
 }

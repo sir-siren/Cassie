@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.cashcounter.ledger.core.database.EntityMappers
 import com.cashcounter.ledger.core.model.DraftSnapshot
+import com.cashcounter.ledger.core.model.HapticIntensity
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.security.CryptoVault
@@ -41,8 +42,10 @@ class PreferencesStore(
         val WORDS_LANGUAGE = stringPreferencesKey("words_language")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val HAPTIC_INTENSITY = stringPreferencesKey("haptic_intensity")
         val PRIVACY_SCREEN = booleanPreferencesKey("privacy_screen_enabled")
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
+        val AUTO_CLEAR_CLIPBOARD = booleanPreferencesKey("auto_clear_clipboard")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val DRAFT_COUNTS_ENC = stringPreferencesKey("draft_counts_enc")
     }
@@ -90,8 +93,10 @@ class PreferencesStore(
             prefs[Keys.WORDS_LANGUAGE] = updated.wordsLanguage.name
             prefs[Keys.THEME_MODE] = updated.themeMode
             prefs[Keys.HAPTICS_ENABLED] = updated.hapticsEnabled
+            prefs[Keys.HAPTIC_INTENSITY] = updated.hapticIntensity.name
             prefs[Keys.PRIVACY_SCREEN] = updated.privacyScreenEnabled
             prefs[Keys.APP_LOCK_ENABLED] = updated.appLockEnabled
+            prefs[Keys.AUTO_CLEAR_CLIPBOARD] = updated.autoClearClipboard
             prefs[Keys.ONBOARDING_COMPLETED] = updated.onboardingCompleted
         }
     }
@@ -103,8 +108,12 @@ class PreferencesStore(
         }.getOrDefault(WordsLanguage.EN_IN),
         themeMode = this[Keys.THEME_MODE] ?: "SYSTEM",
         hapticsEnabled = this[Keys.HAPTICS_ENABLED] ?: true,
+        hapticIntensity = runCatching {
+            HapticIntensity.valueOf(this[Keys.HAPTIC_INTENSITY] ?: HapticIntensity.MEDIUM.name)
+        }.getOrDefault(HapticIntensity.MEDIUM),
         privacyScreenEnabled = this[Keys.PRIVACY_SCREEN] ?: false,
         appLockEnabled = this[Keys.APP_LOCK_ENABLED] ?: false,
+        autoClearClipboard = this[Keys.AUTO_CLEAR_CLIPBOARD] ?: false,
         onboardingCompleted = this[Keys.ONBOARDING_COMPLETED] ?: false,
     )
 }

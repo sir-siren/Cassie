@@ -1,7 +1,12 @@
 package com.cashcounter.ledger
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.os.Bundle
+import android.os.PowerManager
 import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.ReportDrawnWhen
@@ -38,6 +43,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -83,25 +89,79 @@ class MainActivity : FragmentActivity() {
             val suppressNextStopLock = remember { mutableStateOf(false) }
             val lifecycleOwner = LocalLifecycleOwner.current
 
+            val powerManager = remember(this) {
+                runCatching { getSystemService(PowerManager::class.java) }.getOrNull()
+            }
+            var isPowerSaveMode by remember(powerManager) {
+                mutableStateOf(runCatching { powerManager?.isPowerSaveMode == true }.getOrDefault(false))
+            }
+
+            // Lifecycle-scoped Battery Saver observer (zero background wakeups or manifest receivers).
+            DisposableEffect(lifecycleOwner, powerManager) {
+                val receiver = object : BroadcastReceiver() {
+                    override fun onReceive(context: Context?, intent: Intent?) {
+                        isPowerSaveMode = runCatching {
+                            powerManager?.isPowerSaveMode == true
+                        }.getOrDefault(false)
+                    }
+                }
+                var registered = false
+                val observer = LifecycleEventObserver { _, event ->
+                    when (event) {
+                        Lifecycle.Event.ON_START -> {
+                            isPowerSaveMode = runCatching {
+                                powerManager?.isPowerSaveMode == true
+                            }.getOrDefault(false)
+                            if (!registered) {
+                                runCatching {
+                                    ContextCompat.registerReceiver(
+                                        this@MainActivity,
+                                        receiver,
+                                        IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+                                        ContextCompat.RECEIVER_NOT_EXPORTED,
+                                    )
+                                    registered = true
+                                }
+                            }
+                        }
+                        Lifecycle.Event.ON_STOP -> {
+                            if (registered) {
+                                runCatching { unregisterReceiver(receiver) }
+                                registered = false
+                            }
+                        }
+                        else -> Unit
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose {
+                    lifecycleOwner.lifecycle.removeObserver(observer)
+                    if (registered) {
+                        runCatching { unregisterReceiver(receiver) }
+                    }
+                }
+            }
+
+            // Lock + Android 18 cgroup v2 memory trim discipline whenever backgrounded.
             DisposableEffect(lifecycleOwner, effectiveSettings.appLockEnabled) {
                 if (!effectiveSettings.appLockEnabled) {
                     isUnlocked = true
-                    onDispose {}
-                } else {
-                    val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_STOP) {
-                            if (suppressNextStopLock.value) {
-                                suppressNextStopLock.value = false
-                            } else {
+                }
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_STOP) {
+                        if (suppressNextStopLock.value) {
+                            suppressNextStopLock.value = false
+                        } else {
+                            if (effectiveSettings.appLockEnabled) {
                                 isUnlocked = false
-                                runCatching { appContainer.onMemoryTrim() }
                             }
+                            runCatching { appContainer.onMemoryTrim() }
                         }
                     }
-                    lifecycleOwner.lifecycle.addObserver(observer)
-                    onDispose {
-                        lifecycleOwner.lifecycle.removeObserver(observer)
-                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose {
+                    lifecycleOwner.lifecycle.removeObserver(observer)
                 }
             }
 
@@ -166,8 +226,8 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            LaunchedEffect(loadedSettings != null) {
-                if (loadedSettings != null) {
+            LaunchedEffect(loadedSettings != null, isPowerSaveMode) {
+                if (loadedSettings != null && !isPowerSaveMode) {
                     withFrameNanos { }
                     yield()
                     appContainer.warmUpInBackground()
@@ -178,6 +238,9 @@ class MainActivity : FragmentActivity() {
                 CashLedgerTheme(
                     themeMode = effectiveSettings.themeMode,
                     hapticsEnabled = effectiveSettings.hapticsEnabled,
+                    hapticIntensity = effectiveSettings.hapticIntensity,
+                    powerSaveMode = isPowerSaveMode,
+                    autoClearClipboard = effectiveSettings.autoClearClipboard,
                 ) {
                     val resolved = loadedSettings
                     if (resolved == null) {

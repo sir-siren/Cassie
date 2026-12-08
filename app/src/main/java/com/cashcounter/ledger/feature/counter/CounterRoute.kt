@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -15,6 +16,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cashcounter.ledger.core.common.runSuspendCatching
 import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
@@ -47,6 +51,7 @@ fun CounterRoute(
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val pickerGuard = LocalExternalPickerGuard.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val safeHandler = remember(context) {
         safeCoroutineExceptionHandler {
@@ -54,6 +59,16 @@ fun CounterRoute(
         }
     }
     var showTargetInput by rememberSaveable { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                viewModel.flushPendingDraft()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val slipPdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf"),
@@ -81,13 +96,14 @@ fun CounterRoute(
             }
         }
     }
-    val onCopy: () -> Unit = remember(viewModel, context) {
+    val onCopy: () -> Unit = remember(viewModel, context, state.settings.autoClearClipboard) {
         {
             ShareUtils.copyToClipboard(
                 context = context,
                 label = "Caisse Cash Count",
                 text = viewModel.buildFormattedSlip(),
                 toastMessage = "Cash breakdown copied",
+                autoClearClipboard = state.settings.autoClearClipboard,
             )
         }
     }
@@ -209,6 +225,7 @@ fun CounterRoute(
         onExpectedChange = viewModel::setExpectedAmount,
         onClearExpected = onClearExpected,
         onNoteStepSizeChange = viewModel::setNoteStepSize,
+        onCoinStepSizeChange = viewModel::setCoinStepSize,
         onCountChange = viewModel::setCount,
         onStepCount = viewModel::stepCount,
         onClearDenomination = viewModel::clearDenomination,

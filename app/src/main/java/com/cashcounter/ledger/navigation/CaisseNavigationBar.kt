@@ -4,7 +4,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -39,9 +42,9 @@ import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 
 /**
- * Ultra-slim, icon-only bottom navigation bar sitting cleanly above system navigation insets
- * with Material 3 Expressive spring physics, 8dp/4dp morphing indicator pills, and zero grey
- * touch ripple wash.
+ * Ergonomic 56dp icon-only bottom navigation bar sitting cleanly above system navigation insets
+ * with crisp high-contrast separation, Material 3 Expressive spring scale/corner-morph physics,
+ * pointer hover feedback for desktop/tablet trackpads, and zero grey touch ripple wash.
  */
 @Composable
 fun CaisseNavigationBar(
@@ -64,14 +67,14 @@ fun CaisseNavigationBar(
         Column(modifier = Modifier.fillMaxWidth()) {
             HorizontalDivider(
                 thickness = 1.dp,
-                color = palette.border.copy(alpha = 0.65f),
+                color = palette.border,
             )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .height(42.dp)
-                    .padding(horizontal = 8.dp),
+                    .height(56.dp)
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
@@ -79,11 +82,25 @@ fun CaisseNavigationBar(
                     val isSelected = activeTab == dest
                     val interactionSource = remember { MutableInteractionSource() }
                     val isPressed by interactionSource.collectIsPressedAsState()
+                    val isHovered by interactionSource.collectIsHoveredAsState()
 
                     val indicatorBg by animateColorAsState(
-                        targetValue = if (isSelected) cs.primaryContainer else Color.Transparent,
+                        targetValue = when {
+                            isSelected -> cs.primaryContainer
+                            isHovered -> cs.surfaceContainerHigh
+                            else -> Color.Transparent
+                        },
                         animationSpec = motion.fastEffectsSpec(),
                         label = "nav_indicator_${dest.name}",
+                    )
+                    val indicatorBorder by animateColorAsState(
+                        targetValue = when {
+                            isSelected -> if (palette.isDark) cs.primary.copy(alpha = 0.45f) else palette.strongBorder.copy(alpha = 0.55f)
+                            isHovered -> palette.border
+                            else -> Color.Transparent
+                        },
+                        animationSpec = motion.fastEffectsSpec(),
+                        label = "nav_border_${dest.name}",
                     )
                     val iconTint by animateColorAsState(
                         targetValue = if (isSelected) {
@@ -96,15 +113,16 @@ fun CaisseNavigationBar(
                     )
                     val pressScaleState = animateFloatAsState(
                         targetValue = when {
-                            isPressed -> 0.86f
+                            isPressed -> 0.88f
                             isSelected -> 1.04f
+                            isHovered -> 1.02f
                             else -> 1f
                         },
                         animationSpec = motion.fastSpatialSpec(),
                         label = "nav_scale_${dest.name}",
                     )
                     val pillScaleXState = animateFloatAsState(
-                        targetValue = if (isSelected) 1f else 0.72f,
+                        targetValue = if (isSelected || isHovered) 1f else 0.72f,
                         animationSpec = motion.fastSpatialSpec(),
                         label = "nav_pill_scale_${dest.name}",
                     )
@@ -119,6 +137,7 @@ fun CaisseNavigationBar(
                             .weight(1f)
                             .fillMaxHeight()
                             .semantics { selected = isSelected }
+                            .hoverable(interactionSource = interactionSource)
                             .clickable(
                                 interactionSource = interactionSource,
                                 indication = null,
@@ -130,7 +149,7 @@ fun CaisseNavigationBar(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(width = 46.dp, height = 30.dp)
+                                .size(width = 56.dp, height = 36.dp)
                                 .graphicsLayer {
                                     val s = pressScaleState.value
                                     scaleX = s * pillScaleXState.value
@@ -138,9 +157,17 @@ fun CaisseNavigationBar(
                                 }
                                 .drawWithCache {
                                     val pillCorner = CornerRadius(pillRadius.toPx(), pillRadius.toPx())
+                                    val strokeWidth = 1.dp.toPx()
                                     onDrawBehind {
                                         if (indicatorBg.alpha > 0f) {
                                             drawRoundRect(color = indicatorBg, cornerRadius = pillCorner)
+                                        }
+                                        if (indicatorBorder.alpha > 0f) {
+                                            drawRoundRect(
+                                                color = indicatorBorder,
+                                                cornerRadius = pillCorner,
+                                                style = Stroke(width = strokeWidth),
+                                            )
                                         }
                                     }
                                 },
@@ -150,7 +177,7 @@ fun CaisseNavigationBar(
                             contentDescription = dest.label,
                             tint = iconTint,
                             modifier = Modifier
-                                .size(21.dp)
+                                .size(24.dp)
                                 .graphicsLayer {
                                     val s = pressScaleState.value
                                     scaleX = s

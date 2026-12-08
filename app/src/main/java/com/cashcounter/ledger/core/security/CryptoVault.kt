@@ -1,8 +1,11 @@
 package com.cashcounter.ledger.core.security
 
 import android.content.Context
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
+import android.security.keystore.StrongBoxUnavailableException
 import android.util.Base64
 import java.io.File
 import java.security.KeyStore
@@ -10,6 +13,7 @@ import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 
 /**
@@ -17,7 +21,8 @@ import javax.crypto.spec.GCMParameterSpec
  *
  * Security invariants:
  * - Zero hardcoded keys or passphrases anywhere in source or resources.
- * - Master key lives exclusively inside AndroidKeyStore (TEE/StrongBox where available).
+ * - Master key lives exclusively inside AndroidKeyStore (StrongBox HSM preferred on API 28+,
+ *   falling back seamlessly to TEE hardware Keystore when StrongBox is unavailable).
  * - Database encryption key is 256-bit cryptographically random bytes generated via SecureRandom,
  *   wrapped with AES-256-GCM + fresh 12-byte IV, stored inside private app storage.
  * - Callers receive a freshly unwrapped ByteArray and MUST wipe it (`fill(0)`) immediately after use.
@@ -32,6 +37,26 @@ class CryptoVault(context: Context) {
         get() = try {
             getOrCreateMasterKey()
             true
+        } catch (_: Exception) {
+            false
+        }
+
+    /**
+     * Returns true when the active AndroidKeyStore master key is backed by a dedicated
+     * StrongBox hardware security module (API 31+ verified via [KeyInfo.getSecurityLevel]).
+     */
+    val isStrongBoxBacked: Boolean
+        get() = try {
+            val key = getOrCreateMasterKey()
+            val factory = SecretKeyFactory.getInstance(key.algorithm, ANDROID_KEYSTORE)
+            val keyInfo = factory.getKeySpec(key, KeyInfo::class.java) as? KeyInfo
+            if (keyInfo == null) {
+                false
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                keyInfo.securityLevel == KeyProperties.SECURITY_LEVEL_STRONGBOX
+            } else {
+                false
+            }
         } catch (_: Exception) {
             false
         }
@@ -75,7 +100,11 @@ class CryptoVault(context: Context) {
         val plainBytes = plaintext.toByteArray(Charsets.UTF_8)
         return try {
             val encrypted = encryptBytes(plainBytes)
-            Base64.encodeToString(encrypted, Base64.NO_WRAP)
+            try {
+                Base64.encodeToString(encrypted, Base64.NO_WRAP)
+            } finally {
+                encrypted.fill(0)
+            }
         } finally {
             plainBytes.fill(0)
         }
@@ -111,18 +140,28 @@ class CryptoVault(context: Context) {
         val iv = cipher.iv
         val ciphertext = cipher.doFinal(plaintext)
         val output = ByteArray(iv.size + ciphertext.size)
-        System.arraycopy(iv, 0, output, 0, iv.size)
-        System.arraycopy(ciphertext, 0, output, iv.size, ciphertext.size)
-        return output
+        try {
+            System.arraycopy(iv, 0, output, 0, iv.size)
+            System.arraycopy(ciphertext, 0, output, iv.size, ciphertext.size)
+            return output
+        } finally {
+            iv.fill(0)
+            ciphertext.fill(0)
+        }
     }
 
     private fun decryptBytes(blob: ByteArray): ByteArray {
         require(blob.size > IV_LENGTH_BYTES) { "Invalid encrypted payload length" }
         val iv = blob.copyOfRange(0, IV_LENGTH_BYTES)
         val ciphertext = blob.copyOfRange(IV_LENGTH_BYTES, blob.size)
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, getOrCreateMasterKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
-        return cipher.doFinal(ciphertext)
+        return try {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateMasterKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+            cipher.doFinal(ciphertext)
+        } finally {
+            iv.fill(0)
+            ciphertext.fill(0)
+        }
     }
 
     @Volatile
@@ -144,19 +183,40 @@ class CryptoVault(context: Context) {
                 return existing
             }
 
-            val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
-            val spec = KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .setRandomizedEncryptionRequired(true)
-                .build()
-            keyGenerator.init(spec)
-            return keyGenerator.generateKey().also { cachedMasterKey = it }
+            val generated = generateHardwareMasterKey(preferStrongBox = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+            cachedMasterKey = generated
+            return generated
         }
+    }
+
+    private fun generateHardwareMasterKey(preferStrongBox: Boolean): SecretKey {
+        if (preferStrongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                return generateWithSpec(strongBox = true)
+            } catch (_: StrongBoxUnavailableException) {
+                // Device lacks dedicated StrongBox chip; seamlessly fall back to TEE Keystore.
+            } catch (_: Exception) {
+                // OEM StrongBox driver error; fall back to standard hardware TEE Keystore.
+            }
+        }
+        return generateWithSpec(strongBox = false)
+    }
+
+    private fun generateWithSpec(strongBox: Boolean): SecretKey {
+        val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        val builder = KeyGenParameterSpec.Builder(
+            KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .setRandomizedEncryptionRequired(true)
+        if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            builder.setIsStrongBoxBacked(true)
+        }
+        keyGenerator.init(builder.build())
+        return keyGenerator.generateKey()
     }
 
     companion object {

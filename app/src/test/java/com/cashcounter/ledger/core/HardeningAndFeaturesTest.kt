@@ -1,0 +1,370 @@
+package com.cashcounter.ledger.core
+
+import androidx.compose.ui.unit.dp
+import com.cashcounter.ledger.core.designsystem.BatterySaverExpressiveMotion
+import com.cashcounter.ledger.core.designsystem.DefaultExpressiveMotion
+import com.cashcounter.ledger.core.model.CalculationRecord
+import com.cashcounter.ledger.core.model.CashCountRecord
+import com.cashcounter.ledger.core.model.CashFlowType
+import com.cashcounter.ledger.core.model.HapticIntensity
+import com.cashcounter.ledger.core.model.UserSettings
+import com.cashcounter.ledger.core.safety.CaisseCrashShield
+import com.cashcounter.ledger.core.testing.FakePreferencesRepository
+import com.cashcounter.ledger.core.ui.HapticAction
+import com.cashcounter.ledger.core.ui.HapticDispatchMode
+import com.cashcounter.ledger.core.ui.HapticFeedbackPolicy
+import com.cashcounter.ledger.core.ui.HapticHardwareTier
+import com.cashcounter.ledger.core.ui.WindowPosture
+import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
+import com.cashcounter.ledger.domain.settings.backup.BackupCodec
+import com.cashcounter.ledger.domain.settings.backup.BackupEncodeResult
+import com.cashcounter.ledger.domain.settings.backup.BackupImportResult
+import com.cashcounter.ledger.domain.settings.backup.PortableSettings
+import com.cashcounter.ledger.feature.counter.CashCounterViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.math.BigInteger
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class HardeningAndFeaturesTest {
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. 4-Tier Hardware Haptics Policy & Intensity Scaling
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun hapticsPolicySelectsCorrectHardwareTierAcrossAndroid7To18() {
+        assertEquals(
+            HapticHardwareTier.NONE,
+            HapticFeedbackPolicy.selectHardwareTier(
+                hasVibrator = false,
+                apiLevel = 36,
+                supportsEnvelopes = true,
+                supportsPrimitives = true,
+                hasAmplitudeControl = true,
+            ),
+        )
+        assertEquals(
+            HapticHardwareTier.ENVELOPE_API36,
+            HapticFeedbackPolicy.selectHardwareTier(
+                hasVibrator = true,
+                apiLevel = 36,
+                supportsEnvelopes = true,
+                supportsPrimitives = true,
+                hasAmplitudeControl = true,
+            ),
+        )
+        assertEquals(
+            HapticHardwareTier.LRA_PRIMITIVES,
+            HapticFeedbackPolicy.selectHardwareTier(
+                hasVibrator = true,
+                apiLevel = 34,
+                supportsEnvelopes = false,
+                supportsPrimitives = true,
+                hasAmplitudeControl = true,
+            ),
+        )
+        assertEquals(
+            HapticHardwareTier.AMPLITUDE_WAVEFORM,
+            HapticFeedbackPolicy.selectHardwareTier(
+                hasVibrator = true,
+                apiLevel = 28,
+                supportsEnvelopes = false,
+                supportsPrimitives = false,
+                hasAmplitudeControl = true,
+            ),
+        )
+        assertEquals(
+            HapticHardwareTier.CALIBRATED_ERM,
+            HapticFeedbackPolicy.selectHardwareTier(
+                hasVibrator = true,
+                apiLevel = 28,
+                supportsEnvelopes = false,
+                supportsPrimitives = false,
+                hasAmplitudeControl = false,
+            ),
+        )
+        assertEquals(
+            HapticHardwareTier.CLASSIC_LEGACY,
+            HapticFeedbackPolicy.selectHardwareTier(
+                hasVibrator = true,
+                apiLevel = 24,
+                supportsEnvelopes = false,
+                supportsPrimitives = false,
+                hasAmplitudeControl = false,
+            ),
+        )
+    }
+
+    @Test
+    fun hapticsPolicyScalesAmplitudesAcrossLightMediumStrongAndRespectsOffToggle() {
+        val offDecision = HapticFeedbackPolicy.evaluate(
+            action = HapticAction.WAVE_KEY,
+            inAppEnabled = false,
+            apiLevel = 36,
+            nowElapsedMs = 500L,
+            lastRepeatMs = -1L,
+            intensity = HapticIntensity.STRONG,
+        )
+        assertEquals(HapticDispatchMode.NONE, offDecision.mode)
+
+        val light = HapticFeedbackPolicy.evaluate(
+            action = HapticAction.WAVE_KEY,
+            inAppEnabled = true,
+            apiLevel = 36,
+            nowElapsedMs = 500L,
+            lastRepeatMs = -1L,
+            intensity = HapticIntensity.LIGHT,
+        )
+        val medium = HapticFeedbackPolicy.evaluate(
+            action = HapticAction.WAVE_KEY,
+            inAppEnabled = true,
+            apiLevel = 36,
+            nowElapsedMs = 500L,
+            lastRepeatMs = -1L,
+            intensity = HapticIntensity.MEDIUM,
+        )
+        val strong = HapticFeedbackPolicy.evaluate(
+            action = HapticAction.WAVE_KEY,
+            inAppEnabled = true,
+            apiLevel = 36,
+            nowElapsedMs = 500L,
+            lastRepeatMs = -1L,
+            intensity = HapticIntensity.STRONG,
+        )
+
+        assertEquals(HapticDispatchMode.WAVEFORM, light.mode)
+        assertTrue(light.amplitudes.max() < medium.amplitudes.max())
+        assertTrue(medium.amplitudes.max() <= strong.amplitudes.max())
+        assertTrue(strong.amplitudes.all { it in 0..255 })
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. .caisse v3 AES-256-GCM + PBKDF2-HMAC-SHA512 Encrypted Backups
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun encryptedV3BackupRoundTripWrongPassphraseAndTamperRejection() {
+        val slip = CashCountRecord(
+            id = 1L,
+            counts = mapOf("N500" to BigInteger.valueOf(10L), "C20" to BigInteger.valueOf(5L)),
+            cashTotal = BigInteger.valueOf(5_100L),
+            grandTotal = BigInteger.valueOf(5_100L),
+            totalPieces = BigInteger.valueOf(15L),
+            flowType = CashFlowType.CASH_IN,
+            shiftTag = "Morning",
+            partyName = "Counter A",
+            remark = "Opening cash",
+            timestamp = 1_760_000_000_000L,
+        )
+        val calc = CalculationRecord(
+            id = 1L,
+            expression = "500×10+100",
+            result = "5100",
+            timestamp = 1_760_000_005_000L,
+        )
+        val portable = PortableSettings(
+            showCoins = true,
+            themeMode = "DARK",
+            hapticsEnabled = true,
+            hapticIntensity = HapticIntensity.STRONG,
+        )
+
+        // Short passphrase rejected
+        val tooShort = BackupCodec.encodeEncryptedChecked(
+            cashCounts = listOf(slip),
+            calculations = listOf(calc),
+            passphrase = "123".toCharArray(),
+            iterations = 10_000,
+        )
+        assertTrue(tooShort is BackupEncodeResult.Error)
+
+        // Valid encrypted v3 encode (10,000 iterations for fast unit test)
+        val encoded = BackupCodec.encodeEncryptedChecked(
+            cashCounts = listOf(slip),
+            calculations = listOf(calc),
+            passphrase = "CaisseVault#2026".toCharArray(),
+            exportedAtMillis = 1_760_000_010_000L,
+            portableSettings = portable,
+            draftCounts = mapOf("N200" to BigInteger.valueOf(3L)),
+            iterations = 10_000,
+        )
+        assertTrue(encoded is BackupEncodeResult.Success)
+        val json = (encoded as BackupEncodeResult.Success).jsonContent
+        assertTrue(encoded.isEncrypted)
+
+        // Ciphertext must never leak plaintext amounts, party names, or remarks
+        assertFalse(json.contains("Counter A"))
+        assertFalse(json.contains("Opening cash"))
+        assertFalse(json.contains("5100"))
+
+        val bytes = json.toByteArray(Charsets.UTF_8)
+
+        // Decoding without passphrase returns PassphraseRequired
+        assertEquals(BackupImportResult.PassphraseRequired, BackupCodec.decode(bytes))
+
+        // Decoding with wrong passphrase returns Error
+        val wrong = BackupCodec.decode(bytes, "WrongPassphrase99".toCharArray())
+        assertTrue(wrong is BackupImportResult.Error)
+
+        // Decoding with correct passphrase succeeds and preserves all data + intensity
+        val ok = BackupCodec.decode(bytes, "CaisseVault#2026".toCharArray())
+        assertTrue(ok is BackupImportResult.Success)
+        val bundle = (ok as BackupImportResult.Success).bundle
+        assertTrue(bundle.isEncrypted)
+        assertEquals(BackupCodec.ENCRYPTED_SCHEMA_VERSION, bundle.schemaVersion)
+        assertEquals(1, bundle.cashCounts.size)
+        assertEquals(BigInteger.valueOf(5_100L), bundle.cashCounts.single().grandTotal)
+        assertEquals("Counter A", bundle.cashCounts.single().partyName)
+        assertEquals(HapticIntensity.STRONG, bundle.portableSettings?.hapticIntensity)
+        assertEquals(BigInteger.valueOf(3L), bundle.draftCounts?.get("N200"))
+
+        // Tampering with AAD-bound iterations parameter fails AEAD verification
+        val tamperedRoot = JSONObject(json).put("iterations", 10_001).toString()
+        val tamperedRes = BackupCodec.decode(
+            tamperedRoot.toByteArray(Charsets.UTF_8),
+            "CaisseVault#2026".toCharArray(),
+        )
+        assertTrue(tamperedRes is BackupImportResult.Error)
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Independent Coins Step Size + Count-Only Draft Persistence
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun coinsStepSizeIsIndependentFromNotesStepSize() = runBlocking {
+        val prefs = FakePreferencesRepository(UserSettings(onboardingCompleted = true))
+        val vm = CashCounterViewModel(NoOpCashCountRepository(), prefs)
+        val collector = launch(Dispatchers.Unconfined) { vm.uiState.collect {} }
+
+        vm.setNoteStepSize(10)
+        vm.setCoinStepSize(50)
+        val stepped = vm.uiState.first { it.noteStepSize == 10 && it.coinStepSize == 50 }
+        assertEquals(10, stepped.noteStepSize)
+        assertEquals(50, stepped.coinStepSize)
+
+        // Stepping a note uses noteStepSize (10); stepping a coin uses coinStepSize (50)
+        vm.stepCount("N500", +10)
+        vm.stepCount("C10", +50)
+
+        val counted = vm.uiState.first {
+            it.notesTotal == BigInteger.valueOf(5_000L) && it.coinsTotal == BigInteger.valueOf(500L)
+        }
+        val noteCount = counted.noteRows.first { it.spec.id == "N500" }.count
+        val coinCount = counted.coinRows.first { it.spec.id == "C10" }.count
+        assertEquals(BigInteger.valueOf(10L), noteCount)
+        assertEquals(BigInteger.valueOf(50L), coinCount)
+        assertEquals(BigInteger.valueOf(5_000L), counted.notesTotal)
+        assertEquals(BigInteger.valueOf(500L), counted.coinsTotal)
+
+        // Clearing counts preserves both step sizes for fast repeated counting
+        vm.clearAll()
+        val cleared = vm.uiState.first { it.grandTotal == BigInteger.ZERO }
+        assertEquals(10, cleared.noteStepSize)
+        assertEquals(50, cleared.coinStepSize)
+        collector.cancel()
+    }
+
+    @Test
+    fun flushPendingDraftPersistsCountsImmediately() = runBlocking {
+        val prefs = FakePreferencesRepository(UserSettings(onboardingCompleted = true))
+        val vm = CashCounterViewModel(NoOpCashCountRepository(), prefs)
+
+        vm.setCoinStepSize(10)
+        vm.stepCount("C20", +10)
+        vm.flushPendingDraft()
+
+        // Allow fire-and-forget IO flush coroutine to settle
+        val deadline = System.currentTimeMillis() + 2_000L
+        while (prefs.loadDraft().counts["C20"] != BigInteger.valueOf(10L) && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20L)
+        }
+        assertEquals(BigInteger.valueOf(10L), prefs.loadDraft().counts["C20"])
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. Crash Shield Sanitization, WindowPosture & Battery Saver Motion
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun crashShieldSanitizesExceptionMessageAndDetectsCrashLoop() {
+        val sensitiveThrowable = IllegalStateException(
+            "Party=Ramesh Traders Amount=₹4,50,000 Key=SUPER_SECRET_HEX",
+        )
+        val diagnostic = CaisseCrashShield.buildSanitizedDiagnostic(
+            throwable = sensitiveThrowable,
+            threadName = "main",
+            versionName = "2.10.0",
+            sdkInt = 36,
+        )
+
+        assertTrue(diagnostic.contains("IllegalStateException"))
+        assertTrue(diagnostic.contains("Caisse v2.10.0"))
+        assertFalse("Diagnostic must never leak party names", diagnostic.contains("Ramesh"))
+        assertFalse("Diagnostic must never leak amounts", diagnostic.contains("4,50,000"))
+        assertFalse("Diagnostic must never leak keys", diagnostic.contains("SUPER_SECRET_HEX"))
+
+        assertTrue(CaisseCrashShield.isWithinCrashLoopWindow(previousTimestampMs = 10_000L, nowMs = 15_000L))
+        assertFalse(CaisseCrashShield.isWithinCrashLoopWindow(previousTimestampMs = 10_000L, nowMs = 25_000L))
+        assertFalse(CaisseCrashShield.isWithinCrashLoopWindow(previousTimestampMs = 0L, nowMs = 5_000L))
+    }
+
+    @Test
+    fun windowPostureResolvesPhoneFoldablesAndDesktopFreeform() {
+        assertEquals(WindowPosture.STANDARD, WindowPosture.resolve(411.dp, 915.dp))
+        assertEquals(WindowPosture.BOOK_FOLD, WindowPosture.resolve(700.dp, 820.dp))
+        assertEquals(WindowPosture.TABLETOP_FOLD, WindowPosture.resolve(720.dp, 420.dp))
+        assertEquals(WindowPosture.DESKTOP_FREEFORM, WindowPosture.resolve(1280.dp, 800.dp))
+    }
+
+    @Test
+    fun batterySaverMotionSchemeUsesCriticallyDampedFlag() {
+        assertFalse(DefaultExpressiveMotion.batterySaverMode)
+        assertTrue(BatterySaverExpressiveMotion.batterySaverMode)
+        assertNotEquals(DefaultExpressiveMotion, BatterySaverExpressiveMotion)
+    }
+
+    private class NoOpCashCountRepository : CashCountRepository {
+        private val listFlow = MutableStateFlow<List<CashCountRecord>>(emptyList())
+        override fun observeAll(): Flow<List<CashCountRecord>> = listFlow
+        override fun observeRecent(limit: Int): Flow<List<CashCountRecord>> = listFlow
+        override fun observeSince(sinceMillis: Long): Flow<List<CashCountRecord>> = listFlow
+        override fun observeCount(): Flow<Int> = MutableStateFlow(0)
+        override suspend fun getAllSnapshot(): List<CashCountRecord> = emptyList()
+        override suspend fun save(record: CashCountRecord): Long = 1L
+        override suspend fun saveAll(records: List<CashCountRecord>) = Unit
+        override suspend fun delete(id: Long) = Unit
+        override suspend fun clearAll() = Unit
+    }
+}

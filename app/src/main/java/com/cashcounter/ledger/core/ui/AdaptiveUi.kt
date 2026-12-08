@@ -4,6 +4,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -86,6 +89,25 @@ enum class WindowSizeTier {
         }
     }
 }
+
+enum class WindowPosture {
+    STANDARD,
+    BOOK_FOLD,
+    TABLETOP_FOLD,
+    DESKTOP_FREEFORM,
+    ;
+
+    companion object {
+        fun resolve(width: Dp, height: Dp): WindowPosture = when {
+            width >= 960.dp && height >= 560.dp -> DESKTOP_FREEFORM
+            width >= 600.dp && height in 360.dp..540.dp -> TABLETOP_FOLD
+            width in 600.dp..839.dp && height > width * 0.72f -> BOOK_FOLD
+            else -> STANDARD
+        }
+    }
+}
+
+val LocalWindowPosture = compositionLocalOf { WindowPosture.STANDARD }
 
 /**
  * Synchronous, cursor-safe [TextFieldValue] controller that eliminates Compose's async
@@ -229,7 +251,7 @@ fun LedgerCard(
         modifier = modifier,
         shape = shape,
         color = containerColor,
-        border = BorderStroke(1.dp, borderColor.copy(alpha = 0.85f)),
+        border = BorderStroke(1.dp, borderColor),
         tonalElevation = tonalElevation,
         shadowElevation = 0.dp,
     ) {
@@ -385,16 +407,48 @@ fun denominationAccentColor(value: Long, isCoin: Boolean): Color {
 }
 
 object ShareUtils {
-    fun copyToClipboard(context: Context, label: String, text: String, toastMessage: String) {
+    private const val AUTO_CLEAR_CLIPBOARD_DELAY_MS = 45_000L
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+    private var pendingClearRunnable: Runnable? = null
+
+    fun copyToClipboard(
+        context: Context,
+        label: String,
+        text: String,
+        toastMessage: String,
+        autoClearClipboard: Boolean = false,
+    ) {
+        val appContext = context.applicationContext ?: context
         val copied = runCatching {
-            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 ?: return@runCatching false
             clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+            if (autoClearClipboard) {
+                pendingClearRunnable?.let { mainHandler.removeCallbacks(it) }
+                val clearTask = Runnable {
+                    runCatching {
+                        val current = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+                        if (current == text) {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                clipboard.clearPrimaryClip()
+                            } else {
+                                clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+                            }
+                        }
+                    }
+                }
+                pendingClearRunnable = clearTask
+                mainHandler.postDelayed(clearTask, AUTO_CLEAR_CLIPBOARD_DELAY_MS)
+            }
             true
         }.getOrDefault(false)
         SafePlatformActions.safeToast(
             context = context,
-            message = if (copied) toastMessage else "Could not copy to clipboard",
+            message = if (copied) {
+                if (autoClearClipboard) "$toastMessage (clears in 45s)" else toastMessage
+            } else {
+                "Could not copy to clipboard"
+            },
         )
     }
 

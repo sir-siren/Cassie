@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cashcounter.ledger.core.common.runSuspendCatching
 import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
+import com.cashcounter.ledger.core.designsystem.LocalAutoClearClipboard
 import com.cashcounter.ledger.core.export.CashSlipImageExporter
 import com.cashcounter.ledger.core.export.CashSlipPdfExporter
 import com.cashcounter.ledger.core.model.CashCountRecord
@@ -48,6 +49,7 @@ fun HistoryRoute(
     val context = LocalContext.current
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
+    val autoClearClipboard = LocalAutoClearClipboard.current
     val pickerGuard = LocalExternalPickerGuard.current
     val scope = rememberCoroutineScope()
     val safeHandler = remember(context) {
@@ -102,6 +104,7 @@ fun HistoryRoute(
                 label = "Caisse Cash Slip",
                 text = ReceiptFormatter.formatCashSlip(record, state.wordsLanguage),
                 toastMessage = "Cash slip copied",
+                autoClearClipboard = autoClearClipboard,
             )
         },
         onShareRecord = { record ->

@@ -37,6 +37,7 @@ import com.cashcounter.ledger.feature.history.SummaryWindow
 import com.cashcounter.ledger.feature.settings.SettingsViewModel
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -415,6 +416,41 @@ class CaisseUiAndE2eTest {
         composeRule.onNodeWithTag("settings_list").performScrollToKey("settings_brand_hero")
         composeRule.onNodeWithTag("settings_version_chip").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_check_updates_button").assertIsDisplayed()
+        assertNoTechnicalStorageJargonDisplayed()
+    }
+
+    @Test
+    fun coinsStepSelectorHapticsCalibratorAndAutoClearClipboardUiTest() {
+        mountApp(UserSettings(themeMode = "DARK", onboardingCompleted = true))
+
+        // Scroll to Coins section, tap +10 coin step preset, and increment ₹20 Coin
+        composeRule.onNodeWithTag("counter_denomination_list").performScrollToKey("coins_container")
+        composeRule.onNodeWithTag("coins_bundle_10").performScrollTo().performClick()
+        waitForCondition { counterVm.uiState.value.coinStepSize == 10 }
+        assertEquals(1, counterVm.uiState.value.noteStepSize)
+
+        composeRule.onNodeWithTag("denom_inc_C20").performScrollTo().performClick()
+        waitForCondition { counterVm.uiState.value.coinsTotal == BigInteger.valueOf(200L) }
+        assertEquals(BigInteger.ZERO, counterVm.uiState.value.notesTotal)
+
+        // Open Settings -> verify Haptics Calibrator (Light/Medium/Strong + Test Wave button)
+        composeRule.onNodeWithTag("nav_settings").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("settings_list").performScrollToKey("settings_currency")
+        composeRule.onNodeWithTag("settings_haptics_calibrator").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_haptic_intensity_strong").performScrollTo().performClick()
+        waitForCondition {
+            settingsVm.uiState.value.settings.hapticIntensity == com.cashcounter.ledger.core.model.HapticIntensity.STRONG
+        }
+        composeRule.onNodeWithTag("settings_haptics_test_button").performScrollTo().assertIsDisplayed().performClick()
+
+        // Scroll to Security -> verify Auto-Clear Clipboard (45s) toggle works
+        composeRule.onNodeWithTag("settings_list").performScrollToKey("settings_privacy")
+        assertFalse(settingsVm.uiState.value.settings.autoClearClipboard)
+        composeRule.onNodeWithTag("settings_clipboard_clear_switch").performScrollTo().assertIsDisplayed().performClick()
+        waitForCondition { settingsVm.uiState.value.settings.autoClearClipboard }
         assertNoTechnicalStorageJargonDisplayed()
     }
 }

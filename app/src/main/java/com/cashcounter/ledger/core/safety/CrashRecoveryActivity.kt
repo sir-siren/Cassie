@@ -1,0 +1,161 @@
+package com.cashcounter.ledger.core.safety
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.cashcounter.ledger.MainActivity
+import com.cashcounter.ledger.core.designsystem.CashLedgerTheme
+import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.ui.ShareUtils
+
+/**
+ * Standalone, minimal-dependency Recovery Activity shown by [CaisseCrashShield] if an
+ * unexpected fatal exception occurs. Never opens Room, SQLCipher, or DataStore, ensuring the
+ * user always has a safe one-tap relaunch and sanitized diagnostic code (zero financial data).
+ */
+class CrashRecoveryActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        runCatching { enableEdgeToEdge() }
+        val diagnostic = intent.getStringExtra(EXTRA_DIAGNOSTIC_SUMMARY)
+            ?.take(1200)
+            ?: "Caisse recovered safely from an unexpected error."
+
+        setContent {
+            CashLedgerTheme(themeMode = "SYSTEM", hapticsEnabled = false) {
+                CrashRecoveryScreen(
+                    diagnosticSummary = diagnostic,
+                    onRelaunch = {
+                        val launchIntent = Intent(this, MainActivity::class.java).apply {
+                            addFlags(
+                                Intent.FLAG_ACTIVITY_NEW_TASK or
+                                    Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                            )
+                        }
+                        startActivity(launchIntent)
+                        finish()
+                    },
+                    onCopyDiagnostic = {
+                        ShareUtils.copyToClipboard(
+                            context = this,
+                            label = "Caisse Diagnostic",
+                            text = diagnostic,
+                            toastMessage = "Sanitized diagnostic copied",
+                            autoClearClipboard = false,
+                        )
+                    },
+                )
+            }
+        }
+    }
+
+    companion object {
+        const val EXTRA_DIAGNOSTIC_SUMMARY = "extra_diagnostic_summary"
+    }
+}
+
+@Composable
+private fun CrashRecoveryScreen(
+    diagnosticSummary: String,
+    onRelaunch: () -> Unit,
+    onCopyDiagnostic: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val palette = ExpressiveTheme.palette
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(cs.background)
+            .safeDrawingPadding()
+            .padding(20.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 520.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = "Caisse Protected Your Ledger",
+                style = ExpressiveTheme.typography.headlineMediumEmphasized,
+                color = cs.onBackground,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = "An unexpected error occurred. Your encrypted database and saved slips remain intact.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = cs.surfaceContainerLow,
+                border = BorderStroke(1.dp, palette.border),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = diagnosticSummary,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    color = cs.onSurface,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onCopyDiagnostic,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("crash_recovery_copy_button"),
+                ) {
+                    Text("Copy Code")
+                }
+                Button(
+                    onClick = onRelaunch,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("crash_recovery_relaunch_button"),
+                ) {
+                    Text("Relaunch Caisse")
+                }
+            }
+        }
+    }
+}

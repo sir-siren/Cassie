@@ -109,7 +109,7 @@ fun DenominationSectionContainer(
         color = sectionBg,
         border = BorderStroke(
             width = if (hasActive) 1.5.dp else 1.dp,
-            color = if (hasActive) sectionAccent.copy(alpha = 0.55f) else sectionBorder,
+            color = if (hasActive) sectionAccent.copy(alpha = 0.72f) else sectionBorder,
         ),
     ) {
         Column(
@@ -163,8 +163,8 @@ fun DenominationSectionContainer(
 
                 Surface(
                     shape = ChipShape4,
-                    color = if (hasActive) totalBg else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = if (palette.isDark) 0.35f else 0.85f),
-                    border = BorderStroke(1.dp, if (hasActive) sectionAccent.copy(alpha = 0.45f) else sectionBorder.copy(alpha = 0.7f)),
+                    color = if (hasActive) totalBg else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = if (palette.isDark) 0.55f else 0.92f),
+                    border = BorderStroke(1.dp, if (hasActive) sectionAccent.copy(alpha = 0.65f) else sectionBorder),
                 ) {
                     AutoSizeAmountText(
                         text = formattedSectionTotal,
@@ -205,7 +205,7 @@ fun DenominationSectionContainer(
                             color = if (selected) {
                                 badgeBg
                             } else {
-                                MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = if (palette.isDark) 0.4f else 0.9f)
+                                MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = if (palette.isDark) 0.6f else 0.95f)
                             },
                             contentColor = if (selected) {
                                 badgeFg
@@ -213,13 +213,13 @@ fun DenominationSectionContainer(
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             border = BorderStroke(
-                                width = 1.dp,
-                                color = if (selected) sectionAccent.copy(alpha = 0.4f) else sectionBorder.copy(alpha = 0.65f),
+                                width = if (selected) 1.25.dp else 1.dp,
+                                color = if (selected) sectionAccent.copy(alpha = 0.72f) else sectionBorder,
                             ),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 36.dp)
-                                .testTag("notes_bundle_$preset"),
+                                .testTag(if (isCoinsSection) "coins_bundle_$preset" else "notes_bundle_$preset"),
                         ) {
                             Box(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),

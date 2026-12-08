@@ -22,6 +22,7 @@ data class BackupRestorePreview(
     val duplicatesSkipped: Int,
     val includesPortableSettings: Boolean,
     val includesDraft: Boolean,
+    val isEncrypted: Boolean = false,
 )
 
 @Immutable
@@ -33,6 +34,8 @@ data class SettingsUiState(
     val updateState: UpdateState = UpdateState.Idle,
     val activeOperation: SettingsOperation? = null,
     val pendingRestorePreview: BackupRestorePreview? = null,
+    val awaitingRestorePassphrase: Boolean = false,
+    val restorePassphraseError: String? = null,
 ) {
     val isBusy: Boolean get() = activeOperation != null
 }

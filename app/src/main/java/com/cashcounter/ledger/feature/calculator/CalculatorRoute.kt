@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cashcounter.ledger.core.common.runSuspendCatching
 import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
+import com.cashcounter.ledger.core.designsystem.LocalAutoClearClipboard
 import com.cashcounter.ledger.core.export.CalculationHistoryPdfExporter
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalExternalPickerGuard
@@ -42,6 +43,7 @@ fun CalculatorRoute(
     val context = LocalContext.current
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
+    val autoClearClipboard = LocalAutoClearClipboard.current
     val pickerGuard = LocalExternalPickerGuard.current
     val scope = rememberCoroutineScope()
     val safeHandler = remember(context) {
@@ -117,13 +119,14 @@ fun CalculatorRoute(
         }
     }
 
-    val onCopyResult: () -> Unit = remember(state.displayResult, context) {
+    val onCopyResult: () -> Unit = remember(state.displayResult, context, autoClearClipboard) {
         {
             ShareUtils.copyToClipboard(
                 context = context,
                 label = "Caisse Calculation",
                 text = state.displayResult,
                 toastMessage = "Result copied",
+                autoClearClipboard = autoClearClipboard,
             )
         }
     }

@@ -39,60 +39,95 @@ object ExpressiveEasing {
 }
 
 @Immutable
-class ExpressiveMotionScheme {
+class ExpressiveMotionScheme(
+    val batterySaverMode: Boolean = false,
+) {
 
-    // Spatial Physics Springs — organic bounce for position, scale, size, and corner morphs
+    // Spatial Physics Springs — organic bounce for position, scale, size, and corner morphs.
+    // Under OS Battery Saver, springs settle critically-damped & faster so the GPU returns to 0-FPS idle sooner.
     fun <T> fastSpatialSpec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
-        spring(
-            dampingRatio = 0.6f,
-            stiffness = 800f,
-            visibilityThreshold = visibilityThreshold,
-        )
+        if (batterySaverMode) {
+            spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = 2200f,
+                visibilityThreshold = visibilityThreshold,
+            )
+        } else {
+            spring(
+                dampingRatio = 0.6f,
+                stiffness = 800f,
+                visibilityThreshold = visibilityThreshold,
+            )
+        }
 
     fun <T> defaultSpatialSpec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
-        spring(
-            dampingRatio = 0.8f,
-            stiffness = 380f,
-            visibilityThreshold = visibilityThreshold,
-        )
+        if (batterySaverMode) {
+            spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = 1400f,
+                visibilityThreshold = visibilityThreshold,
+            )
+        } else {
+            spring(
+                dampingRatio = 0.8f,
+                stiffness = 380f,
+                visibilityThreshold = visibilityThreshold,
+            )
+        }
 
     fun <T> slowSpatialSpec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
-        spring(
-            dampingRatio = 0.8f,
-            stiffness = 200f,
-            visibilityThreshold = visibilityThreshold,
-        )
+        if (batterySaverMode) {
+            spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = 1000f,
+                visibilityThreshold = visibilityThreshold,
+            )
+        } else {
+            spring(
+                dampingRatio = 0.8f,
+                stiffness = 200f,
+                visibilityThreshold = visibilityThreshold,
+            )
+        }
 
     // Effects Physics Springs — critically damped (zero overshoot) for color, alpha, tonal lift
     fun <T> fastEffectsSpec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
         spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = 3800f,
+            stiffness = if (batterySaverMode) 5000f else 3800f,
             visibilityThreshold = visibilityThreshold,
         )
 
     fun <T> defaultEffectsSpec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
         spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = 1600f,
+            stiffness = if (batterySaverMode) 3200f else 1600f,
             visibilityThreshold = visibilityThreshold,
         )
 
     fun <T> slowEffectsSpec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
         spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = 800f,
+            stiffness = if (batterySaverMode) 2000f else 800f,
             visibilityThreshold = visibilityThreshold,
         )
 
     // Duration + Easing specs for deterministic fades and container exits
     fun <T> emphasizedEnterTween(durationMillis: Int = ExpressiveMotionDuration.Medium2): FiniteAnimationSpec<T> =
-        tween(durationMillis = durationMillis, easing = ExpressiveEasing.EmphasizedDecelerate)
+        tween(
+            durationMillis = if (batterySaverMode) (durationMillis / 2).coerceAtLeast(80) else durationMillis,
+            easing = ExpressiveEasing.EmphasizedDecelerate,
+        )
 
     fun <T> emphasizedExitTween(durationMillis: Int = ExpressiveMotionDuration.Short3): FiniteAnimationSpec<T> =
-        tween(durationMillis = durationMillis, easing = ExpressiveEasing.EmphasizedAccelerate)
+        tween(
+            durationMillis = if (batterySaverMode) (durationMillis / 2).coerceAtLeast(60) else durationMillis,
+            easing = ExpressiveEasing.EmphasizedAccelerate,
+        )
 }
 
-val DefaultExpressiveMotion = ExpressiveMotionScheme()
+val DefaultExpressiveMotion = ExpressiveMotionScheme(batterySaverMode = false)
+val BatterySaverExpressiveMotion = ExpressiveMotionScheme(batterySaverMode = true)
 
 val LocalExpressiveMotion = staticCompositionLocalOf { DefaultExpressiveMotion }
+val LocalPowerSaveMode = staticCompositionLocalOf { false }

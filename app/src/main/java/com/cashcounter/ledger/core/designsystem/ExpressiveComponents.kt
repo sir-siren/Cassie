@@ -7,7 +7,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -104,9 +106,15 @@ fun ExpressiveMorphButton(
     val hapticsEnabled = LocalHapticsEnabled.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val palette = ExpressiveTheme.palette
 
     val scaleState = animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.96f else 1f,
+        targetValue = when {
+            isPressed && enabled -> 0.96f
+            isHovered && enabled -> 1.015f
+            else -> 1f
+        },
         animationSpec = motion.fastSpatialSpec(),
         label = "btn_scale_spring",
     )
@@ -126,6 +134,11 @@ fun ExpressiveMorphButton(
         animationSpec = motion.fastEffectsSpec(),
         label = "btn_fg_color",
     )
+    val effectiveBorder = when {
+        isHovered && enabled -> BorderStroke(1.25.dp, palette.strongBorder)
+        border != null -> border
+        else -> null
+    }
 
     Surface(
         onClick = {
@@ -144,6 +157,7 @@ fun ExpressiveMorphButton(
         interactionSource = interactionSource,
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
+            .hoverable(interactionSource = interactionSource, enabled = enabled)
             .graphicsLayer {
                 val s = scaleState.value
                 scaleX = s
@@ -152,7 +166,7 @@ fun ExpressiveMorphButton(
         shape = effectiveShape,
         color = animatedBg,
         contentColor = animatedFg,
-        border = border,
+        border = effectiveBorder,
     ) {
         CompositionLocalProvider(LocalContentColor provides animatedFg) {
             Row(
@@ -275,7 +289,7 @@ fun <T> ExpressiveConnectedButtonGroup(
         modifier = modifier.fillMaxWidth(),
         shape = PrimaryRadius8Shape,
         color = unselectedContainerColor,
-        border = BorderStroke(1.dp, palette.border.copy(alpha = 0.7f)),
+        border = BorderStroke(1.dp, palette.border),
     ) {
         Row(
             modifier = Modifier
@@ -510,9 +524,9 @@ fun ExpressiveRepeatStepperButton(
         border = BorderStroke(
             width = 1.dp,
             color = if (enabled) {
-                ExpressiveTheme.palette.border.copy(alpha = 0.55f)
+                ExpressiveTheme.palette.border
             } else {
-                ExpressiveTheme.palette.border.copy(alpha = 0.35f)
+                ExpressiveTheme.palette.border.copy(alpha = 0.55f)
             },
         ),
     ) {
@@ -548,9 +562,15 @@ fun ExpressiveCalcKey(
     val hapticsEnabled = LocalHapticsEnabled.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val palette = ExpressiveTheme.palette
 
     val scaleState = animateFloatAsState(
-        targetValue = if (isPressed) 0.93f else 1f,
+        targetValue = when {
+            isPressed -> 0.93f
+            isHovered -> 1.02f
+            else -> 1f
+        },
         animationSpec = motion.fastSpatialSpec(),
         label = "calc_key_scale",
     )
@@ -559,6 +579,11 @@ fun ExpressiveCalcKey(
         animationSpec = motion.fastSpatialSpec(),
         label = "calc_key_corner",
     )
+    val effectiveBorder = when {
+        isHovered -> BorderStroke(1.25.dp, palette.strongBorder)
+        border != null -> border
+        else -> null
+    }
 
     Surface(
         onClick = {
@@ -576,6 +601,7 @@ fun ExpressiveCalcKey(
         interactionSource = interactionSource,
         modifier = modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .hoverable(interactionSource = interactionSource)
             .graphicsLayer {
                 val s = scaleState.value
                 scaleX = s
@@ -584,7 +610,7 @@ fun ExpressiveCalcKey(
         shape = RoundedCornerShape(keyCorner),
         color = containerColor,
         contentColor = contentColor,
-        border = border,
+        border = effectiveBorder,
     ) {
         CompositionLocalProvider(LocalContentColor provides contentColor) {
             Box(
@@ -694,7 +720,7 @@ fun ExpressiveConnectedActionBar(
                 shape = itemShape,
                 color = bgColor,
                 contentColor = fgColor,
-                border = BorderStroke(1.dp, palette.border.copy(alpha = 0.65f)),
+                border = BorderStroke(1.dp, palette.border),
                 modifier = if (item.testTag != null) baseMod.testTag(item.testTag) else baseMod,
             ) {
                 Row(

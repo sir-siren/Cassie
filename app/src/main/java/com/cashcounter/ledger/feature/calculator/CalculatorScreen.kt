@@ -581,23 +581,23 @@ private fun CalculatorKeypad(
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
     val digitBg = if (palette.isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest
-    val digitBorder = BorderStroke(1.dp, palette.border.copy(alpha = if (palette.isDark) 0.55f else 0.78f))
+    val digitBorder = BorderStroke(1.dp, palette.border)
     val digitFg = cs.onSurface
 
     val fnBg = cs.secondaryContainer
     val fnFg = cs.onSecondaryContainer
-    val fnBorder = BorderStroke(1.dp, cs.secondary.copy(alpha = if (palette.isDark) 0.25f else 0.18f))
+    val fnBorder = BorderStroke(1.dp, if (palette.isDark) palette.strongBorder else cs.secondary.copy(alpha = 0.45f))
 
     val opBg = cs.tertiaryContainer
     val opFg = cs.onTertiaryContainer
-    val opBorder = BorderStroke(1.dp, cs.tertiary.copy(alpha = if (palette.isDark) 0.26f else 0.20f))
+    val opBorder = BorderStroke(1.dp, if (palette.isDark) palette.strongBorder else cs.tertiary.copy(alpha = 0.48f))
 
     val eqBg = cs.primary
     val eqFg = cs.onPrimary
 
     val clearBg = palette.debitContainer
     val clearFg = palette.onDebitContainer
-    val clearBorder = BorderStroke(1.dp, palette.debit.copy(alpha = 0.26f))
+    val clearBorder = BorderStroke(1.dp, palette.debit.copy(alpha = 0.58f))
 
     Column(
         modifier = modifier.fillMaxWidth(),

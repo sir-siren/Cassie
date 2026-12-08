@@ -221,7 +221,7 @@ private fun HistoryTopHeader(totalCount: Int) {
         Surface(
             shape = ChipShape4,
             color = MaterialTheme.colorScheme.tertiaryContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f)),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.58f)),
         ) {
             Text(
                 text = "$totalCount TOTAL",
@@ -367,8 +367,8 @@ private fun HistoryFilterControls(
                     color = bg,
                     contentColor = fg,
                     border = BorderStroke(
-                        width = 1.dp,
-                        color = if (selected) fg.copy(alpha = 0.30f) else palette.border,
+                        width = if (selected) 1.25.dp else 1.dp,
+                        color = if (selected) fg.copy(alpha = 0.65f) else palette.border,
                     ),
                     modifier = Modifier
                         .weight(1f)

@@ -11,6 +11,7 @@ import com.cashcounter.ledger.core.model.CalculationRecord
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CsvExportPayload
 import com.cashcounter.ledger.core.model.Currencies
+import com.cashcounter.ledger.core.model.HapticIntensity
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.domain.calculator.repository.CalculatorHistoryRepository
 import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
@@ -48,6 +49,7 @@ data class BackupExportPayload(
     val includesSettings: Boolean,
     val includesDraft: Boolean,
     val suggestedFileName: String,
+    val isEncrypted: Boolean = false,
 )
 
 sealed interface BackupExportPrepResult {
@@ -75,6 +77,11 @@ private data class PreparedRestorePlan(
     val preview: BackupRestorePreview,
 )
 
+private data class RestorePassphrasePromptState(
+    val awaitingPassphrase: Boolean = false,
+    val errorMessage: String? = null,
+)
+
 class SettingsViewModel(
     private val preferencesRepository: PreferencesRepository,
     private val cashCountRepository: CashCountRepository,
@@ -94,6 +101,8 @@ class SettingsViewModel(
     private val updateStateFlow = MutableStateFlow<UpdateState>(UpdateState.Idle)
     private val activeOperationFlow = MutableStateFlow<SettingsOperation?>(null)
     private val pendingRestoreFlow = MutableStateFlow<PreparedRestorePlan?>(null)
+    private val passphrasePromptFlow = MutableStateFlow(RestorePassphrasePromptState())
+    private var pendingEncryptedBytes: ByteArray? = null
     private var updateJob: Job? = null
 
     val uiState: StateFlow<SettingsUiState> = combine(
@@ -103,6 +112,7 @@ class SettingsViewModel(
         updateStateFlow,
         activeOperationFlow,
         pendingRestoreFlow,
+        passphrasePromptFlow,
     ) { values ->
         val settings = values[0] as com.cashcounter.ledger.core.model.UserSettings
         val countTotal = values[1] as Int
@@ -110,6 +120,7 @@ class SettingsViewModel(
         val updateState = values[3] as UpdateState
         val activeOp = values[4] as SettingsOperation?
         val pendingPlan = values[5] as PreparedRestorePlan?
+        val prompt = values[6] as RestorePassphrasePromptState
         SettingsUiState(
             settings = settings,
             currency = Currencies.INR,
@@ -118,6 +129,8 @@ class SettingsViewModel(
             updateState = updateState,
             activeOperation = activeOp,
             pendingRestorePreview = pendingPlan?.preview,
+            awaitingRestorePassphrase = prompt.awaitingPassphrase,
+            restorePassphraseError = prompt.errorMessage,
         )
     }.flowOn(defaultDispatcher)
         .catch { emit(SettingsUiState()) }
@@ -158,6 +171,18 @@ class SettingsViewModel(
     fun setHapticsEnabled(enabled: Boolean) {
         viewModelScope.launch(safeHandler) {
             runSuspendCatching { preferencesRepository.updateSettings { it.copy(hapticsEnabled = enabled) } }
+        }
+    }
+
+    fun setHapticIntensity(intensity: HapticIntensity) {
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(hapticIntensity = intensity) } }
+        }
+    }
+
+    fun setAutoClearClipboard(enabled: Boolean) {
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(autoClearClipboard = enabled) } }
         }
     }
 
@@ -234,7 +259,13 @@ class SettingsViewModel(
         )
     }
 
-    suspend fun buildBackupPayloadChecked(): BackupExportPrepResult = withContext(defaultDispatcher) {
+    /**
+     * Builds either a plain SHA-256 verified schema v2 `.caisse` backup (when [passphrase] is
+     * null/empty) or an AES-256-GCM + PBKDF2-HMAC-SHA512 encrypted schema v3 `.caisse` backup.
+     */
+    suspend fun buildBackupPayloadChecked(
+        passphrase: CharArray? = null,
+    ): BackupExportPrepResult = withContext(defaultDispatcher) {
         runSuspendCatching {
             val cashCounts = cashCountRepository.getAllSnapshot()
             val calculations = calculatorHistoryRepository.getAllSnapshot()
@@ -244,14 +275,25 @@ class SettingsViewModel(
                 .getOrNull()
                 ?.takeIf { it.isNotEmpty() }
 
-            when (
-                val encoded = BackupCodec.encodeChecked(
+            val useEncryption = passphrase != null && passphrase.isNotEmpty()
+            val encoded = if (useEncryption) {
+                BackupCodec.encodeEncryptedChecked(
+                    cashCounts = cashCounts,
+                    calculations = calculations,
+                    passphrase = passphrase,
+                    portableSettings = portableSettings,
+                    draftCounts = draftCounts,
+                )
+            } else {
+                BackupCodec.encodeChecked(
                     cashCounts = cashCounts,
                     calculations = calculations,
                     portableSettings = portableSettings,
                     draftCounts = draftCounts,
                 )
-            ) {
+            }
+
+            when (encoded) {
                 is BackupEncodeResult.Success -> BackupExportPrepResult.Ready(
                     BackupExportPayload(
                         jsonContent = encoded.jsonContent,
@@ -259,7 +301,8 @@ class SettingsViewModel(
                         calcCount = calculations.size,
                         includesSettings = true,
                         includesDraft = draftCounts != null,
-                        suggestedFileName = BackupCodec.suggestedFileName(),
+                        suggestedFileName = BackupCodec.suggestedFileName(encrypted = encoded.isEncrypted),
+                        isEncrypted = encoded.isEncrypted,
                     ),
                 )
                 is BackupEncodeResult.Error -> BackupExportPrepResult.Failed(encoded.message)
@@ -278,14 +321,25 @@ class SettingsViewModel(
 
     /**
      * Validates a candidate `.caisse` file and stages a [BackupRestorePreview] without mutating
-     * Room or DataStore yet. Returns an error message if the file is malformed or fails integrity.
+     * Room or DataStore yet. For encrypted v3 backups, prompts for a passphrase cleanly.
+     * Returns an error message only if the file is malformed or fails integrity.
      */
     suspend fun stageBackupRestore(rawBytes: ByteArray): String? = withContext(defaultDispatcher) {
         val result = runSuspendCatching {
-            val plan = buildRestorePlan(rawBytes)
-            when (plan) {
+            when (val plan = buildRestorePlan(rawBytes, passphrase = null)) {
                 is RestorePlanResult.Error -> plan.message
+                RestorePlanResult.PassphraseRequired -> {
+                    clearPendingEncryptedBytes()
+                    pendingEncryptedBytes = rawBytes.copyOf()
+                    passphrasePromptFlow.value = RestorePassphrasePromptState(
+                        awaitingPassphrase = true,
+                        errorMessage = null,
+                    )
+                    null
+                }
                 is RestorePlanResult.Ready -> {
+                    clearPendingEncryptedBytes()
+                    passphrasePromptFlow.value = RestorePassphrasePromptState()
                     pendingRestoreFlow.value = plan.plan
                     null
                 }
@@ -296,6 +350,55 @@ class SettingsViewModel(
             "Could not inspect backup file safely"
         }
         result
+    }
+
+    /**
+     * Decrypts the staged v3 encrypted backup with [passphrase] and advances to the restore
+     * preview dialog, wiping the temporary passphrase copy in memory immediately.
+     */
+    suspend fun unlockPendingEncryptedRestore(passphrase: CharArray): String? = withContext(defaultDispatcher) {
+        val encryptedBytes = pendingEncryptedBytes
+            ?: return@withContext "No encrypted backup is pending."
+        try {
+            when (val plan = buildRestorePlan(encryptedBytes, passphrase = passphrase)) {
+                is RestorePlanResult.Error -> {
+                    passphrasePromptFlow.value = RestorePassphrasePromptState(
+                        awaitingPassphrase = true,
+                        errorMessage = plan.message,
+                    )
+                    plan.message
+                }
+                RestorePlanResult.PassphraseRequired -> {
+                    val msg = "Enter the backup passphrase to decrypt."
+                    passphrasePromptFlow.value = RestorePassphrasePromptState(
+                        awaitingPassphrase = true,
+                        errorMessage = msg,
+                    )
+                    msg
+                }
+                is RestorePlanResult.Ready -> {
+                    clearPendingEncryptedBytes()
+                    passphrasePromptFlow.value = RestorePassphrasePromptState()
+                    pendingRestoreFlow.value = plan.plan
+                    null
+                }
+            }
+        } catch (err: Exception) {
+            Log.e(TAG, "Failed unlocking encrypted backup", err)
+            val msg = "Could not decrypt backup file safely."
+            passphrasePromptFlow.value = RestorePassphrasePromptState(
+                awaitingPassphrase = true,
+                errorMessage = msg,
+            )
+            msg
+        } finally {
+            passphrase.fill('\u0000')
+        }
+    }
+
+    fun dismissPendingEncryptedRestore() {
+        clearPendingEncryptedBytes()
+        passphrasePromptFlow.value = RestorePassphrasePromptState()
     }
 
     fun dismissPendingRestore() {
@@ -310,10 +413,16 @@ class SettingsViewModel(
     }
 
     /** Direct validate + atomic restore entry point (used by tests and programmatic callers). */
-    suspend fun restoreBackup(rawBytes: ByteArray): BackupRestoreSummary = withContext(defaultDispatcher) {
+    suspend fun restoreBackup(
+        rawBytes: ByteArray,
+        passphrase: CharArray? = null,
+    ): BackupRestoreSummary = withContext(defaultDispatcher) {
         runSuspendCatching {
-            when (val planRes = buildRestorePlan(rawBytes)) {
+            when (val planRes = buildRestorePlan(rawBytes, passphrase = passphrase)) {
                 is RestorePlanResult.Error -> BackupRestoreSummary.Failed(planRes.message)
+                RestorePlanResult.PassphraseRequired -> BackupRestoreSummary.Failed(
+                    "This backup is encrypted and requires a passphrase.",
+                )
                 is RestorePlanResult.Ready -> applyRestorePlan(planRes.plan)
             }
         }.onFailure { err ->
@@ -323,14 +432,29 @@ class SettingsViewModel(
         }
     }
 
+    override fun onCleared() {
+        clearPendingEncryptedBytes()
+        super.onCleared()
+    }
+
+    private fun clearPendingEncryptedBytes() {
+        pendingEncryptedBytes?.fill(0)
+        pendingEncryptedBytes = null
+    }
+
     private sealed interface RestorePlanResult {
         data class Ready(val plan: PreparedRestorePlan) : RestorePlanResult
+        data object PassphraseRequired : RestorePlanResult
         data class Error(val message: String) : RestorePlanResult
     }
 
-    private suspend fun buildRestorePlan(rawBytes: ByteArray): RestorePlanResult {
-        return when (val decoded = BackupCodec.decode(rawBytes)) {
+    private suspend fun buildRestorePlan(
+        rawBytes: ByteArray,
+        passphrase: CharArray?,
+    ): RestorePlanResult {
+        return when (val decoded = BackupCodec.decode(rawBytes, passphrase = passphrase)) {
             is BackupImportResult.Error -> RestorePlanResult.Error(decoded.message)
+            BackupImportResult.PassphraseRequired -> RestorePlanResult.PassphraseRequired
             is BackupImportResult.Success -> {
                 val existingSlips = cashCountRepository.getAllSnapshot()
                 val existingSlipKeys = HashSet<String>(existingSlips.size * 2)
@@ -371,6 +495,7 @@ class SettingsViewModel(
                     duplicatesSkipped = skipped,
                     includesPortableSettings = decoded.bundle.portableSettings != null,
                     includesDraft = !decoded.bundle.draftCounts.isNullOrEmpty(),
+                    isEncrypted = decoded.bundle.isEncrypted,
                 )
                 RestorePlanResult.Ready(
                     PreparedRestorePlan(
@@ -409,6 +534,7 @@ class SettingsViewModel(
                         wordsLanguage = portable.wordsLanguage,
                         themeMode = portable.themeMode,
                         hapticsEnabled = portable.hapticsEnabled,
+                        hapticIntensity = portable.hapticIntensity,
                     )
                 }
                 settingsRestored = true

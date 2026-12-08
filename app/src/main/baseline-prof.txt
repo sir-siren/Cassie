@@ -13,6 +13,7 @@ HSPLcom/cashcounter/ledger/core/model/**;->**(**)**
 HSPLcom/cashcounter/ledger/core/common/**;->**(**)**
 HSPLcom/cashcounter/ledger/core/database/**;->**(**)**
 HSPLcom/cashcounter/ledger/core/datastore/**;->**(**)**
+HSPLcom/cashcounter/ledger/core/safety/**;->**(**)**
 HSPLcom/cashcounter/ledger/core/security/**;->**(**)**
 HSPLcom/cashcounter/ledger/core/export/**;->**(**)**
 HSPLcom/cashcounter/ledger/domain/**;->**(**)**

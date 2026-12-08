@@ -25,8 +25,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -170,6 +172,7 @@ class CashCounterViewModel(
             varianceStatus = varianceStatus,
             formattedVariance = formattedVariance,
             noteStepSize = draft.noteStepSize,
+            coinStepSize = draft.coinStepSize,
             editingRecordId = draft.editingRecordId,
             notesTotal = notesTotal,
             formattedNotesTotal = CurrencyFormatter.formatWhole(notesTotal, currency, useIndianGrouping),
@@ -233,11 +236,21 @@ class CashCounterViewModel(
 
         viewModelScope.launch(safeHandler) {
             draftFlow
+                .map { it.counts }
+                .distinctUntilChanged()
                 .drop(1)
-                .debounce(350L)
-                .collect { draft ->
-                    runSuspendCatching { preferencesRepository.saveDraft(draft.counts) }
+                .debounce(400L)
+                .collect { counts ->
+                    runSuspendCatching { preferencesRepository.saveDraft(counts) }
                 }
+        }
+    }
+
+    /** Immediately persists any pending debounced counts when the UI moves to ON_STOP. */
+    fun flushPendingDraft() {
+        val countsSnapshot = draftFlow.value.counts
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { preferencesRepository.saveDraft(countsSnapshot) }
         }
     }
 
@@ -280,6 +293,11 @@ class CashCounterViewModel(
     fun setNoteStepSize(step: Int) {
         if (step !in CashCounterUiState.BUNDLE_STEP_OPTIONS) return
         draftFlow.update { it.copy(noteStepSize = step) }
+    }
+
+    fun setCoinStepSize(step: Int) {
+        if (step !in CashCounterUiState.BUNDLE_STEP_OPTIONS) return
+        draftFlow.update { it.copy(coinStepSize = step) }
     }
 
     fun clearDenomination(denominationId: String) {
@@ -343,6 +361,7 @@ class CashCounterViewModel(
             counts = emptyMap(),
             flowType = current.flowType,
             noteStepSize = current.noteStepSize,
+            coinStepSize = current.coinStepSize,
         )
     }
 
@@ -361,6 +380,7 @@ class CashCounterViewModel(
             partyName = record.partyName,
             remark = record.remark,
             noteStepSize = current.noteStepSize,
+            coinStepSize = current.coinStepSize,
             editingRecordId = record.id,
         )
     }

@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +40,8 @@ private const val SETTINGS_ROUTE_TAG = "CaisseSettingsRoute"
 /**
  * Stateful Settings route binding [SettingsViewModel] and SAF / Share-Sheet launchers to
  * [SettingsScreen]. Guards against duplicate concurrent operations, treats picker dismissal as
- * normal cancellation, stages PDF writes via temp files, and previews backups before committing.
+ * normal cancellation, stages PDF writes via temp files, supports AES-256-GCM encrypted v3
+ * backups with passphrase memory wiping, and previews backups before committing.
  */
 @Composable
 fun SettingsRoute(
@@ -66,7 +68,24 @@ fun SettingsRoute(
         }
     }
     var showWipeConfirm by remember { mutableStateOf(false) }
+    var showBackupPassphraseDialog by remember { mutableStateOf(false) }
     var lastAutoInstalledTag by remember { mutableStateOf<String?>(null) }
+    val pendingExportPassphraseRef = remember { arrayOfNulls<CharArray>(1) }
+
+    fun consumePendingExportPassphrase(): CharArray? {
+        val current = pendingExportPassphraseRef[0]
+        pendingExportPassphraseRef[0] = null
+        return current
+    }
+
+    fun clearPendingExportPassphrase() {
+        pendingExportPassphraseRef[0]?.fill('\u0000')
+        pendingExportPassphraseRef[0] = null
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { clearPendingExportPassphrase() }
+    }
 
     val launchApkInstaller: (String) -> Unit = remember(context, view, hapticsEnabled, pickerGuard) {
         { apkPath ->
@@ -231,13 +250,15 @@ fun SettingsRoute(
     val backupExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("*/*"),
     ) { uri: Uri? ->
+        val passphrase = consumePendingExportPassphrase()
         if (uri == null) {
+            passphrase?.fill('\u0000')
             viewModel.endOperation()
             return@rememberLauncherForActivityResult
         }
         scope.launch(safeHandler) {
             try {
-                val prep = viewModel.buildBackupPayloadChecked()
+                val prep = viewModel.buildBackupPayloadChecked(passphrase = passphrase)
                 if (prep is BackupExportPrepResult.Failed) {
                     SafePlatformActions.safeToast(context, prep.message, longDuration = true)
                     return@launch
@@ -249,16 +270,64 @@ fun SettingsRoute(
                 }.getOrDefault(false)
                 if (written) {
                     CaisseHaptics.confirm(view, hapticsEnabled)
+                    val prefix = if (payload.isEncrypted) "Saved encrypted backup" else "Saved backup"
                     SafePlatformActions.safeToast(
                         context = context,
-                        message = "Saved backup (${payload.cashSlipCount} slips, ${payload.calcCount} calcs)",
+                        message = "$prefix (${payload.cashSlipCount} slips, ${payload.calcCount} calcs)",
                     )
                 } else {
                     SafePlatformActions.safeToast(context, "Could not write backup file")
                 }
             } finally {
+                passphrase?.fill('\u0000')
                 viewModel.endOperation()
             }
+        }
+    }
+
+    val startBackupExportWithPassphrase: (CharArray?) -> Unit = { passphrase ->
+        showBackupPassphraseDialog = false
+        if (viewModel.tryBeginOperation(SettingsOperation.EXPORT_BACKUP)) {
+            clearPendingExportPassphrase()
+            val encrypted = passphrase != null && passphrase.isNotEmpty()
+            pendingExportPassphraseRef[0] = passphrase
+            val fileName = BackupCodec.suggestedFileName(encrypted = encrypted)
+            val launched = SafePlatformActions.safeLaunchCreateDocument(
+                launcher = backupExportLauncher,
+                suggestedFileName = fileName,
+                onBeforeLaunch = pickerGuard,
+            )
+            if (!launched) {
+                val fallbackPass = consumePendingExportPassphrase()
+                scope.launch(safeHandler) {
+                    try {
+                        val prep = viewModel.buildBackupPayloadChecked(passphrase = fallbackPass)
+                        if (prep is BackupExportPrepResult.Failed) {
+                            SafePlatformActions.safeToast(context, prep.message, longDuration = true)
+                            return@launch
+                        }
+                        val payload = (prep as BackupExportPrepResult.Ready).payload
+                        val shared = SafePlatformActions.shareCacheExportFile(
+                            context = context,
+                            fileName = fileName,
+                            mimeType = "application/json",
+                            bytes = payload.jsonContent.toByteArray(Charsets.UTF_8),
+                            chooserTitle = "Export Caisse Backup",
+                            onBeforeLaunch = pickerGuard,
+                        )
+                        if (shared) {
+                            CaisseHaptics.confirm(view, hapticsEnabled)
+                        } else {
+                            SafePlatformActions.safeToast(context, "Could not export backup on this device")
+                        }
+                    } finally {
+                        fallbackPass?.fill('\u0000')
+                        viewModel.endOperation()
+                    }
+                }
+            }
+        } else {
+            passphrase?.fill('\u0000')
         }
     }
 
@@ -277,6 +346,7 @@ fun SettingsRoute(
         windowTier = windowTier,
         listState = listState,
         showWipeConfirm = showWipeConfirm,
+        showBackupPassphraseDialog = showBackupPassphraseDialog,
         onThemeModeChange = viewModel::setThemeMode,
         onShowCoinsChange = {
             CaisseHaptics.click(view, hapticsEnabled)
@@ -286,6 +356,7 @@ fun SettingsRoute(
             if (enabled) CaisseHaptics.confirm(view, true)
             viewModel.setHapticsEnabled(enabled)
         },
+        onHapticIntensityChange = viewModel::setHapticIntensity,
         onWordsLanguageChange = { lang ->
             CaisseHaptics.click(view, hapticsEnabled)
             viewModel.setWordsLanguage(lang)
@@ -306,6 +377,10 @@ fun SettingsRoute(
                 CaisseHaptics.click(view, hapticsEnabled)
                 viewModel.setAppLockEnabled(enabled)
             }
+        },
+        onAutoClearClipboardChange = { enabled ->
+            CaisseHaptics.click(view, hapticsEnabled)
+            viewModel.setAutoClearClipboard(enabled)
         },
         onExportCashPdf = {
             if (state.savedCountsTotal == 0) {
@@ -414,42 +489,14 @@ fun SettingsRoute(
         onExportBackup = {
             if (state.savedCountsTotal == 0 && state.savedCalculationsTotal == 0) {
                 SafePlatformActions.safeToast(context, "No saved records to back up")
-            } else if (viewModel.tryBeginOperation(SettingsOperation.EXPORT_BACKUP)) {
-                val fileName = BackupCodec.suggestedFileName()
-                val launched = SafePlatformActions.safeLaunchCreateDocument(
-                    launcher = backupExportLauncher,
-                    suggestedFileName = fileName,
-                    onBeforeLaunch = pickerGuard,
-                )
-                if (!launched) {
-                    scope.launch(safeHandler) {
-                        try {
-                            val prep = viewModel.buildBackupPayloadChecked()
-                            if (prep is BackupExportPrepResult.Failed) {
-                                SafePlatformActions.safeToast(context, prep.message, longDuration = true)
-                                return@launch
-                            }
-                            val payload = (prep as BackupExportPrepResult.Ready).payload
-                            val shared = SafePlatformActions.shareCacheExportFile(
-                                context = context,
-                                fileName = fileName,
-                                mimeType = "application/json",
-                                bytes = payload.jsonContent.toByteArray(Charsets.UTF_8),
-                                chooserTitle = "Export Caisse Backup",
-                                onBeforeLaunch = pickerGuard,
-                            )
-                            if (shared) {
-                                CaisseHaptics.confirm(view, hapticsEnabled)
-                            } else {
-                                SafePlatformActions.safeToast(context, "Could not export backup on this device")
-                            }
-                        } finally {
-                            viewModel.endOperation()
-                        }
-                    }
-                }
+            } else {
+                CaisseHaptics.click(view, hapticsEnabled)
+                showBackupPassphraseDialog = true
             }
         },
+        onDismissBackupPassphrase = { showBackupPassphraseDialog = false },
+        onConfirmBackupExportPlain = { startBackupExportWithPassphrase(null) },
+        onConfirmBackupExportEncrypted = { passphrase -> startBackupExportWithPassphrase(passphrase) },
         onRestoreBackup = {
             if (viewModel.tryBeginOperation(SettingsOperation.RESTORE_BACKUP)) {
                 val launched = SafePlatformActions.safeLaunchOpenDocument(
@@ -464,6 +511,23 @@ fun SettingsRoute(
                 }
             }
         },
+        onUnlockEncryptedRestore = { passphrase ->
+            if (viewModel.tryBeginOperation(SettingsOperation.RESTORE_BACKUP)) {
+                scope.launch(safeHandler) {
+                    try {
+                        val err = viewModel.unlockPendingEncryptedRestore(passphrase)
+                        if (err == null) {
+                            CaisseHaptics.confirm(view, hapticsEnabled)
+                        }
+                    } finally {
+                        viewModel.endOperation()
+                    }
+                }
+            } else {
+                passphrase.fill('\u0000')
+            }
+        },
+        onDismissEncryptedRestore = viewModel::dismissPendingEncryptedRestore,
         onConfirmPendingRestore = {
             if (viewModel.tryBeginOperation(SettingsOperation.RESTORE_BACKUP)) {
                 scope.launch(safeHandler) {

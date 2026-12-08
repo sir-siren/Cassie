@@ -145,13 +145,21 @@ data class FlowPeriodSummary(
     val net: BigInteger get() = cashIn.subtract(cashOut)
 }
 
+enum class HapticIntensity(val label: String, val scale: Float) {
+    LIGHT("Light", 0.55f),
+    MEDIUM("Medium", 0.85f),
+    STRONG("Strong", 1.0f),
+}
+
 data class UserSettings(
     val showCoins: Boolean = true,
     val wordsLanguage: WordsLanguage = WordsLanguage.EN_IN,
     val themeMode: String = "SYSTEM",
     val hapticsEnabled: Boolean = true,
+    val hapticIntensity: HapticIntensity = HapticIntensity.MEDIUM,
     val privacyScreenEnabled: Boolean = false,
     val appLockEnabled: Boolean = false,
+    val autoClearClipboard: Boolean = false,
     val onboardingCompleted: Boolean = false,
 )
 

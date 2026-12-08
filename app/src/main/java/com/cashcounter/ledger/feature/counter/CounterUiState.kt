@@ -30,6 +30,7 @@ data class CashCounterDraft(
     val expectedAmountText: String = "",
     val expectedAmount: BigInteger? = null,
     val noteStepSize: Int = 1,
+    val coinStepSize: Int = 1,
     val editingRecordId: Long = 0L,
 )
 
@@ -49,6 +50,7 @@ data class CashCounterUiState(
     val varianceStatus: TillVarianceStatus = TillVarianceStatus.NONE,
     val formattedVariance: String = "",
     val noteStepSize: Int = 1,
+    val coinStepSize: Int = 1,
     val editingRecordId: Long = 0L,
     val notesTotal: BigInteger = BigInteger.ZERO,
     val formattedNotesTotal: String = "₹0",

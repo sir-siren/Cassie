@@ -13,6 +13,9 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.cashcounter.ledger.core.model.HapticIntensity
+import com.cashcounter.ledger.core.ui.CaisseHaptics
+import com.cashcounter.ledger.core.ui.LocalHapticIntensity
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 
 private val LightColorScheme = lightColorScheme(
@@ -126,6 +129,7 @@ val DefaultExpressiveSpacing = ExpressiveSpacing()
 
 val LocalExpressiveElevation = staticCompositionLocalOf { DefaultExpressiveElevation }
 val LocalExpressiveSpacing = staticCompositionLocalOf { DefaultExpressiveSpacing }
+val LocalAutoClearClipboard = staticCompositionLocalOf { true }
 
 object ExpressiveTheme {
     val motion: ExpressiveMotionScheme
@@ -151,6 +155,9 @@ object ExpressiveTheme {
 fun CashLedgerTheme(
     themeMode: String = "SYSTEM",
     hapticsEnabled: Boolean = true,
+    hapticIntensity: HapticIntensity = HapticIntensity.MEDIUM,
+    powerSaveMode: Boolean = false,
+    autoClearClipboard: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {
@@ -160,15 +167,20 @@ fun CashLedgerTheme(
     }
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     val ledgerPalette = if (darkTheme) DarkLedgerPalette else LightLedgerPalette
+    val activeMotion = if (powerSaveMode) BatterySaverExpressiveMotion else DefaultExpressiveMotion
+    CaisseHaptics.setActiveIntensity(hapticIntensity)
 
     CompositionLocalProvider(
         LocalLedgerPalette provides ledgerPalette,
-        LocalExpressiveMotion provides DefaultExpressiveMotion,
+        LocalExpressiveMotion provides activeMotion,
+        LocalPowerSaveMode provides powerSaveMode,
         LocalExpressiveShapes provides DefaultExpressiveShapes,
         LocalExpressiveTypography provides DefaultExpressiveTypography,
         LocalExpressiveElevation provides DefaultExpressiveElevation,
         LocalExpressiveSpacing provides DefaultExpressiveSpacing,
         LocalHapticsEnabled provides hapticsEnabled,
+        LocalHapticIntensity provides hapticIntensity,
+        LocalAutoClearClipboard provides autoClearClipboard,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

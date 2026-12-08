@@ -55,6 +55,7 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedButtonGroup
 import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.model.HapticIntensity
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LedgerCard
@@ -103,6 +104,14 @@ fun SettingsScreen(
     onDownloadUpdate: (ReleaseInfo) -> Unit,
     onInstallUpdate: (String) -> Unit,
     modifier: Modifier = Modifier,
+    showBackupPassphraseDialog: Boolean = false,
+    onHapticIntensityChange: (HapticIntensity) -> Unit = {},
+    onAutoClearClipboardChange: (Boolean) -> Unit = {},
+    onDismissBackupPassphrase: () -> Unit = {},
+    onConfirmBackupExportPlain: () -> Unit = {},
+    onConfirmBackupExportEncrypted: (CharArray) -> Unit = {},
+    onUnlockEncryptedRestore: (CharArray) -> Unit = {},
+    onDismissEncryptedRestore: () -> Unit = {},
     onConfirmPendingRestore: () -> Unit = {},
     onDismissPendingRestore: () -> Unit = {},
 ) {
@@ -220,6 +229,13 @@ fun SettingsScreen(
                         )
                     }
 
+                    Spacer(modifier = Modifier.height(10.dp))
+                    HapticsCalibratorPanel(
+                        hapticsEnabled = state.settings.hapticsEnabled,
+                        intensity = state.settings.hapticIntensity,
+                        onIntensityChange = onHapticIntensityChange,
+                    )
+
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = "AMOUNT IN WORDS",
@@ -334,6 +350,17 @@ fun SettingsScreen(
                         )
                     }
 
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SettingsBentoToggleTile(
+                        icon = CaisseIcons.Security,
+                        title = "Auto-Clear Clipboard (45s)",
+                        subtitle = "Wipes copied amounts & receipts after 45 seconds",
+                        checked = state.settings.autoClearClipboard,
+                        onCheckedChange = onAutoClearClipboardChange,
+                        testTag = "settings_clipboard_clear_switch",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
                     Spacer(modifier = Modifier.height(14.dp))
                     HorizontalDivider(color = palette.border)
                     Spacer(modifier = Modifier.height(12.dp))
@@ -401,7 +428,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Includes saved slips, calculator tape, portable preferences, and active draft (excludes App Lock & device keys). SHA-256 verifies file integrity only (plain JSON, no encryption).",
+                        text = "Includes saved slips, calculator tape, portable preferences, and active draft (excludes App Lock & device keys). Supports passphrase-protected and standard .caisse backups.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -413,7 +440,7 @@ fun SettingsScreen(
                         enabled = !state.isBusy,
                         containerColor = palette.debitContainer,
                         contentColor = palette.onDebitContainer,
-                        border = BorderStroke(1.dp, palette.debit.copy(alpha = 0.28f)),
+                        border = BorderStroke(1.dp, palette.debit.copy(alpha = 0.58f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("settings_wipe_data_button"),
@@ -511,7 +538,11 @@ fun SettingsScreen(
             },
             text = {
                 val summaryLines = buildString {
-                    appendLine("Backup schema v${pendingPreview.schemaVersion} passed SHA-256 integrity verification.")
+                    if (pendingPreview.isEncrypted) {
+                        appendLine("Protected backup schema v${pendingPreview.schemaVersion} unlocked and verified.")
+                    } else {
+                        appendLine("Backup schema v${pendingPreview.schemaVersion} passed SHA-256 integrity verification.")
+                    }
                     appendLine()
                     appendLine("• New cash slips to import: ${pendingPreview.cashSlipsToAdd}")
                     appendLine("• New calculations to import: ${pendingPreview.calculationsToAdd}")
@@ -564,6 +595,22 @@ fun SettingsScreen(
             },
         )
     }
+
+    if (showBackupPassphraseDialog) {
+        BackupExportPassphraseDialog(
+            onDismiss = onDismissBackupPassphrase,
+            onExportPlain = onConfirmBackupExportPlain,
+            onExportEncrypted = onConfirmBackupExportEncrypted,
+        )
+    }
+
+    if (state.awaitingRestorePassphrase) {
+        BackupRestorePassphraseDialog(
+            errorMessage = state.restorePassphraseError,
+            onDismiss = onDismissEncryptedRestore,
+            onUnlock = onUnlockEncryptedRestore,
+        )
+    }
 }
 
 /**
@@ -585,7 +632,7 @@ private fun CaisseBrandAndUpdateCard(
     Surface(
         shape = HeroCardShape,
         color = palette.heroCardBg,
-        border = BorderStroke(1.dp, if (palette.isDark) palette.border else cs.primary.copy(alpha = 0.22f)),
+        border = BorderStroke(1.dp, palette.border),
         modifier = modifier.testTag("settings_updates_card"),
     ) {
         Column(
@@ -937,7 +984,7 @@ private fun SettingsBentoToggleTile(
         color = if (checked) cs.primaryContainer.copy(alpha = 0.35f) else cs.surfaceContainerLow,
         border = BorderStroke(
             width = if (checked) 1.25.dp else 1.dp,
-            color = if (checked) cs.primary.copy(alpha = 0.45f) else palette.border,
+            color = if (checked) cs.primary.copy(alpha = 0.78f) else palette.border,
         ),
         modifier = modifier.defaultMinSize(minHeight = 92.dp),
     ) {
