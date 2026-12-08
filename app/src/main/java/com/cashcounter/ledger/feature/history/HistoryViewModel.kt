@@ -101,6 +101,7 @@ class HistoryViewModel(
         filterAndQueryFlow,
     ) { records, periodMetrics, totalCount, settings, (filterState, query) ->
         val currency = Currencies.INR
+        val useIndianGrouping = settings.wordsLanguage.usesIndianGrouping
         val periodIn = periodMetrics.summary.cashIn
         val periodOut = periodMetrics.summary.cashOut
         val periodNet = periodMetrics.summary.net
@@ -126,7 +127,7 @@ class HistoryViewModel(
             }
 
             val dayKey = DateFormatter.formatDayHeader(rec.timestamp, dayBounds)
-            val piecesFormatted = CurrencyFormatter.formatDigits(rec.totalPieces, true)
+            val piecesFormatted = CurrencyFormatter.formatDigits(rec.totalPieces, useIndianGrouping)
             val title = rec.partyName.ifBlank {
                 rec.remark.ifBlank { "Cash Tally ($piecesFormatted pcs)" }
             }
@@ -134,7 +135,7 @@ class HistoryViewModel(
             grouped.getOrPut(dayKey) { ArrayList(8) }.add(
                 HistoryItemDisplay(
                     record = rec,
-                    formattedAmount = CurrencyFormatter.formatWhole(rec.grandTotal, currency),
+                    formattedAmount = CurrencyFormatter.formatWhole(rec.grandTotal, currency, useIndianGrouping),
                     formattedPieces = "$piecesFormatted pcs",
                     formattedTime = DateFormatter.formatTime(rec.timestamp),
                     displayTitle = title,
@@ -156,9 +157,9 @@ class HistoryViewModel(
             todayCashOut = periodOut,
             todayNet = periodNet,
             todaySlipsCount = periodSlips,
-            todayCashInFormatted = CurrencyFormatter.formatWhole(periodIn, currency),
-            todayCashOutFormatted = CurrencyFormatter.formatWhole(periodOut, currency),
-            todayNetFormatted = CurrencyFormatter.formatWhole(periodNet, currency),
+            todayCashInFormatted = CurrencyFormatter.formatWhole(periodIn, currency, useIndianGrouping),
+            todayCashOutFormatted = CurrencyFormatter.formatWhole(periodOut, currency, useIndianGrouping),
+            todayNetFormatted = CurrencyFormatter.formatWhole(periodNet, currency, useIndianGrouping),
             dailyFlowPoints = periodMetrics.dailyFlowPoints,
             dayGroups = dayGroups,
             selectedRecord = selected,

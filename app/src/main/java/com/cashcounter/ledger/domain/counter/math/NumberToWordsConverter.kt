@@ -19,8 +19,27 @@ object NumberToWordsConverter {
 
     private val BIG_LONG_MAX = BigInteger.valueOf(Long.MAX_VALUE)
     private val BIG_CRORE = BigInteger.valueOf(10_000_000L)
-    private val BIG_TRILLION = BigInteger.valueOf(1_000_000_000_000L)
+    private val BIG_THOUSAND = BigInteger.valueOf(1_000L)
     private val BIG_ONE = BigInteger.ONE
+
+    // American short-scale group names (10^0, 10^3, 10^6, ..., 10^39)
+    private val usShortScales = arrayOf(
+        "",
+        "Thousand",
+        "Million",
+        "Billion",
+        "Trillion",
+        "Quadrillion",
+        "Quintillion",
+        "Sextillion",
+        "Septillion",
+        "Octillion",
+        "Nonillion",
+        "Decillion",
+        "Undecillion",
+        "Duodecillion",
+    )
+    private val BIG_TOP_US_SCALE = BigInteger.TEN.pow((usShortScales.size - 1) * 3)
 
     private val enUnits = arrayOf(
         "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
@@ -192,15 +211,37 @@ object NumberToWordsConverter {
     }
 
     private fun toBigInternational(n: BigInteger): String {
+        if (n.signum() == 0) return "Zero"
         if (n <= BIG_LONG_MAX) return toInternationalEnglish(n.toLong())
-        val (trillions, rem) = n.divideAndRemainder(BIG_TRILLION)
-        val sb = StringBuilder(96)
-        sb.append(toBigInternational(trillions)).append(" Trillion")
-        val remLong = rem.toLong()
-        if (remLong > 0L) {
-            sb.append(' ').append(toInternationalEnglish(remLong))
+        if (n >= BIG_TOP_US_SCALE.multiply(BIG_THOUSAND)) {
+            val (high, rem) = n.divideAndRemainder(BIG_TOP_US_SCALE)
+            val sb = StringBuilder(128)
+            sb.append(toBigInternational(high)).append(' ').append(usShortScales.last())
+            if (rem.signum() > 0) {
+                sb.append(' ').append(toBigInternational(rem))
+            }
+            return sb.toString().trim()
         }
-        return sb.toString().trim()
+        val groups = ArrayList<String>(usShortScales.size)
+        var current = n
+        var scaleIndex = 0
+        while (current.signum() > 0 && scaleIndex < usShortScales.size) {
+            val (quot, rem) = current.divideAndRemainder(BIG_THOUSAND)
+            val chunk = rem.toInt()
+            if (chunk > 0) {
+                val scale = usShortScales[scaleIndex]
+                val words = threeDigitsEnglish(chunk)
+                groups.add(if (scale.isEmpty()) words else "$words $scale")
+            }
+            current = quot
+            scaleIndex++
+        }
+        val sb = StringBuilder(128)
+        for (i in groups.lastIndex downTo 0) {
+            if (sb.isNotEmpty()) sb.append(' ')
+            sb.append(groups[i])
+        }
+        return sb.toString()
     }
 
     private fun toIndianEnglish(n: Long): String {
@@ -239,42 +280,26 @@ object NumberToWordsConverter {
 
     private fun toInternationalEnglish(n: Long): String {
         if (n == 0L) return "Zero"
-        val sb = StringBuilder(72)
+        // American short-scale counting: Thousand, Million, Billion, Trillion, Quadrillion, Quintillion
+        val groups = ArrayList<String>(7)
         var rem = n
-
-        val trillion = rem / 1_000_000_000_000L
-        if (trillion > 0L) {
-            if (trillion >= 1_000L) {
-                sb.append(toInternationalEnglish(trillion)).append(" Trillion ")
-            } else {
-                sb.append(threeDigitsEnglish(trillion.toInt())).append(" Trillion ")
+        var scaleIndex = 0
+        while (rem > 0L && scaleIndex < usShortScales.size) {
+            val chunk = (rem % 1_000L).toInt()
+            if (chunk > 0) {
+                val scale = usShortScales[scaleIndex]
+                val words = threeDigitsEnglish(chunk)
+                groups.add(if (scale.isEmpty()) words else "$words $scale")
             }
-            rem %= 1_000_000_000_000L
+            rem /= 1_000L
+            scaleIndex++
         }
-
-        val billion = rem / 1_000_000_000L
-        if (billion > 0L) {
-            sb.append(threeDigitsEnglish(billion.toInt())).append(" Billion ")
-            rem %= 1_000_000_000L
+        val sb = StringBuilder(84)
+        for (i in groups.lastIndex downTo 0) {
+            if (sb.isNotEmpty()) sb.append(' ')
+            sb.append(groups[i])
         }
-
-        val million = rem / 1_000_000L
-        if (million > 0L) {
-            sb.append(threeDigitsEnglish(million.toInt())).append(" Million ")
-            rem %= 1_000_000L
-        }
-
-        val thousand = rem / 1_000L
-        if (thousand > 0L) {
-            sb.append(threeDigitsEnglish(thousand.toInt())).append(" Thousand ")
-            rem %= 1_000L
-        }
-
-        if (rem > 0L) {
-            sb.append(threeDigitsEnglish(rem.toInt()))
-        }
-
-        return sb.toString().trim()
+        return sb.toString()
     }
 
     private fun toHindi(n: Long): String {

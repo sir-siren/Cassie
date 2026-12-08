@@ -15,6 +15,7 @@ object ReceiptFormatter {
         wordsLanguage: WordsLanguage,
     ): String {
         val currency = Currencies.INR
+        val useIndianGrouping = wordsLanguage.usesIndianGrouping
         val sb = StringBuilder(300)
         sb.appendLine("CAISSE — CASH COUNT SLIP")
         sb.appendLine("Date: ${DateFormatter.formatDateTime(record.timestamp)}")
@@ -38,7 +39,7 @@ object ReceiptFormatter {
             for ((spec, qty) in activeNotes) {
                 val lineTotal = BigInteger.valueOf(spec.value).multiply(qty)
                 sb.appendLine(
-                    "${currency.symbol}${spec.label} Note x $qty = ${CurrencyFormatter.formatWhole(lineTotal, currency)}",
+                    "${currency.symbol}${spec.label} Note x $qty = ${CurrencyFormatter.formatWhole(lineTotal, currency, useIndianGrouping)}",
                 )
             }
         }
@@ -48,14 +49,14 @@ object ReceiptFormatter {
             for ((spec, qty) in activeCoins) {
                 val lineTotal = BigInteger.valueOf(spec.value).multiply(qty)
                 sb.appendLine(
-                    "${currency.symbol}${spec.label} Coin x $qty = ${CurrencyFormatter.formatWhole(lineTotal, currency)}",
+                    "${currency.symbol}${spec.label} Coin x $qty = ${CurrencyFormatter.formatWhole(lineTotal, currency, useIndianGrouping)}",
                 )
             }
         }
 
         sb.appendLine("-----------------------------")
-        sb.appendLine("Total Pieces: ${CurrencyFormatter.formatDigits(record.totalPieces, indianGrouping = true)}")
-        sb.appendLine("GRAND TOTAL: ${CurrencyFormatter.formatWhole(record.grandTotal, currency)}")
+        sb.appendLine("Total Pieces: ${CurrencyFormatter.formatDigits(record.totalPieces, indianGrouping = useIndianGrouping)}")
+        sb.appendLine("GRAND TOTAL: ${CurrencyFormatter.formatWhole(record.grandTotal, currency, useIndianGrouping)}")
         sb.appendLine("In Words: ${NumberToWordsConverter.convert(record.grandTotal, currency, wordsLanguage)}")
         return sb.toString().trim()
     }

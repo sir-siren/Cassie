@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -43,6 +44,8 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.GoogleSansFlexNumeric
 import com.cashcounter.ledger.core.model.TillVarianceStatus
 import com.cashcounter.ledger.core.ui.AutoSizeAmountText
+import com.cashcounter.ledger.core.ui.CaisseHaptics
+import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.filterAsciiDigits
 import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
 import com.cashcounter.ledger.feature.counter.CashCounterUiState
@@ -73,7 +76,9 @@ fun CounterTotalCard(
 ) {
     val palette = ExpressiveTheme.palette
     val cs = MaterialTheme.colorScheme
-    val heroBorder = BorderStroke(1.dp, cs.primary.copy(alpha = if (palette.isDark) 0.28f else 0.20f))
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    val heroBorder = BorderStroke(1.dp, cs.primary.copy(alpha = if (palette.isDark) 0.34f else 0.20f))
 
     if (isCompactTypingMode) {
         Surface(
@@ -88,7 +93,7 @@ fun CounterTotalCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -96,8 +101,8 @@ fun CounterTotalCard(
                     AutoSizeAmountText(
                         text = state.formattedGrandTotal,
                         color = palette.heroAmountColor,
-                        maxFontSize = 22.sp,
-                        minFontSize = 14.sp,
+                        maxFontSize = 20.sp,
+                        minFontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                         style = ExpressiveTheme.typography.numericHeadline,
@@ -121,23 +126,26 @@ fun CounterTotalCard(
                 }
 
                 Surface(
-                    onClick = onDismissKeyboard,
+                    onClick = {
+                        CaisseHaptics.click(view, hapticsEnabled)
+                        onDismissKeyboard()
+                    },
                     shape = CompactChipShape,
                     color = palette.heroBadgeBg,
                     contentColor = palette.heroBadgeFg,
                     modifier = Modifier
-                        .defaultMinSize(minHeight = 38.dp)
+                        .defaultMinSize(minHeight = 34.dp)
                         .testTag("counter_hide_keyboard_button"),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(
                             imageVector = CaisseIcons.KeyboardHide,
                             contentDescription = "Hide keyboard",
-                            modifier = Modifier.size(15.dp),
+                            modifier = Modifier.size(14.dp),
                         )
                         Text(
                             text = "Done",
@@ -160,9 +168,9 @@ fun CounterTotalCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = if (isExpanded) 20.dp else 16.dp),
+                .padding(horizontal = 14.dp, vertical = if (isExpanded) 14.dp else 9.dp),
         ) {
-            // Top bar: LIVE REGISTER eyebrow + Expected Cash pill
+            // Compact Top bar: LIVE REGISTER eyebrow + Expected Cash pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -170,8 +178,8 @@ fun CounterTotalCard(
             ) {
                 Text(
                     text = "LIVE REGISTER",
-                    style = ExpressiveTheme.typography.labelSmallEmphasized,
-                    color = palette.heroCardFg.copy(alpha = 0.80f),
+                    style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 10.sp),
+                    color = palette.heroCardFg.copy(alpha = 0.82f),
                     maxLines = 1,
                 )
 
@@ -181,18 +189,18 @@ fun CounterTotalCard(
                     color = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeBg else palette.heroPillBg,
                     contentColor = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeFg else palette.heroPillFg,
                     modifier = Modifier
-                        .defaultMinSize(minHeight = 34.dp)
+                        .defaultMinSize(minHeight = 28.dp)
                         .testTag("counter_reconcile_toggle"),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Icon(
                             imageVector = CaisseIcons.Flag,
                             contentDescription = null,
-                            modifier = Modifier.size(13.dp),
+                            modifier = Modifier.size(12.dp),
                         )
                         Text(
                             text = if (state.expectedAmount != null) {
@@ -200,7 +208,7 @@ fun CounterTotalCard(
                             } else {
                                 "Expected Cash"
                             },
-                            style = ExpressiveTheme.typography.labelSmallEmphasized,
+                            style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 10.5.sp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -208,21 +216,21 @@ fun CounterTotalCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
-            // Main Hero Row: Auto-Sizing Grand Total + Adaptive Pieces Pill
+            // Slim Hero Row: Single-Line Auto-Sizing Grand Total + Inline Pieces Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 AutoSizeAmountText(
                     text = state.formattedGrandTotal,
                     color = palette.heroAmountColor,
-                    maxFontSize = if (isExpanded) 42.sp else 34.sp,
-                    minFontSize = 16.sp,
+                    maxFontSize = if (isExpanded) 34.sp else 25.sp,
+                    minFontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    maxLines = 2,
+                    maxLines = 1,
                     style = ExpressiveTheme.typography.numericHero,
                     modifier = Modifier
                         .weight(1f)
@@ -233,17 +241,18 @@ fun CounterTotalCard(
                     shape = PiecesBadgeShape,
                     color = palette.heroBadgeBg,
                     modifier = Modifier
-                        .widthIn(min = 68.dp, max = 136.dp)
+                        .widthIn(min = 58.dp, max = 132.dp)
                         .testTag("counter_notes_badge"),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         AutoSizeAmountText(
                             text = state.formattedTotalPieces,
                             color = palette.heroBadgeFg,
-                            maxFontSize = 17.sp,
+                            maxFontSize = 14.sp,
                             minFontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
@@ -260,13 +269,13 @@ fun CounterTotalCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
             Text(
                 text = state.amountInWords,
                 style = ExpressiveTheme.typography.editorialSubtitleItalic.copy(
-                    fontSize = 12.5.sp,
-                    lineHeight = 17.sp,
+                    fontSize = 11.5.sp,
+                    lineHeight = 14.5.sp,
                 ),
                 color = palette.heroCardFg.copy(alpha = 0.90f),
                 maxLines = 2,

@@ -179,7 +179,7 @@ fun CounterScreen(
                     onClearExpected = onClearExpected,
                     onExpectedFocusChanged = { isExpectedFocused = it },
                     onDismissKeyboard = dismissKeyboard,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                 )
                 DenominationList(
                     noteRows = state.noteRows,
@@ -292,7 +292,7 @@ private fun CounterTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ExpressiveCookieBadge(

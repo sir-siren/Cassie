@@ -116,6 +116,7 @@ fun HistoryDetailContent(
     modifier: Modifier = Modifier,
 ) {
     val currency = Currencies.INR
+    val useIndianGrouping = wordsLanguage.usesIndianGrouping
     val palette = ExpressiveTheme.palette
     val cs = MaterialTheme.colorScheme
     val activeDenoms = remember(record.id, record.counts) {
@@ -197,7 +198,7 @@ fun HistoryDetailContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     AutoSizeAmountText(
-                        text = CurrencyFormatter.formatWhole(record.grandTotal, currency),
+                        text = CurrencyFormatter.formatWhole(record.grandTotal, currency, useIndianGrouping),
                         color = palette.heroAmountColor,
                         maxFontSize = 28.sp,
                         minFontSize = 15.sp,
@@ -213,7 +214,7 @@ fun HistoryDetailContent(
                         border = BorderStroke(1.dp, palette.heroCardFg.copy(alpha = 0.14f)),
                     ) {
                         Text(
-                            text = "${CurrencyFormatter.formatDigits(record.totalPieces, true)} PCS",
+                            text = "${CurrencyFormatter.formatDigits(record.totalPieces, useIndianGrouping)} PCS",
                             style = ExpressiveTheme.typography.labelSmallEmphasized,
                             color = palette.heroPillFg,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -272,13 +273,13 @@ fun HistoryDetailContent(
                             }
                         }
                         Text(
-                            text = "× ${CurrencyFormatter.formatDigits(qty, true)}",
+                            text = "× ${CurrencyFormatter.formatDigits(qty, useIndianGrouping)}",
                             style = ExpressiveTheme.typography.numericBody.copy(fontFamily = GoogleSansFlexNumeric),
                             color = cs.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
                         AutoSizeAmountText(
-                            text = CurrencyFormatter.formatWhole(subtotal, currency),
+                            text = CurrencyFormatter.formatWhole(subtotal, currency, useIndianGrouping),
                             color = cs.onSurface,
                             maxFontSize = 15.sp,
                             minFontSize = 11.sp,

@@ -84,6 +84,7 @@ object CashSlipPdfExporter {
         outputStream: OutputStream,
         generatedAtMillis: Long = System.currentTimeMillis(),
     ): Boolean {
+        val useIndianGrouping = wordsLanguage.usesIndianGrouping
         val currency = Currencies.INR
         val activeRows = currency.denominations.mapNotNull { spec ->
             val qty = record.counts[spec.id] ?: BigInteger.ZERO
@@ -92,8 +93,8 @@ object CashSlipPdfExporter {
                 SlipLine(
                     denomLabel = "${currency.symbol}${spec.label}",
                     kindLabel = spec.displayKind,
-                    qtyLabel = CurrencyFormatter.formatDigits(qty, true),
-                    subtotalLabel = CurrencyFormatter.formatWhole(sub, currency),
+                    qtyLabel = CurrencyFormatter.formatDigits(qty, useIndianGrouping),
+                    subtotalLabel = CurrencyFormatter.formatWhole(sub, currency, useIndianGrouping),
                 )
             } else {
                 null
@@ -109,6 +110,7 @@ object CashSlipPdfExporter {
                 record = record,
                 lines = activeRows,
                 words = words,
+                useIndianGrouping = useIndianGrouping,
                 recordDateLabel = recordDateLabel,
                 generatedLabel = generatedLabel,
                 outputStream = buffer,
@@ -125,6 +127,7 @@ object CashSlipPdfExporter {
             record = record,
             lines = activeRows,
             words = words,
+            useIndianGrouping = useIndianGrouping,
             recordDateLabel = recordDateLabel,
             generatedLabel = generatedLabel,
             outputStream = outputStream,
@@ -196,6 +199,7 @@ object CashSlipPdfExporter {
         record: CashCountRecord,
         lines: List<SlipLine>,
         words: String,
+        useIndianGrouping: Boolean,
         recordDateLabel: String,
         generatedLabel: String,
         outputStream: OutputStream,
@@ -217,7 +221,7 @@ object CashSlipPdfExporter {
                 subtitle = "${record.flowType.label}  •  $recordDateLabel",
                 meta = buildString {
                     if (record.shiftTag.isNotBlank()) append("Shift: ${record.shiftTag}  •  ")
-                    append("Pieces: ${CurrencyFormatter.formatDigits(record.totalPieces, true)}")
+                    append("Pieces: ${CurrencyFormatter.formatDigits(record.totalPieces, useIndianGrouping)}")
                 },
             )
 
@@ -265,7 +269,7 @@ object CashSlipPdfExporter {
             canvas.drawRoundRect(totalBox, 12f, 12f, paints.summaryBoxBg)
             canvas.drawText("GRAND TOTAL", MARGIN_X + 16f, y + 24f, paints.tableHeader)
             canvas.drawText(
-                CurrencyFormatter.formatWhole(record.grandTotal, currency),
+                CurrencyFormatter.formatWhole(record.grandTotal, currency, useIndianGrouping),
                 MARGIN_X + CONTENT_WIDTH - 16f,
                 y + 28f,
                 paints.grandTotalRight,
@@ -366,6 +370,7 @@ object CashSlipPdfExporter {
         record: CashCountRecord,
         lines: List<SlipLine>,
         words: String,
+        useIndianGrouping: Boolean,
         recordDateLabel: String,
         generatedLabel: String,
         outputStream: OutputStream,
@@ -377,7 +382,7 @@ object CashSlipPdfExporter {
         appendFallbackText(sb, "${record.flowType.label} | $recordDateLabel", MARGIN_X + 18f, MARGIN_X + 50f, "F1", 10.5f, 0.86f, 0.97f, 0.91f)
         val meta = buildString {
             if (record.shiftTag.isNotBlank()) append("Shift: ${record.shiftTag} | ")
-            append("Pieces: ${CurrencyFormatter.formatDigits(record.totalPieces, true)}")
+            append("Pieces: ${CurrencyFormatter.formatDigits(record.totalPieces, useIndianGrouping)}")
         }
         appendFallbackText(sb, meta, MARGIN_X + 18f, MARGIN_X + 67f, "F2", 9.5f, 0.70f, 0.96f, 0.77f)
 
@@ -411,7 +416,7 @@ object CashSlipPdfExporter {
 
         y += 18f
         appendFallbackRect(sb, MARGIN_X, y, CONTENT_WIDTH, 56f, 0.906f, 0.941f, 0.902f)
-        appendFallbackText(sb, "GRAND TOTAL: ${CurrencyFormatter.formatWhole(record.grandTotal, currency)}", MARGIN_X + 14f, y + 24f, "F2", 13f, 0f, 0.427f, 0.239f)
+        appendFallbackText(sb, "GRAND TOTAL: ${CurrencyFormatter.formatWhole(record.grandTotal, currency, useIndianGrouping)}", MARGIN_X + 14f, y + 24f, "F2", 13f, 0f, 0.427f, 0.239f)
         appendFallbackText(sb, words.take(92), MARGIN_X + 14f, y + 42f, "F1", 9.5f, 0.24f, 0.29f, 0.25f)
         appendFallbackText(sb, "Generated $generatedLabel", MARGIN_X, FOOTER_Y, "F1", 8.5f, 0.42f, 0.48f, 0.43f)
         appendFallbackText(sb, "Page 1 / 1", MARGIN_X + CONTENT_WIDTH - 56f, FOOTER_Y, "F1", 8.5f, 0.42f, 0.48f, 0.43f)

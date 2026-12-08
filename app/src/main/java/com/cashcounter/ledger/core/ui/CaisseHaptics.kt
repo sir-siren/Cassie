@@ -2,12 +2,13 @@ package com.cashcounter.ledger.core.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.media.AudioAttributes
 import android.os.Build
 import android.os.SystemClock
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.compositionLocalOf
@@ -18,6 +19,8 @@ import androidx.compose.runtime.compositionLocalOf
 val LocalHapticsEnabled = compositionLocalOf { true }
 
 enum class HapticAction {
+    WAVE_KEY,
+    WAVE_SYMBOL,
     STEP_ADD,
     STEP_SUBTRACT,
     TICK,
@@ -28,65 +31,132 @@ enum class HapticAction {
 
 enum class HapticDispatchMode {
     NONE,
-    VIEW_FEEDBACK,
-    CONFIRM_WAVEFORM_OR_VIEW,
+    WAVEFORM,
 }
 
-data class HapticDecision(
+class HapticDecision(
     val mode: HapticDispatchMode,
+    val timings: LongArray = EMPTY_LONGS,
+    val amplitudes: IntArray = EMPTY_INTS,
+    val fallbackTimings: LongArray = EMPTY_LONGS,
     val viewFeedbackConstant: Int = 0,
-)
+) {
+    companion object {
+        private val EMPTY_LONGS = longArrayOf()
+        private val EMPTY_INTS = intArrayOf()
+    }
+}
 
 /**
- * Pure Kotlin haptic policy so selection, system-setting compliance, and repeat rate-limiting
- * are unit-testable without hardware.
+ * Pure Kotlin wave-haptic policy so waveform profiles, in-app toggle gating, and stepper
+ * repeat rate-limiting are unit-testable without hardware.
  *
- * Why View.performHapticFeedback is our default: calling Vibrator.vibrate directly succeeds
- * silently even when the user disabled system touch feedback or on devices whose OEM motor
- * ignores sub-15ms pulses. Routing ordinary taps through View.performHapticFeedback without
- * FLAG_IGNORE_* flags respects Android's system preference and uses the OEM's tuned waveform.
+ * When the user enables the in-app Haptics toggle, every button and calculator key plays a
+ * tactile rising-crest-falling wave via [Vibrator] with [VibrationAttributes.USAGE_MEDIA]
+ * (API 33+) / [AudioAttributes.USAGE_MEDIA] (API 26–32) so OEM "system touch haptics off"
+ * switches never silently silence Caisse's explicit in-app haptics preference. When the in-app
+ * toggle is OFF, zero vibration is emitted.
  */
 object HapticFeedbackPolicy {
-    const val MIN_REPEAT_INTERVAL_MS = 45L
+    const val MIN_REPEAT_INTERVAL_MS = 38L
+
+    // Smooth wave-like tactile profiles: rise -> crest -> gentle taper
+    private val WAVE_KEY_TIMINGS = longArrayOf(0L, 12L, 16L, 12L)
+    private val WAVE_KEY_AMPS = intArrayOf(0, 110, 215, 95)
+    private val WAVE_KEY_FALLBACK = longArrayOf(0L, 16L, 14L, 12L)
+
+    private val WAVE_SYMBOL_TIMINGS = longArrayOf(0L, 14L, 18L, 14L)
+    private val WAVE_SYMBOL_AMPS = intArrayOf(0, 135, 245, 115)
+    private val WAVE_SYMBOL_FALLBACK = longArrayOf(0L, 20L, 16L, 14L)
+
+    private val STEP_ADD_TIMINGS = longArrayOf(0L, 10L, 16L, 12L)
+    private val STEP_ADD_AMPS = intArrayOf(0, 105, 225, 140)
+    private val STEP_ADD_FALLBACK = longArrayOf(0L, 16L)
+
+    private val STEP_SUB_TIMINGS = longArrayOf(0L, 12L, 14L, 10L)
+    private val STEP_SUB_AMPS = intArrayOf(0, 185, 115, 70)
+    private val STEP_SUB_FALLBACK = longArrayOf(0L, 12L)
+
+    private val TICK_TIMINGS = longArrayOf(0L, 10L, 14L, 10L)
+    private val TICK_AMPS = intArrayOf(0, 95, 190, 85)
+    private val TICK_FALLBACK = longArrayOf(0L, 14L)
+
+    private val CLICK_TIMINGS = longArrayOf(0L, 12L, 16L, 12L)
+    private val CLICK_AMPS = intArrayOf(0, 120, 225, 100)
+    private val CLICK_FALLBACK = longArrayOf(0L, 18L, 12L, 10L)
+
+    private val CONFIRM_TIMINGS = longArrayOf(0L, 14L, 24L, 18L, 12L)
+    private val CONFIRM_AMPS = intArrayOf(0, 150, 0, 255, 120)
+    private val CONFIRM_FALLBACK = longArrayOf(0L, 18L, 28L, 26L)
+
+    private val HEAVY_CLEAR_TIMINGS = longArrayOf(0L, 20L, 24L, 26L)
+    private val HEAVY_CLEAR_AMPS = intArrayOf(0, 235, 0, 175)
+    private val HEAVY_CLEAR_FALLBACK = longArrayOf(0L, 24L, 26L, 26L)
 
     // Constants CONFIRM/REJECT (API 30+) are explicitly guarded by apiLevel >= Build.VERSION_CODES.R.
     @SuppressLint("InlinedApi")
     fun evaluate(
         action: HapticAction,
         inAppEnabled: Boolean,
-        systemHapticsEnabled: Boolean,
         apiLevel: Int,
         nowElapsedMs: Long,
         lastRepeatMs: Long,
     ): HapticDecision {
-        if (!inAppEnabled || !systemHapticsEnabled) {
+        if (!inAppEnabled) {
             return HapticDecision(HapticDispatchMode.NONE)
         }
-        val isRepeatable = action == HapticAction.STEP_ADD ||
-            action == HapticAction.STEP_SUBTRACT ||
-            action == HapticAction.TICK
-        if (isRepeatable && lastRepeatMs >= 0L && (nowElapsedMs - lastRepeatMs) in 0 until MIN_REPEAT_INTERVAL_MS) {
+        val isHoldRepeatable = action == HapticAction.STEP_ADD || action == HapticAction.STEP_SUBTRACT
+        if (isHoldRepeatable && lastRepeatMs >= 0L && (nowElapsedMs - lastRepeatMs) in 0 until MIN_REPEAT_INTERVAL_MS) {
             return HapticDecision(HapticDispatchMode.NONE)
         }
         return when (action) {
+            HapticAction.WAVE_KEY -> HapticDecision(
+                mode = HapticDispatchMode.WAVEFORM,
+                timings = WAVE_KEY_TIMINGS,
+                amplitudes = WAVE_KEY_AMPS,
+                fallbackTimings = WAVE_KEY_FALLBACK,
+                viewFeedbackConstant = HapticFeedbackConstants.KEYBOARD_TAP,
+            )
+            HapticAction.WAVE_SYMBOL -> HapticDecision(
+                mode = HapticDispatchMode.WAVEFORM,
+                timings = WAVE_SYMBOL_TIMINGS,
+                amplitudes = WAVE_SYMBOL_AMPS,
+                fallbackTimings = WAVE_SYMBOL_FALLBACK,
+                viewFeedbackConstant = HapticFeedbackConstants.VIRTUAL_KEY,
+            )
             HapticAction.STEP_ADD -> HapticDecision(
-                mode = HapticDispatchMode.VIEW_FEEDBACK,
+                mode = HapticDispatchMode.WAVEFORM,
+                timings = STEP_ADD_TIMINGS,
+                amplitudes = STEP_ADD_AMPS,
+                fallbackTimings = STEP_ADD_FALLBACK,
                 viewFeedbackConstant = HapticFeedbackConstants.KEYBOARD_TAP,
             )
             HapticAction.STEP_SUBTRACT -> HapticDecision(
-                mode = HapticDispatchMode.VIEW_FEEDBACK,
+                mode = HapticDispatchMode.WAVEFORM,
+                timings = STEP_SUB_TIMINGS,
+                amplitudes = STEP_SUB_AMPS,
+                fallbackTimings = STEP_SUB_FALLBACK,
                 viewFeedbackConstant = HapticFeedbackConstants.CLOCK_TICK,
             )
             HapticAction.TICK -> HapticDecision(
-                mode = HapticDispatchMode.VIEW_FEEDBACK,
+                mode = HapticDispatchMode.WAVEFORM,
+                timings = TICK_TIMINGS,
+                amplitudes = TICK_AMPS,
+                fallbackTimings = TICK_FALLBACK,
                 viewFeedbackConstant = HapticFeedbackConstants.CLOCK_TICK,
             )
             HapticAction.CLICK -> HapticDecision(
-                mode = HapticDispatchMode.VIEW_FEEDBACK,
+                mode = HapticDispatchMode.WAVEFORM,
+                timings = CLICK_TIMINGS,
+                amplitudes = CLICK_AMPS,
+                fallbackTimings = CLICK_FALLBACK,
                 viewFeedbackConstant = HapticFeedbackConstants.VIRTUAL_KEY,
             )
             HapticAction.CONFIRM -> HapticDecision(
-                mode = HapticDispatchMode.CONFIRM_WAVEFORM_OR_VIEW,
+                mode = HapticDispatchMode.WAVEFORM,
+                timings = CONFIRM_TIMINGS,
+                amplitudes = CONFIRM_AMPS,
+                fallbackTimings = CONFIRM_FALLBACK,
                 viewFeedbackConstant = if (apiLevel >= Build.VERSION_CODES.R) {
                     HapticFeedbackConstants.CONFIRM
                 } else {
@@ -94,7 +164,10 @@ object HapticFeedbackPolicy {
                 },
             )
             HapticAction.HEAVY_CLEAR -> HapticDecision(
-                mode = HapticDispatchMode.VIEW_FEEDBACK,
+                mode = HapticDispatchMode.WAVEFORM,
+                timings = HEAVY_CLEAR_TIMINGS,
+                amplitudes = HEAVY_CLEAR_AMPS,
+                fallbackTimings = HEAVY_CLEAR_FALLBACK,
                 viewFeedbackConstant = if (apiLevel >= Build.VERSION_CODES.R) {
                     HapticFeedbackConstants.REJECT
                 } else {
@@ -106,14 +179,22 @@ object HapticFeedbackPolicy {
 }
 
 /**
- * Tactile haptic dispatcher for Caisse.
- * Respects both the in-app Haptics toggle and Android's system touch-feedback preference.
- * Rate-limits rapid long-press repeats so the motor stays crisp instead of buzzing.
+ * Tactile wave-haptic dispatcher for Caisse.
+ * Emits smooth wave-like vibration across calculator numbers, symbols, steppers, and all buttons
+ * whenever the in-app Haptics toggle is ON, and emits zero vibration when OFF.
  */
 object CaisseHaptics {
 
     @Volatile
     private var lastRepeatElapsedMs: Long = -1L
+
+    fun waveKey(view: View, enabled: Boolean) {
+        dispatch(view, HapticAction.WAVE_KEY, enabled)
+    }
+
+    fun waveSymbol(view: View, enabled: Boolean) {
+        dispatch(view, HapticAction.WAVE_SYMBOL, enabled)
+    }
 
     fun stepAdd(view: View, enabled: Boolean) {
         dispatch(view, HapticAction.STEP_ADD, enabled)
@@ -145,71 +226,68 @@ object CaisseHaptics {
 
     private fun dispatch(view: View, action: HapticAction, inAppEnabled: Boolean) {
         if (!inAppEnabled) return
-        val systemEnabled = isSystemHapticFeedbackEnabled(view.context)
         val now = SystemClock.elapsedRealtime()
         val decision = HapticFeedbackPolicy.evaluate(
             action = action,
             inAppEnabled = inAppEnabled,
-            systemHapticsEnabled = systemEnabled,
             apiLevel = Build.VERSION.SDK_INT,
             nowElapsedMs = now,
             lastRepeatMs = lastRepeatElapsedMs,
         )
         if (decision.mode == HapticDispatchMode.NONE) return
 
-        if (action == HapticAction.STEP_ADD ||
-            action == HapticAction.STEP_SUBTRACT ||
-            action == HapticAction.TICK
-        ) {
+        if (action == HapticAction.STEP_ADD || action == HapticAction.STEP_SUBTRACT) {
             lastRepeatElapsedMs = now
         }
 
-        when (decision.mode) {
-            HapticDispatchMode.NONE -> Unit
-            HapticDispatchMode.VIEW_FEEDBACK -> {
-                // Deliberately pass no FLAG_IGNORE_* flags so Android's system haptic setting
-                // remains authoritative and the OEM haptic profile is used.
-                runCatching { view.performHapticFeedback(decision.viewFeedbackConstant) }
-            }
-            HapticDispatchMode.CONFIRM_WAVEFORM_OR_VIEW -> {
-                val playedCustom = playConfirmWaveformIfSupported(view.context)
-                if (!playedCustom) {
-                    runCatching { view.performHapticFeedback(decision.viewFeedbackConstant) }
-                }
+        val vibrated = playWaveform(view.context, decision)
+        if (!vibrated) {
+            runCatching {
+                view.performHapticFeedback(
+                    decision.viewFeedbackConstant,
+                    HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING,
+                )
             }
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun isSystemHapticFeedbackEnabled(context: Context): Boolean = runCatching {
-        // Default to 1 (enabled) when the setting has never been written on the device.
-        Settings.System.getInt(
-            context.contentResolver,
-            Settings.System.HAPTIC_FEEDBACK_ENABLED,
-            1,
-        ) != 0
-    }.getOrDefault(true)
-
-    private fun playConfirmWaveformIfSupported(context: Context): Boolean {
+    private fun playWaveform(context: Context, decision: HapticDecision): Boolean {
         val vibrator = resolveVibrator(context) ?: return false
         val hasMotor = runCatching { vibrator.hasVibrator() }.getOrDefault(false)
         if (!hasMotor) return false
+
         return runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator.hasAmplitudeControl()) {
-                // Two distinct taps (16ms -> 40ms gap -> 24ms) so Save/Export feels unmistakable
-                // from a single key tap without lingering.
-                val effect = VibrationEffect.createWaveform(
-                    longArrayOf(0L, 16L, 40L, 24L),
-                    intArrayOf(0, 140, 0, 210),
-                    -1,
-                )
-                vibrator.vibrate(effect)
-                true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val effect = if (vibrator.hasAmplitudeControl()) {
+                    VibrationEffect.createWaveform(decision.timings, decision.amplitudes, -1)
+                } else if (decision.fallbackTimings.size == 2) {
+                    VibrationEffect.createOneShot(
+                        decision.fallbackTimings[1],
+                        VibrationEffect.DEFAULT_AMPLITUDE,
+                    )
+                } else {
+                    VibrationEffect.createWaveform(decision.fallbackTimings, -1)
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val attrs = VibrationAttributes.Builder()
+                        .setUsage(VibrationAttributes.USAGE_MEDIA)
+                        .build()
+                    vibrator.vibrate(effect, attrs)
+                } else {
+                    @Suppress("DEPRECATION")
+                    val audioAttrs = AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                    @Suppress("DEPRECATION")
+                    vibrator.vibrate(effect, audioAttrs)
+                }
             } else {
-                // Without amplitude control, let View.performHapticFeedback(CONFIRM) handle it
-                // rather than buzzing with a coarse fallback motor pulse.
-                false
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(decision.fallbackTimings, -1)
             }
+            true
         }.getOrDefault(false)
     }
 

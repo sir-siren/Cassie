@@ -532,6 +532,8 @@ private fun QuickActionTile(
     Surface(
         onClick = {
             when (hapticStyle) {
+                HapticStyle.WAVE_KEY -> CaisseHaptics.waveKey(view, hapticsEnabled)
+                HapticStyle.WAVE_SYMBOL -> CaisseHaptics.waveSymbol(view, hapticsEnabled)
                 HapticStyle.TICK -> CaisseHaptics.tick(view, hapticsEnabled)
                 HapticStyle.CLICK -> CaisseHaptics.click(view, hapticsEnabled)
                 HapticStyle.CONFIRM -> CaisseHaptics.confirm(view, hapticsEnabled)
@@ -623,6 +625,7 @@ private fun CalculatorKeypad(
                 contentColor = fnFg,
                 restingRadius = 8.dp,
                 pressedRadius = 4.dp,
+                hapticStyle = HapticStyle.WAVE_SYMBOL,
                 border = fnBorder,
                 modifier = Modifier
                     .weight(1f)
@@ -641,6 +644,7 @@ private fun CalculatorKeypad(
                 contentColor = fnFg,
                 onClick = onPercent,
                 modifier = Modifier.weight(1f).fillMaxHeight().testTag("calc_key_percent"),
+                hapticStyle = HapticStyle.WAVE_SYMBOL,
                 border = fnBorder,
             )
             CalcTextKey(
@@ -650,6 +654,7 @@ private fun CalculatorKeypad(
                 onClick = { onOperator('÷') },
                 modifier = Modifier.weight(1f).fillMaxHeight().testTag("calc_key_div"),
                 isOperator = true,
+                hapticStyle = HapticStyle.WAVE_SYMBOL,
                 border = opBorder,
             )
         }
@@ -664,7 +669,7 @@ private fun CalculatorKeypad(
             CalcTextKey("7", digitBg, digitFg, { onDigit("7") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_7"), border = digitBorder)
             CalcTextKey("8", digitBg, digitFg, { onDigit("8") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_8"), border = digitBorder)
             CalcTextKey("9", digitBg, digitFg, { onDigit("9") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_9"), border = digitBorder)
-            CalcTextKey("×", opBg, opFg, { onOperator('×') }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_mul"), isOperator = true, border = opBorder)
+            CalcTextKey("×", opBg, opFg, { onOperator('×') }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_mul"), isOperator = true, hapticStyle = HapticStyle.WAVE_SYMBOL, border = opBorder)
         }
 
         // Row 3: 4  5  6  −
@@ -677,7 +682,7 @@ private fun CalculatorKeypad(
             CalcTextKey("4", digitBg, digitFg, { onDigit("4") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_4"), border = digitBorder)
             CalcTextKey("5", digitBg, digitFg, { onDigit("5") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_5"), border = digitBorder)
             CalcTextKey("6", digitBg, digitFg, { onDigit("6") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_6"), border = digitBorder)
-            CalcTextKey("−", opBg, opFg, { onOperator('−') }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_sub"), isOperator = true, border = opBorder)
+            CalcTextKey("−", opBg, opFg, { onOperator('−') }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_sub"), isOperator = true, hapticStyle = HapticStyle.WAVE_SYMBOL, border = opBorder)
         }
 
         // Row 4: 1  2  3  +
@@ -690,7 +695,7 @@ private fun CalculatorKeypad(
             CalcTextKey("1", digitBg, digitFg, { onDigit("1") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_1"), border = digitBorder)
             CalcTextKey("2", digitBg, digitFg, { onDigit("2") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_2"), border = digitBorder)
             CalcTextKey("3", digitBg, digitFg, { onDigit("3") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_3"), border = digitBorder)
-            CalcTextKey("+", opBg, opFg, { onOperator('+') }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_add"), isOperator = true, border = opBorder)
+            CalcTextKey("+", opBg, opFg, { onOperator('+') }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_add"), isOperator = true, hapticStyle = HapticStyle.WAVE_SYMBOL, border = opBorder)
         }
 
         // Row 5: 00  0  .  =
@@ -716,7 +721,7 @@ private fun CalcTextKey(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isOperator: Boolean = false,
-    hapticStyle: HapticStyle = HapticStyle.TICK,
+    hapticStyle: HapticStyle = HapticStyle.WAVE_KEY,
     border: BorderStroke? = null,
 ) {
     ExpressiveCalcKey(

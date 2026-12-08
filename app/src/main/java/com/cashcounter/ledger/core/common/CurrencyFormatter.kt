@@ -25,15 +25,23 @@ object CurrencyFormatter {
 
     internal fun cacheSizeForTest(): Int = synchronized(cacheLock) { digitsCache.size }
 
-    fun formatWhole(amount: Long, currency: CurrencyConfig = Currencies.INR): String {
+    fun formatWhole(
+        amount: Long,
+        currency: CurrencyConfig = Currencies.INR,
+        useIndianGrouping: Boolean = currency.useIndianGrouping,
+    ): String {
         val sign = if (amount < 0) "-" else ""
-        val formatted = formatDigits(abs(amount).toString(), currency.useIndianGrouping)
+        val formatted = formatDigits(abs(amount).toString(), useIndianGrouping)
         return "$sign${currency.symbol}$formatted"
     }
 
-    fun formatWhole(amount: BigInteger, currency: CurrencyConfig = Currencies.INR): String {
+    fun formatWhole(
+        amount: BigInteger,
+        currency: CurrencyConfig = Currencies.INR,
+        useIndianGrouping: Boolean = currency.useIndianGrouping,
+    ): String {
         val sign = if (amount.signum() < 0) "-" else ""
-        val formatted = formatDigits(amount.abs().toString(), currency.useIndianGrouping)
+        val formatted = formatDigits(amount.abs().toString(), useIndianGrouping)
         return "$sign${currency.symbol}$formatted"
     }
 
@@ -41,13 +49,14 @@ object CurrencyFormatter {
         amount: Double,
         currency: CurrencyConfig = Currencies.INR,
         forceDecimals: Boolean = false,
+        useIndianGrouping: Boolean = currency.useIndianGrouping,
     ): String {
         val sign = if (amount < 0.0) "-" else ""
         val absVal = abs(amount)
         val totalPaise = (absVal * 100.0).roundToLong()
         val whole = totalPaise / 100L
         val fraction = (totalPaise % 100L).toInt()
-        val wholeStr = formatDigits(whole, currency.useIndianGrouping)
+        val wholeStr = formatDigits(whole, useIndianGrouping)
         return if (fraction == 0 && !forceDecimals) {
             "$sign${currency.symbol}$wholeStr"
         } else {

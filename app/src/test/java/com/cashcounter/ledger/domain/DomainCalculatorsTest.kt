@@ -88,11 +88,15 @@ class DomainCalculatorsTest {
             NumberToWordsConverter.convert(25_000_000L, Currencies.INR, WordsLanguage.EN_IN),
         )
 
-        // 2. International English
+        // 2. International English (American short-scale: Thousand, Million, Billion, Trillion, Quadrillion, Quintillion, Sextillion)
         assertEquals("Zero Rupees", NumberToWordsConverter.convert(0L, Currencies.INR, WordsLanguage.EN_INTL))
         assertEquals(
             "One Hundred Twenty Five Thousand Four Hundred Fifty Rupees Only",
             NumberToWordsConverter.convert(125_450L, Currencies.INR, WordsLanguage.EN_INTL),
+        )
+        assertEquals(
+            "One Million Rupees Only",
+            NumberToWordsConverter.convert(1_000_000L, Currencies.INR, WordsLanguage.EN_INTL),
         )
         assertEquals(
             "Twenty Five Million Rupees Only",
@@ -101,6 +105,36 @@ class DomainCalculatorsTest {
         assertEquals(
             "One Billion Two Hundred Fifty Million Rupees Only",
             NumberToWordsConverter.convert(1_250_000_000L, Currencies.INR, WordsLanguage.EN_INTL),
+        )
+        assertEquals(
+            "One Billion Two Hundred Thirty Four Million Five Hundred Sixty Seven Thousand Eight Hundred Ninety Rupees Only",
+            NumberToWordsConverter.convert(1_234_567_890L, Currencies.INR, WordsLanguage.EN_INTL),
+        )
+        assertEquals(
+            "One Trillion Rupees Only",
+            NumberToWordsConverter.convert(1_000_000_000_000L, Currencies.INR, WordsLanguage.EN_INTL),
+        )
+        assertEquals(
+            "One Quadrillion Rupees Only",
+            NumberToWordsConverter.convert(1_000_000_000_000_000L, Currencies.INR, WordsLanguage.EN_INTL),
+        )
+        assertEquals(
+            "One Quintillion Rupees Only",
+            NumberToWordsConverter.convert(1_000_000_000_000_000_000L, Currencies.INR, WordsLanguage.EN_INTL),
+        )
+        assertEquals(
+            "One Sextillion Rupees Only",
+            NumberToWordsConverter.convert(BigInteger("1000000000000000000000"), Currencies.INR, WordsLanguage.EN_INTL),
+        )
+        assertFalse(WordsLanguage.EN_INTL.usesIndianGrouping)
+        assertTrue(WordsLanguage.EN_IN.usesIndianGrouping)
+        assertEquals(
+            "₹25,000,000",
+            CurrencyFormatter.formatWhole(25_000_000L, Currencies.INR, useIndianGrouping = WordsLanguage.EN_INTL.usesIndianGrouping),
+        )
+        assertEquals(
+            "₹1,250,000,000",
+            CurrencyFormatter.formatWhole(1_250_000_000L, Currencies.INR, useIndianGrouping = WordsLanguage.EN_INTL.usesIndianGrouping),
         )
 
         // 3. Hindi

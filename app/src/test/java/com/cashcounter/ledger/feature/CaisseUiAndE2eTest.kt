@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -137,10 +138,12 @@ class CaisseUiAndE2eTest {
     fun counterUnlimitedInputSeparateNotesAndCoinsContainersAndStandardNavbar() {
         mountApp(UserSettings(themeMode = "LIGHT", onboardingCompleted = true))
 
-        // Standard docked Material 3 bottom navbar (not floating) and Caisse brand header
+        // Standard docked icon-only bottom navbar (not floating) and Caisse brand header
         composeRule.onNodeWithTag("bottom_navbar").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("floating_bottom_navbar").fetchSemanticsNodes().size)
-        composeRule.onNodeWithText("Calculator").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_calculator").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Calculator").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithText("Calculator").fetchSemanticsNodes().size)
         composeRule.onNodeWithText("Caisse").assertIsDisplayed()
         composeRule.onNodeWithTag("counter_notes_container").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("currency_status_badge").fetchSemanticsNodes().size)

@@ -45,9 +45,10 @@ class CalculatorViewModel(
         }
 
         val numericValue = (eval as? CalculatorEngine.EvalResult.Value)?.number
+        val useIndianGrouping = settings.wordsLanguage.usesIndianGrouping
         val formattedResult = when {
             draft.errorText != null -> draft.errorText
-            numericValue != null -> CalculatorEngine.formatResult(numericValue, useIndianGrouping = true)
+            numericValue != null -> CalculatorEngine.formatResult(numericValue, useIndianGrouping = useIndianGrouping)
             draft.expression.isEmpty() -> "0"
             else -> ""
         }
@@ -223,7 +224,8 @@ class CalculatorViewModel(
         when (val result = CalculatorEngine.evaluate(evalInput)) {
             is CalculatorEngine.EvalResult.Value -> {
                 val plain = CalculatorEngine.formatPlainForReuse(result.number)
-                val formatted = CalculatorEngine.formatResult(result.number, useIndianGrouping = true)
+                val useIndianGrouping = uiState.value.settings.wordsLanguage.usesIndianGrouping
+                val formatted = CalculatorEngine.formatResult(result.number, useIndianGrouping = useIndianGrouping)
                 val hadCalculation = evalInput.any { it in OPERATORS || it == '%' }
 
                 draftFlow.value = CalculatorDraft(

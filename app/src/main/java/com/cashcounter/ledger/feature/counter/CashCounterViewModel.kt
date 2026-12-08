@@ -45,12 +45,18 @@ class CashCounterViewModel(
     // Reuses unchanged DenominationRowState objects across keystrokes so Compose skips
     // recomposing sibling denomination rows (guarded sequentially inside combine on defaultDispatcher).
     private val rowCache = HashMap<String, DenominationRowState>(Currencies.INR.denominations.size)
+    private var rowCacheIndianGrouping: Boolean? = null
 
     val uiState: StateFlow<CashCounterUiState> = combine(
         preferencesRepository.settings,
         draftFlow,
     ) { settings, draft ->
         val currency = Currencies.INR
+        val useIndianGrouping = settings.wordsLanguage.usesIndianGrouping
+        if (rowCacheIndianGrouping != useIndianGrouping) {
+            rowCache.clear()
+            rowCacheIndianGrouping = useIndianGrouping
+        }
 
         var notesTotalLong = 0L
         var notesPiecesLong = 0L
@@ -61,7 +67,7 @@ class CashCounterViewModel(
         val noteRows = ArrayList<DenominationRowState>(currency.notes.size)
         for (spec in currency.notes) {
             val qty = draft.counts[spec.id] ?: BigInteger.ZERO
-            val row = buildOrReuseRow(spec, qty)
+            val row = buildOrReuseRow(spec, qty, useIndianGrouping)
             if (qty.signum() > 0) {
                 if (!notesOverflow && qty.bitLength() <= 45 && row.subtotal.bitLength() <= 55) {
                     val subLong = row.subtotal.toLong()
@@ -99,7 +105,7 @@ class CashCounterViewModel(
             ArrayList<DenominationRowState>(currency.coins.size).also { list ->
                 for (spec in currency.coins) {
                     val qty = draft.counts[spec.id] ?: BigInteger.ZERO
-                    val row = buildOrReuseRow(spec, qty)
+                    val row = buildOrReuseRow(spec, qty, useIndianGrouping)
                     if (qty.signum() > 0) {
                         if (!coinsOverflow && qty.bitLength() <= 45 && row.subtotal.bitLength() <= 55) {
                             val subLong = row.subtotal.toLong()
@@ -145,8 +151,8 @@ class CashCounterViewModel(
         val formattedVariance = when (varianceStatus) {
             TillVarianceStatus.NONE -> ""
             TillVarianceStatus.EXACT_MATCH -> "₹0"
-            TillVarianceStatus.EXCESS -> "+${CurrencyFormatter.formatWhole(variance ?: BigInteger.ZERO, currency)}"
-            TillVarianceStatus.SHORTAGE -> "−${CurrencyFormatter.formatWhole((variance ?: BigInteger.ZERO).abs(), currency)}"
+            TillVarianceStatus.EXCESS -> "+${CurrencyFormatter.formatWhole(variance ?: BigInteger.ZERO, currency, useIndianGrouping)}"
+            TillVarianceStatus.SHORTAGE -> "−${CurrencyFormatter.formatWhole((variance ?: BigInteger.ZERO).abs(), currency, useIndianGrouping)}"
         }
 
         CashCounterUiState(
@@ -159,22 +165,22 @@ class CashCounterViewModel(
             remark = draft.remark,
             expectedAmountText = draft.expectedAmountText,
             expectedAmount = expected,
-            formattedExpectedAmount = expected?.let { CurrencyFormatter.formatWhole(it, currency) }.orEmpty(),
+            formattedExpectedAmount = expected?.let { CurrencyFormatter.formatWhole(it, currency, useIndianGrouping) }.orEmpty(),
             variance = variance,
             varianceStatus = varianceStatus,
             formattedVariance = formattedVariance,
             noteStepSize = draft.noteStepSize,
             editingRecordId = draft.editingRecordId,
             notesTotal = notesTotal,
-            formattedNotesTotal = CurrencyFormatter.formatWhole(notesTotal, currency),
+            formattedNotesTotal = CurrencyFormatter.formatWhole(notesTotal, currency, useIndianGrouping),
             notesPieces = notesPieces,
             coinsTotal = coinsTotal,
-            formattedCoinsTotal = CurrencyFormatter.formatWhole(coinsTotal, currency),
+            formattedCoinsTotal = CurrencyFormatter.formatWhole(coinsTotal, currency, useIndianGrouping),
             coinsPieces = coinsPieces,
             grandTotal = grandTotal,
-            formattedGrandTotal = CurrencyFormatter.formatWhole(grandTotal, currency),
+            formattedGrandTotal = CurrencyFormatter.formatWhole(grandTotal, currency, useIndianGrouping),
             totalPieces = totalPieces,
-            formattedTotalPieces = CurrencyFormatter.formatDigits(totalPieces, indianGrouping = true),
+            formattedTotalPieces = CurrencyFormatter.formatDigits(totalPieces, indianGrouping = useIndianGrouping),
             amountInWords = NumberToWordsConverter.convert(grandTotal, currency, settings.wordsLanguage),
         )
     }
@@ -186,7 +192,11 @@ class CashCounterViewModel(
             initialValue = CashCounterUiState(),
         )
 
-    private fun buildOrReuseRow(spec: DenominationSpec, qty: BigInteger): DenominationRowState {
+    private fun buildOrReuseRow(
+        spec: DenominationSpec,
+        qty: BigInteger,
+        useIndianGrouping: Boolean,
+    ): DenominationRowState {
         val cached = rowCache[spec.id]
         if (cached != null && cached.count == qty) {
             return cached
@@ -205,7 +215,7 @@ class CashCounterViewModel(
             count = qty,
             countText = if (qty.signum() <= 0) "" else qty.toString(),
             subtotal = subtotal,
-            formattedSubtotal = CurrencyFormatter.formatWhole(subtotal, Currencies.INR),
+            formattedSubtotal = CurrencyFormatter.formatWhole(subtotal, Currencies.INR, useIndianGrouping),
         )
         rowCache[spec.id] = fresh
         return fresh

@@ -1,6 +1,6 @@
 # Caisse Performance Budgets
 
-This document defines the target hardware tiers, measurable performance budgets, engineering guardrails, and verification workflow for **Caisse** (`v2.7.0`, `minSdk = 24`, `targetSdk = 36`).
+This document defines the target hardware tiers, measurable performance budgets, engineering guardrails, and verification workflow for **Caisse** (`v2.8.0`, `minSdk = 24`, `targetSdk = 36`).
 
 ---
 
@@ -67,7 +67,7 @@ This document defines the target hardware tiers, measurable performance budgets,
 
 ### Verified in Cloud Build Container (Automated)
 
-- JVM unit tests, haptics policy & rate-limiting tests, `.caisse` schema v2/v1 codec tests, transactional Room atomic restore & staged SAF export tests, 500-slip backup/CSV/PDF/history aggregation performance sanity test, Room `MIGRATION_2_3` schema preservation test, `DenominationRowState` referential reuse test, bounded LRU cache test, and Robolectric Compose UI/E2E tests (`gradle :app:testDebugUnitTest`).
+- JVM unit tests, wave haptics policy & stepper rate-limiting tests, American short-scale counting & 3-digit grouping tests, `.caisse` schema v2/v1 codec tests, transactional Room atomic restore & staged SAF export tests, 500-slip backup/CSV/PDF/history aggregation performance sanity test, Room `MIGRATION_2_3` schema preservation test, `DenominationRowState` referential reuse test, bounded LRU cache test, and Robolectric Compose UI/E2E tests including icon-only bottom navigation verification (`gradle :app:testDebugUnitTest`).
 - Android Lint static analysis (`gradle :app:lintDebug`, 0 errors / 0 warnings).
 - R8 release minification, resource shrinking, and signed APK/AAB build (`gradle :app:assembleRelease :app:bundleRelease`).
 
@@ -80,8 +80,8 @@ The cloud build container has no physical Android device or ADB emulator attache
 android profiler
 
 # Inspect APK/AAB binary size and DEX metrics
-android analyze release/caisse-v2.7.0-release.apk
-android analyze release/caisse-v2.7.0-release.aab
+android analyze release/caisse-v2.8.0-release.apk
+android analyze release/caisse-v2.8.0-release.aab
 
 # Inspect real-device cold startup timing via adb (on local workstation)
 adb shell am start-activity -W -n com.cashcounter.ledger/.MainActivity

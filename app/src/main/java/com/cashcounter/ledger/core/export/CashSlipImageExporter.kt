@@ -37,14 +37,15 @@ object CashSlipImageExporter {
         record: CashCountRecord,
         wordsLanguage: WordsLanguage,
     ): Bitmap {
+        val useIndianGrouping = wordsLanguage.usesIndianGrouping
         val currency = Currencies.INR
         val activeRows = currency.denominations.mapNotNull { spec ->
             val qty = record.counts[spec.id] ?: BigInteger.ZERO
             if (qty.signum() > 0) {
                 Triple(
                     "${currency.symbol}${spec.label} (${spec.displayKind})",
-                    "× ${CurrencyFormatter.formatDigits(qty, true)}",
-                    CurrencyFormatter.formatWhole(BigInteger.valueOf(spec.value).multiply(qty), currency),
+                    "× ${CurrencyFormatter.formatDigits(qty, useIndianGrouping)}",
+                    CurrencyFormatter.formatWhole(BigInteger.valueOf(spec.value).multiply(qty), currency, useIndianGrouping),
                 )
             } else {
                 null
@@ -155,7 +156,7 @@ object CashSlipImageExporter {
         canvas.drawText(record.flowType.label.uppercase(), right, y + 38f, badgePaint)
         y += 62f
         val dateStamp = DateFormatter.formatDateTime(record.timestamp)
-        val piecesLabel = "${CurrencyFormatter.formatDigits(record.totalPieces, true)} pcs"
+        val piecesLabel = "${CurrencyFormatter.formatDigits(record.totalPieces, useIndianGrouping)} pcs"
         canvas.drawText("$dateStamp  •  $piecesLabel", left, y + 24f, mutedPaint)
         y += 56f
 
@@ -180,7 +181,7 @@ object CashSlipImageExporter {
         canvas.drawRoundRect(heroRect, CORNER, CORNER, heroBg)
         canvas.drawRoundRect(heroRect, CORNER, CORNER, heroBorder)
         canvas.drawText("PHYSICAL CASH TOTAL", left + 28f, y + 40f, labelPaint)
-        canvas.drawText(CurrencyFormatter.formatWhole(record.grandTotal, currency), left + 28f, y + 110f, heroTotalPaint)
+        canvas.drawText(CurrencyFormatter.formatWhole(record.grandTotal, currency, useIndianGrouping), left + 28f, y + 110f, heroTotalPaint)
         canvas.drawText(words.take(68), left + 28f, y + 152f, mutedPaint)
         y += 200f
 

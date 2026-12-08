@@ -56,6 +56,7 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveSegmentedListSurface
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.designsystem.HapticStyle
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LedgerCard
@@ -204,15 +205,14 @@ fun OnboardingScreen(
             ExpressiveMorphButton(
                 onClick = {
                     if (isLastPage) {
-                        CaisseHaptics.confirm(view, hapticsEnabled)
                         onComplete()
                     } else {
-                        CaisseHaptics.tick(view, hapticsEnabled)
                         scope.launch {
                             pagerState.animateScrollToPage(pagerState.currentPage + 1)
                         }
                     }
                 },
+                hapticStyle = if (isLastPage) HapticStyle.CONFIRM else HapticStyle.CLICK,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 15.dp),

@@ -238,8 +238,8 @@ fun CashLedgerAppContent(
                                 NavigationRailItem(
                                     selected = selected,
                                     onClick = {
+                                        CaisseHaptics.click(view, hapticsEnabled)
                                         if (!selected) {
-                                            CaisseHaptics.tick(view, hapticsEnabled)
                                             activeTab = dest
                                         }
                                     },
@@ -293,8 +293,8 @@ fun CashLedgerAppContent(
                             CaisseNavigationBar(
                                 activeTab = activeTab,
                                 onSelect = { dest ->
+                                    CaisseHaptics.click(view, hapticsEnabled)
                                     if (activeTab != dest) {
-                                        CaisseHaptics.tick(view, hapticsEnabled)
                                         activeTab = dest
                                     }
                                 },

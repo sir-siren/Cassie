@@ -211,10 +211,11 @@ fun SettingsScreen(
                         SettingsBentoToggleTile(
                             icon = CaisseIcons.Vibration,
                             title = "Haptics",
-                            subtitle = "Stepper & key taps",
+                            subtitle = "Wave keys & buttons",
                             checked = state.settings.hapticsEnabled,
                             onCheckedChange = onHapticsEnabledChange,
                             testTag = "settings_haptics_switch",
+                            vibrateOnTap = false,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -469,7 +470,13 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = onDismissWipe, shape = DialogButtonShape) {
+                TextButton(
+                    onClick = {
+                        CaisseHaptics.click(view, hapticsEnabled)
+                        onDismissWipe()
+                    },
+                    shape = DialogButtonShape,
+                ) {
                     Text(
                         text = "Cancel",
                         color = MaterialTheme.colorScheme.primary,
@@ -525,7 +532,10 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(
-                    onClick = onConfirmPendingRestore,
+                    onClick = {
+                        CaisseHaptics.confirm(view, hapticsEnabled)
+                        onConfirmPendingRestore()
+                    },
                     shape = DialogButtonShape,
                     modifier = Modifier.testTag("settings_restore_confirm_button"),
                 ) {
@@ -538,7 +548,10 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(
-                    onClick = onDismissPendingRestore,
+                    onClick = {
+                        CaisseHaptics.click(view, hapticsEnabled)
+                        onDismissPendingRestore()
+                    },
                     shape = DialogButtonShape,
                     modifier = Modifier.testTag("settings_restore_cancel_button"),
                 ) {
@@ -908,6 +921,7 @@ private fun SettingsBentoToggleTile(
     onCheckedChange: (Boolean) -> Unit,
     testTag: String,
     modifier: Modifier = Modifier,
+    vibrateOnTap: Boolean = true,
 ) {
     val palette = ExpressiveTheme.palette
     val cs = MaterialTheme.colorScheme
@@ -916,7 +930,7 @@ private fun SettingsBentoToggleTile(
 
     Surface(
         onClick = {
-            CaisseHaptics.click(view, hapticsEnabled)
+            if (vibrateOnTap) CaisseHaptics.click(view, hapticsEnabled)
             onCheckedChange(!checked)
         },
         shape = BentoTileShape,
@@ -955,6 +969,7 @@ private fun SettingsBentoToggleTile(
                 CaisseToggle(
                     checked = checked,
                     onCheckedChange = onCheckedChange,
+                    hapticsOverride = if (vibrateOnTap) null else false,
                     modifier = Modifier.testTag(testTag),
                 )
             }

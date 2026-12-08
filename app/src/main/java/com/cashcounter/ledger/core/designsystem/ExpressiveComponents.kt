@@ -125,6 +125,8 @@ fun ExpressiveMorphButton(
     Surface(
         onClick = {
             when (hapticStyle) {
+                HapticStyle.WAVE_KEY -> CaisseHaptics.waveKey(view, hapticsEnabled)
+                HapticStyle.WAVE_SYMBOL -> CaisseHaptics.waveSymbol(view, hapticsEnabled)
                 HapticStyle.TICK -> CaisseHaptics.tick(view, hapticsEnabled)
                 HapticStyle.CLICK -> CaisseHaptics.click(view, hapticsEnabled)
                 HapticStyle.CONFIRM -> CaisseHaptics.confirm(view, hapticsEnabled)
@@ -159,6 +161,8 @@ fun ExpressiveMorphButton(
 }
 
 enum class HapticStyle {
+    WAVE_KEY,
+    WAVE_SYMBOL,
     TICK,
     CLICK,
     CONFIRM,
@@ -176,12 +180,13 @@ fun CaisseToggle(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    hapticsOverride: Boolean? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
     val motion = ExpressiveTheme.motion
     val view = LocalView.current
-    val hapticsEnabled = LocalHapticsEnabled.current
+    val hapticsEnabled = hapticsOverride ?: LocalHapticsEnabled.current
 
     val trackColor by animateColorAsState(
         targetValue = when {
@@ -548,6 +553,8 @@ fun ExpressiveCalcKey(
     Surface(
         onClick = {
             when (hapticStyle) {
+                HapticStyle.WAVE_KEY -> CaisseHaptics.waveKey(view, hapticsEnabled)
+                HapticStyle.WAVE_SYMBOL -> CaisseHaptics.waveSymbol(view, hapticsEnabled)
                 HapticStyle.TICK -> CaisseHaptics.tick(view, hapticsEnabled)
                 HapticStyle.CLICK -> CaisseHaptics.click(view, hapticsEnabled)
                 HapticStyle.CONFIRM -> CaisseHaptics.confirm(view, hapticsEnabled)

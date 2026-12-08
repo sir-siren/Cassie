@@ -79,10 +79,13 @@ object Currencies {
 
 enum class WordsLanguage(val displayName: String, val shortLabel: String) {
     EN_IN("English (Indian)", "English (IN)"),
-    EN_INTL("English (International)", "International"),
+    EN_INTL("English (International · US)", "International"),
     HI("हिन्दी (Hindi)", "हिन्दी"),
     ML("മലയാളം (Malayalam)", "മലയാളം"),
-    TA("தமிழ் (Tamil)", "தமிழ்"),
+    TA("தமிழ் (Tamil)", "தமிழ்");
+
+    /** Indian languages use Lakh/Crore (2,2,3) grouping; International English uses American 3-digit Million/Billion grouping. */
+    val usesIndianGrouping: Boolean get() = this != EN_INTL
 }
 
 enum class CashFlowType(val label: String) {
