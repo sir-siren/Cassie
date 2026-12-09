@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -14,11 +15,13 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -36,6 +39,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -50,6 +54,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -62,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import kotlinx.coroutines.coroutineScope
@@ -202,8 +209,8 @@ enum class HapticStyle {
 }
 
 /**
- * Material 3 Expressive Full-Pill Toggle Switch with smooth layout-phase thumb glide.
- * Exposes standard [Role.Switch] semantics for TalkBack and UI test compatibility.
+ * Material 3 Expressive Toggle Switch with spring-driven thumb glide, press squish/stretch,
+ * and smooth color transitions. Exposes standard [Role.Switch] semantics for TalkBack and UI tests.
  */
 @Composable
 fun CaisseToggle(
@@ -220,6 +227,8 @@ fun CaisseToggle(
     val motion = ExpressiveTheme.motion
     val view = LocalView.current
     val hapticsEnabled = hapticsOverride ?: LocalHapticsEnabled.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
 
     val trackColor by animateColorAsState(
         targetValue = when {
@@ -232,6 +241,16 @@ fun CaisseToggle(
         animationSpec = motion.fastEffectsSpec(),
         label = "caisse_toggle_track",
     )
+    val trackBorderColor by animateColorAsState(
+        targetValue = when {
+            !isLight -> Color.Transparent
+            !enabled -> palette.border.copy(alpha = 0.4f)
+            checked -> palette.calc.limeBorder.copy(alpha = 0.35f)
+            else -> palette.strongBorder
+        },
+        animationSpec = motion.fastEffectsSpec(),
+        label = "caisse_toggle_border",
+    )
     val thumbColor by animateColorAsState(
         targetValue = when {
             !enabled -> cs.onSurfaceVariant.copy(alpha = 0.45f)
@@ -242,14 +261,25 @@ fun CaisseToggle(
         animationSpec = motion.fastEffectsSpec(),
         label = "caisse_toggle_thumb",
     )
+    val baseThumbSize = if (isLight) 22.dp else 24.dp
+    val thumbWidth by animateDpAsState(
+        targetValue = if (isPressed && enabled) baseThumbSize + 4.dp else baseThumbSize,
+        animationSpec = motion.toggleSpringSpec(),
+        label = "caisse_toggle_thumb_w",
+    )
     val thumbOffsetState = animateDpAsState(
         targetValue = if (isLight) {
-            if (checked) 26.dp else 4.dp
+            if (checked) (48.dp - thumbWidth) else 4.dp
         } else {
-            if (checked) 24.dp else 4.dp
+            if (checked) (48.dp - thumbWidth) else 4.dp
         },
-        animationSpec = motion.fastSpatialSpec(),
+        animationSpec = motion.toggleSpringSpec(),
         label = "caisse_toggle_offset",
+    )
+    val trackScale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.96f else 1f,
+        animationSpec = motion.fastSpatialSpec(),
+        label = "caisse_toggle_scale",
     )
 
     if (isLight) {
@@ -260,9 +290,15 @@ fun CaisseToggle(
                 .minimumInteractiveComponentSize()
                 .width(52.dp)
                 .height(30.dp)
+                .graphicsLayer {
+                    scaleX = trackScale
+                    scaleY = trackScale
+                }
                 .toggleable(
                     value = checked,
                     enabled = enabled,
+                    interactionSource = interactionSource,
+                    indication = null,
                     role = Role.Switch,
                     onValueChange = { next ->
                         CaisseHaptics.click(view, hapticsEnabled)
@@ -271,7 +307,7 @@ fun CaisseToggle(
                 ),
             shape = trackShape,
             color = trackColor,
-            border = if (!checked) BorderStroke(1.dp, palette.strongBorder) else null,
+            border = BorderStroke(1.dp, trackBorderColor),
         ) {
             Box(contentAlignment = Alignment.CenterStart) {
                 Surface(
@@ -279,7 +315,7 @@ fun CaisseToggle(
                     color = thumbColor,
                     modifier = Modifier
                         .offset { IntOffset(thumbOffsetState.value.roundToPx(), 0) }
-                        .size(22.dp),
+                        .size(width = thumbWidth, height = 22.dp),
                 ) {}
             }
         }
@@ -291,6 +327,10 @@ fun CaisseToggle(
             .minimumInteractiveComponentSize()
             .width(52.dp)
             .height(32.dp)
+            .graphicsLayer {
+                scaleX = trackScale
+                scaleY = trackScale
+            }
             .drawWithCache {
                 val corner = CornerRadius(8.dp.toPx(), 8.dp.toPx())
                 onDrawBehind {
@@ -300,6 +340,8 @@ fun CaisseToggle(
             .toggleable(
                 value = checked,
                 enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
                 role = Role.Switch,
                 onValueChange = { next ->
                     CaisseHaptics.click(view, hapticsEnabled)
@@ -313,13 +355,13 @@ fun CaisseToggle(
             color = thumbColor,
             modifier = Modifier
                 .offset { IntOffset(thumbOffsetState.value.roundToPx(), 0) }
-                .size(24.dp),
+                .size(width = thumbWidth, height = 24.dp),
         ) {}
     }
 }
 
 /**
- * Material 3 Expressive Full-Pill Segmented Control with smooth active highlight pill.
+ * Material 3 Expressive Segmented Control with a buttery smooth spring-gliding active pill.
  */
 @Composable
 fun <T> ExpressiveConnectedButtonGroup(
@@ -335,6 +377,8 @@ fun <T> ExpressiveConnectedButtonGroup(
     unselectedContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     itemTestTag: ((T) -> String)? = null,
 ) {
+    if (options.isEmpty()) return
+
     val motion = ExpressiveTheme.motion
     val palette = ExpressiveTheme.palette
     val view = LocalView.current
@@ -362,58 +406,104 @@ fun <T> ExpressiveConnectedButtonGroup(
         unselectedContentColor
     }
 
+    val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
+    val itemShape = if (isLight) LightRounded10Shape else CompactRadius4Shape
+    val slotGap = 4.dp
+    val density = LocalDensity.current
+    var containerWidthPx by remember { mutableIntStateOf(0) }
+    val animatedIndexState = animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = motion.slidingPillSpec(),
+        label = "seg_pill_index",
+    )
+
+    val animatedPillBg by animateColorAsState(
+        targetValue = effectiveSelectedBg,
+        animationSpec = motion.fastEffectsSpec(),
+        label = "seg_pill_bg",
+    )
+    val animatedPillBorder by animateColorAsState(
+        targetValue = selectedBorderColor ?: palette.calc.limeBorder,
+        animationSpec = motion.fastEffectsSpec(),
+        label = "seg_pill_border",
+    )
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = if (isLight) LightRounded14Shape else PrimaryRadius8Shape,
         color = effectiveOuterColor,
         border = BorderStroke(1.dp, if (isLight) palette.strongBorder else palette.border),
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(4.dp)
+                .height(IntrinsicSize.Min)
+                .onSizeChanged { containerWidthPx = it.width },
         ) {
-            options.forEachIndexed { idx, option ->
-                val isSelected = option == selected
-                val bgColor by animateColorAsState(
-                    targetValue = if (isSelected) effectiveSelectedBg else Color.Transparent,
-                    animationSpec = motion.fastEffectsSpec(),
-                    label = "seg_bg_$idx",
-                )
-                val fgColor by animateColorAsState(
-                    targetValue = if (isSelected) effectiveSelectedFg else effectiveUnselectedFg,
-                    animationSpec = motion.fastEffectsSpec(),
-                    label = "seg_fg_$idx",
-                )
+            val count = options.size
+            val gapPx = with(density) { slotGap.toPx() }
+            val slotWidthPx = ((containerWidthPx - gapPx * (count - 1)) / count).coerceAtLeast(0f)
 
-                val baseMod = Modifier
-                    .weight(1f)
-                    .defaultMinSize(minHeight = if (isLight) 42.dp else 40.dp)
-                    .semantics { set(SemanticsProperties.Selected, isSelected) }
-
+            // Sliding active pill layer gliding behind the option labels (zero-recomposition placement)
+            if (slotWidthPx > 0f) {
                 Surface(
-                    onClick = {
-                        CaisseHaptics.click(view, hapticsEnabled)
-                        onSelect(option)
-                    },
-                    modifier = if (itemTestTag != null) {
-                        baseMod.testTag(itemTestTag(option))
-                    } else {
-                        baseMod
-                    },
-                    shape = if (isLight) LightRounded10Shape else CompactRadius4Shape,
-                    color = bgColor,
-                    contentColor = fgColor,
-                    border = if (isSelected && isLight) {
-                        BorderStroke(1.dp, selectedBorderColor ?: palette.calc.limeBorder)
-                    } else {
-                        null
-                    },
-                ) {
+                    shape = itemShape,
+                    color = animatedPillBg,
+                    border = if (isLight) BorderStroke(1.dp, animatedPillBorder) else null,
+                    modifier = Modifier
+                        .offset {
+                            IntOffset(((slotWidthPx + gapPx) * animatedIndexState.value).roundToInt(), 0)
+                        }
+                        .width(with(density) { slotWidthPx.toDp() })
+                        .fillMaxHeight(),
+                ) {}
+            }
+
+            // Interactive option slots rendered on top of the sliding pill
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(slotGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                options.forEachIndexed { idx, option ->
+                    val isSelected = option == selected
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val isPressed by interactionSource.collectIsPressedAsState()
+
+                    val fgColor by animateColorAsState(
+                        targetValue = if (isSelected) effectiveSelectedFg else effectiveUnselectedFg,
+                        animationSpec = motion.fastEffectsSpec(),
+                        label = "seg_fg_$idx",
+                    )
+                    val pressScale by animateFloatAsState(
+                        targetValue = if (isPressed) 0.95f else 1f,
+                        animationSpec = motion.fastSpatialSpec(),
+                        label = "seg_press_$idx",
+                    )
+
+                    val baseMod = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = if (isLight) 42.dp else 40.dp)
+                        .clip(itemShape)
+                        .semantics { set(SemanticsProperties.Selected, isSelected) }
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = {
+                                CaisseHaptics.click(view, hapticsEnabled)
+                                onSelect(option)
+                            },
+                        )
+                        .graphicsLayer {
+                            scaleX = pressScale
+                            scaleY = pressScale
+                        }
+
                     Box(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = if (isLight) 10.dp else 9.dp),
+                        modifier = (if (itemTestTag != null) baseMod.testTag(itemTestTag(option)) else baseMod)
+                            .padding(horizontal = 10.dp, vertical = if (isLight) 10.dp else 9.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -801,6 +891,11 @@ fun ExpressiveConnectedActionBar(
                 animationSpec = motion.fastSpatialSpec(),
                 label = "conn_action_scale_$idx",
             )
+            val lightCorner by animateDpAsState(
+                targetValue = if (isPressed && item.enabled) 8.dp else 12.dp,
+                animationSpec = motion.fastSpatialSpec(),
+                label = "conn_action_corner_$idx",
+            )
             val bgColor by animateColorAsState(
                 targetValue = when {
                     item.enabled -> item.containerColor
@@ -821,7 +916,7 @@ fun ExpressiveConnectedActionBar(
             )
 
             val itemShape = when {
-                isLight -> LightRounded12Shape
+                isLight -> RoundedCornerShape(lightCorner)
                 items.size <= 1 -> PrimaryRadius8Shape
                 idx == 0 -> ConnectedStartShape
                 idx == lastIdx -> ConnectedEndShape

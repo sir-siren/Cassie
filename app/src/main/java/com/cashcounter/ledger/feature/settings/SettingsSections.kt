@@ -1,7 +1,12 @@
 package com.cashcounter.ledger.feature.settings
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,10 +37,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
@@ -788,7 +796,6 @@ internal fun SettingsCounterAndCalcSection(
                 checked = state.settings.autoDetectShift,
                 onCheckedChange = onAutoDetectShiftChange,
                 testTag = "settings_auto_shift_switch",
-                pillTrack = isLight,
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -937,23 +944,48 @@ private fun LightWordsLanguageButton(
     minHeightDp: Int = 48,
 ) {
     val palette = ExpressiveTheme.palette
+    val motion = ExpressiveTheme.motion
     val cs = MaterialTheme.colorScheme
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) palette.calc.limeFill else cs.surface,
+        animationSpec = motion.fastEffectsSpec(),
+        label = "words_btn_bg_${lang.name}",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) palette.calc.limeBorder else palette.strongBorder,
+        animationSpec = motion.fastEffectsSpec(),
+        label = "words_btn_border_${lang.name}",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.96f else 1f,
+        animationSpec = motion.fastSpatialSpec(),
+        label = "words_btn_scale_${lang.name}",
+    )
+
     Surface(
         onClick = {
             CaisseHaptics.click(view, hapticsEnabled)
             onClick()
         },
+        interactionSource = interactionSource,
         shape = LightChipShape,
-        color = if (selected) palette.calc.limeFill else cs.surface,
+        color = bgColor,
         contentColor = palette.strongBorder,
         border = BorderStroke(
             width = 1.dp,
-            color = if (selected) palette.calc.limeBorder else palette.strongBorder,
+            color = borderColor,
         ),
         modifier = modifier
             .defaultMinSize(minHeight = minHeightDp.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .testTag("settings_words_${lang.name.lowercase()}"),
     ) {
         Row(
@@ -1288,18 +1320,53 @@ private fun LightPrivacyStatusTile(
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
 
+    val motion = ExpressiveTheme.motion
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val tileBg by animateColorAsState(
+        targetValue = if (checked) palette.calc.limeFill else cs.surface,
+        animationSpec = motion.fastEffectsSpec(),
+        label = "privacy_tile_bg_$testTag",
+    )
+    val tileBorder by animateColorAsState(
+        targetValue = if (checked) palette.calc.limeBorder else palette.strongBorder,
+        animationSpec = motion.fastEffectsSpec(),
+        label = "privacy_tile_border_$testTag",
+    )
+    val subtitleColor by animateColorAsState(
+        targetValue = if (checked) palette.calc.limeContent else cs.onSurfaceVariant,
+        animationSpec = motion.fastEffectsSpec(),
+        label = "privacy_tile_sub_$testTag",
+    )
+    val dotSize by animateDpAsState(
+        targetValue = if (checked) 18.dp else 12.dp,
+        animationSpec = motion.toggleSpringSpec(),
+        label = "privacy_dot_size_$testTag",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.965f else 1f,
+        animationSpec = motion.fastSpatialSpec(),
+        label = "privacy_tile_scale_$testTag",
+    )
+
     Surface(
         onClick = {
             CaisseHaptics.click(view, hapticsEnabled)
             onCheckedChange(!checked)
         },
+        interactionSource = interactionSource,
         shape = LightBentoTileShape,
-        color = if (checked) palette.calc.limeFill else cs.surface,
+        color = tileBg,
         border = BorderStroke(
             width = 1.dp,
-            color = if (checked) palette.calc.limeBorder else palette.strongBorder,
+            color = tileBorder,
         ),
         modifier = modifier
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .semantics { role = Role.Switch }
             .testTag(testTag),
     ) {
@@ -1336,7 +1403,7 @@ private fun LightPrivacyStatusTile(
                             Surface(
                                 shape = CircleShape,
                                 color = palette.strongBorder,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(dotSize),
                             ) {}
                         }
                     }
@@ -1364,7 +1431,7 @@ private fun LightPrivacyStatusTile(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-                    color = if (checked) palette.calc.limeContent else cs.onSurfaceVariant,
+                    color = subtitleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1439,31 +1506,56 @@ internal fun SettingsBentoToggleTile(
     pillTrack: Boolean = false,
 ) {
     val palette = ExpressiveTheme.palette
+    val motion = ExpressiveTheme.motion
     val isLight = !palette.isDark
     val cs = MaterialTheme.colorScheme
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val tileColor by animateColorAsState(
+        targetValue = when {
+            isLight -> cs.surface
+            checked -> cs.primaryContainer.copy(alpha = 0.25f)
+            else -> cs.surfaceContainerLow
+        },
+        animationSpec = motion.fastEffectsSpec(),
+        label = "bento_tile_bg_$testTag",
+    )
+    val tileBorderColor by animateColorAsState(
+        targetValue = when {
+            isLight -> palette.strongBorder
+            checked -> cs.primary.copy(alpha = 0.35f)
+            else -> palette.border
+        },
+        animationSpec = motion.fastEffectsSpec(),
+        label = "bento_tile_border_$testTag",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.975f else 1f,
+        animationSpec = motion.fastSpatialSpec(),
+        label = "bento_tile_scale_$testTag",
+    )
 
     Surface(
         onClick = {
             if (vibrateOnTap) CaisseHaptics.click(view, hapticsEnabled)
             onCheckedChange(!checked)
         },
+        interactionSource = interactionSource,
         shape = if (isLight) LightBentoTileShape else BentoTileShape,
-        color = when {
-            isLight -> cs.surface
-            checked -> cs.primaryContainer.copy(alpha = 0.25f)
-            else -> cs.surfaceContainerLow
-        },
+        color = tileColor,
         border = BorderStroke(
             width = 1.dp,
-            color = when {
-                isLight -> palette.strongBorder
-                checked -> cs.primary.copy(alpha = 0.35f)
-                else -> palette.border
-            },
+            color = tileBorderColor,
         ),
-        modifier = modifier.testTag(testTag),
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .testTag(testTag),
     ) {
         Column(
             modifier = Modifier

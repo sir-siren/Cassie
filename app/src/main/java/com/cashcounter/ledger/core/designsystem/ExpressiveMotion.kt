@@ -43,19 +43,51 @@ class ExpressiveMotionScheme(
     val batterySaverMode: Boolean = false,
 ) {
 
-    // Spatial Physics Springs — organic bounce for position, scale, size, and corner morphs.
+    // Spatial Physics Springs — silky organic bounce for position, scale, size, and corner morphs.
     // Under OS Battery Saver, springs settle critically-damped & faster so the GPU returns to 0-FPS idle sooner.
     fun <T> fastSpatialSpec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
         if (batterySaverMode) {
             spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = 2200f,
+                stiffness = 2000f,
                 visibilityThreshold = visibilityThreshold,
             )
         } else {
             spring(
-                dampingRatio = 0.6f,
-                stiffness = 800f,
+                dampingRatio = 0.68f,
+                stiffness = 560f,
+                visibilityThreshold = visibilityThreshold,
+            )
+        }
+
+    // Fluid glide spring for sliding pills, segmented controls, and bottom nav indicators.
+    fun <T> slidingPillSpec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
+        if (batterySaverMode) {
+            spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = 1800f,
+                visibilityThreshold = visibilityThreshold,
+            )
+        } else {
+            spring(
+                dampingRatio = 0.78f,
+                stiffness = 420f,
+                visibilityThreshold = visibilityThreshold,
+            )
+        }
+
+    // Tactile glide + gentle rebound spring for toggle switches and status indicators.
+    fun <T> toggleSpringSpec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
+        if (batterySaverMode) {
+            spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = 2000f,
+                visibilityThreshold = visibilityThreshold,
+            )
+        } else {
+            spring(
+                dampingRatio = 0.66f,
+                stiffness = 500f,
                 visibilityThreshold = visibilityThreshold,
             )
         }
@@ -90,18 +122,18 @@ class ExpressiveMotionScheme(
             )
         }
 
-    // Effects Physics Springs — critically damped (zero overshoot) for color, alpha, tonal lift
+    // Effects Physics Springs — critically damped (zero overshoot) for silky color, alpha, tonal lift
     fun <T> fastEffectsSpec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
         spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = if (batterySaverMode) 5000f else 3800f,
+            stiffness = if (batterySaverMode) 4000f else 1400f,
             visibilityThreshold = visibilityThreshold,
         )
 
     fun <T> defaultEffectsSpec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
         spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = if (batterySaverMode) 3200f else 1600f,
+            stiffness = if (batterySaverMode) 2800f else 900f,
             visibilityThreshold = visibilityThreshold,
         )
 

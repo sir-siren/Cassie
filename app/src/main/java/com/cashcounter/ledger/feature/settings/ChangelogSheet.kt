@@ -92,7 +92,7 @@ fun ChangelogSheet(
     primaryActionLabel: String? = null,
     onPrimaryAction: (() -> Unit)? = null,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
     val isLight = !palette.isDark
