@@ -281,7 +281,7 @@ fun HistoryDetailContent(
                         Text(
                             text = CurrencyFormatter.formatWhole(record.shiftGrandTotal, currency, useIndianGrouping),
                             style = ExpressiveTheme.typography.numericBody,
-                            color = cs.primary,
+                            color = if (palette.isDark) cs.primary else palette.accent,
                         )
                     }
                 }

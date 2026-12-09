@@ -90,7 +90,11 @@ fun HistorySummaryBento(
                     contentColor = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
                     border = BorderStroke(
                         width = if (selected) 1.25.dp else 1.dp,
-                        color = if (selected) cs.primary.copy(alpha = 0.55f) else palette.border,
+                        color = if (selected) {
+                            (if (palette.isDark) cs.primary else palette.accent).copy(alpha = 0.55f)
+                        } else {
+                            palette.border
+                        },
                     ),
                     modifier = Modifier
                         .defaultMinSize(minHeight = 36.dp)
@@ -167,9 +171,12 @@ fun HistorySummaryBento(
                                 onExportPeriodAuditPdf()
                             },
                             shape = SlipsBadgeShape,
-                            color = cs.primaryContainer,
-                            contentColor = cs.onPrimaryContainer,
-                            border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.35f)),
+                            color = if (palette.isDark) cs.primaryContainer else palette.heroPillBg,
+                            contentColor = if (palette.isDark) cs.onPrimaryContainer else palette.heroPillFg,
+                            border = BorderStroke(
+                                1.dp,
+                                if (palette.isDark) cs.primary.copy(alpha = 0.35f) else palette.border,
+                            ),
                             modifier = Modifier
                                 .defaultMinSize(minHeight = 32.dp)
                                 .testTag("history_audit_pdf_button"),
@@ -207,7 +214,7 @@ fun HistorySummaryBento(
                         Text(
                             text = state.periodDigitalFormatted,
                             style = ExpressiveTheme.typography.numericLabel,
-                            color = cs.primary,
+                            color = if (palette.isDark) cs.primary else palette.accent,
                         )
                     }
                 }
@@ -222,9 +229,9 @@ fun HistorySummaryBento(
                         label = "CASH IN",
                         amount = state.todayCashInFormatted,
                         icon = CaisseIcons.CallReceived,
-                        containerColor = palette.creditContainer,
-                        contentColor = palette.onCreditContainer,
-                        borderColor = palette.credit.copy(alpha = 0.22f),
+                        containerColor = if (palette.isDark) palette.creditContainer else cs.surfaceContainerLowest,
+                        contentColor = if (palette.isDark) palette.onCreditContainer else palette.credit,
+                        borderColor = if (palette.isDark) palette.credit.copy(alpha = 0.22f) else palette.border,
                         modifier = Modifier.weight(1f),
                     )
                     FlowMetricTile(

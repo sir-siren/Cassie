@@ -62,7 +62,7 @@ import com.cashcounter.ledger.core.ui.caisseTextFieldColors
 import com.cashcounter.ledger.core.ui.filterAsciiDigits
 import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
 
-private val RegisterCardShape = RoundedCornerShape(8.dp)
+private val RegisterCardShape = RoundedCornerShape(16.dp)
 private val FieldShape = RoundedCornerShape(8.dp)
 private val TagChipShape = RoundedCornerShape(4.dp)
 

@@ -351,6 +351,7 @@ private fun CompareModeBanner(
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
+    val palette = ExpressiveTheme.palette
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val baseTitle = baseRecord.partyName.ifBlank { baseRecord.shiftTag.ifBlank { baseRecord.flowType.label } }
@@ -359,7 +360,10 @@ private fun CompareModeBanner(
         shape = FilterChipShape,
         color = cs.primaryContainer,
         contentColor = cs.onPrimaryContainer,
-        border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.40f)),
+        border = BorderStroke(
+            1.dp,
+            (if (palette.isDark) cs.primary else palette.accent).copy(alpha = 0.40f),
+        ),
         modifier = modifier
             .fillMaxWidth()
             .testTag("history_compare_banner"),
@@ -460,7 +464,7 @@ private fun HistoryFilterControls(
                     onValueChange = searchField.onValueChange,
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurface),
-                    cursorBrush = SolidColor(cs.primary),
+                    cursorBrush = SolidColor(if (palette.isDark) cs.primary else palette.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                     modifier = Modifier

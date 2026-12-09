@@ -310,7 +310,11 @@ private fun TrendBarChartCard(
                         } else {
                             MaterialTheme.typography.labelSmall
                         },
-                        color = if (idx == selectedIdx) cs.primary else cs.onSurfaceVariant,
+                        color = if (idx == selectedIdx) {
+                            if (palette.isDark) cs.primary else palette.accent
+                        } else {
+                            cs.onSurfaceVariant
+                        },
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Clip,
@@ -331,7 +335,7 @@ private fun ChannelMixCard(
     val palette = ExpressiveTheme.palette
     val currency = Currencies.INR
 
-    val cashColor = cs.primary
+    val cashColor = if (palette.isDark) cs.primary else palette.accent
     val upiColor = Color(0xFF2E7CE6)
     val cardColor = Color(0xFFD9822B)
     val bankColor = Color(0xFF7C4DFF)

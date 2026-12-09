@@ -95,7 +95,7 @@ fun SlipCompareSheet(
                 Icon(
                     imageVector = CaisseIcons.CompareArrows,
                     contentDescription = null,
-                    tint = cs.primary,
+                    tint = if (palette.isDark) cs.primary else palette.accent,
                     modifier = Modifier.size(22.dp),
                 )
                 Column(modifier = Modifier.weight(1f)) {
@@ -331,7 +331,7 @@ private fun CompareSlipHeaderCard(
                 text = badge,
                 style = ExpressiveTheme.typography.labelSmallEmphasized,
                 fontSize = 9.5.sp,
-                color = cs.primary,
+                color = if (palette.isDark) cs.primary else palette.accent,
             )
             Text(
                 text = record.partyName.ifBlank { record.shiftTag.ifBlank { record.flowType.label } },

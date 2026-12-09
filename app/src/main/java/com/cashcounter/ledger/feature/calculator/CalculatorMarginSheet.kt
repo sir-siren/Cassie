@@ -52,6 +52,8 @@ fun CalculatorMarginSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
+    val calc = palette.calc
+    val isLight = !palette.isDark
     val fieldColors = caisseTextFieldColors()
 
     var costText by remember { mutableStateOf("") }
@@ -74,7 +76,7 @@ fun CalculatorMarginSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = cs.surfaceContainerLow,
+        containerColor = if (isLight) calc.screenBg else cs.surfaceContainerLow,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
     ) {
         Column(
@@ -140,7 +142,9 @@ fun CalculatorMarginSheet(
             }
 
             if (marginResult != null) {
-                val profitColor = if (marginResult.profit.signum() >= 0) cs.primary else palette.debit
+                val profitColor = if (marginResult.profit.signum() >= 0) {
+                    if (isLight) calc.limeContent else cs.primary
+                } else palette.debit
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = cs.surfaceContainerLowest,
@@ -201,8 +205,9 @@ fun CalculatorMarginSheet(
                             )
                             onDismiss()
                         },
-                        containerColor = cs.primary,
-                        contentColor = cs.onPrimary,
+                        containerColor = if (isLight) calc.limeFill else cs.primary,
+                        contentColor = if (isLight) calc.limeContent else cs.onPrimary,
+                        border = if (isLight) BorderStroke(1.dp, calc.limeBorder) else null,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                         modifier = Modifier
                             .weight(1f)

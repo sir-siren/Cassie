@@ -221,6 +221,7 @@ fun CaisseToggle(
         targetValue = when {
             !enabled -> cs.onSurfaceVariant.copy(alpha = 0.45f)
             checked -> cs.onPrimary
+            !palette.isDark -> Color(0xFFFFFBEE)
             else -> cs.onSurfaceVariant
         },
         animationSpec = motion.fastEffectsSpec(),
@@ -365,7 +366,7 @@ fun ExpressiveSegmentedListSurface(
     modifier: Modifier = Modifier,
     emphasizedColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
     defaultColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
-    borderColor: Color = if (isEmphasized) {
+    borderColor: Color = if (isEmphasized && ExpressiveTheme.palette.isDark) {
         MaterialTheme.colorScheme.primary
     } else {
         ExpressiveTheme.palette.border
@@ -553,8 +554,8 @@ fun ExpressiveCalcKey(
     containerColor: Color,
     contentColor: Color,
     modifier: Modifier = Modifier,
-    @Suppress("UNUSED_PARAMETER") restingRadius: Dp = 22.dp,
-    @Suppress("UNUSED_PARAMETER") pressedRadius: Dp = 14.dp,
+    restingRadius: Dp = 22.dp,
+    pressedRadius: Dp = 14.dp,
     hapticStyle: HapticStyle = HapticStyle.TICK,
     border: BorderStroke? = null,
     content: @Composable BoxScope.() -> Unit,
@@ -577,7 +578,15 @@ fun ExpressiveCalcKey(
         label = "calc_key_scale",
     )
     val keyCorner by animateDpAsState(
-        targetValue = if (isPressed) 4.dp else 8.dp,
+        // Light theme follows the caller's Figma radii (12dp resting); dark keeps the
+        // original crisp 8dp/4dp corners regardless of the passed radii.
+        targetValue = if (palette.isDark) {
+            if (isPressed) 4.dp else 8.dp
+        } else if (isPressed) {
+            pressedRadius
+        } else {
+            restingRadius
+        },
         animationSpec = motion.fastSpatialSpec(),
         label = "calc_key_corner",
     )

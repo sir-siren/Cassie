@@ -10,28 +10,32 @@ import androidx.compose.ui.unit.dp
 
 private val CrispRadius4Shape: CornerBasedShape = RoundedCornerShape(4.dp)
 private val CrispRadius8Shape: CornerBasedShape = RoundedCornerShape(8.dp)
+private val Radius12Shape: CornerBasedShape = RoundedCornerShape(12.dp)
+private val Radius16Shape: CornerBasedShape = RoundedCornerShape(16.dp)
+private val Radius20Shape: CornerBasedShape = RoundedCornerShape(20.dp)
 
 /**
- * Crisp 8dp / 4dp Material 3 Expressive Shape Scale — statically hoisted for zero-allocation
+ * Shape scale matching the Figma Light Theme page (keys/buttons 12dp, cards 16dp,
+ * sections 16-20dp, rows/badges 8dp) — statically hoisted for zero-allocation
  * 60 fps rendering across cards, buttons, chips, badges, dialogs, and segmented rows.
  */
 @Immutable
 data class ExpressiveShapes(
     val none: CornerBasedShape = RoundedCornerShape(0.dp),
     val extraSmall: CornerBasedShape = CrispRadius4Shape,
-    val small: CornerBasedShape = CrispRadius4Shape,
-    val medium: CornerBasedShape = CrispRadius8Shape,
-    val large: CornerBasedShape = CrispRadius8Shape,
-    val largeIncreased: CornerBasedShape = CrispRadius8Shape,
-    val extraLarge: CornerBasedShape = CrispRadius8Shape,
-    val extraLargeIncreased: CornerBasedShape = CrispRadius8Shape,
-    val extraExtraLarge: CornerBasedShape = CrispRadius8Shape,
-    val asymmetricHero: CornerBasedShape = CrispRadius8Shape,
+    val small: CornerBasedShape = CrispRadius8Shape,
+    val medium: CornerBasedShape = Radius12Shape,
+    val large: CornerBasedShape = Radius16Shape,
+    val largeIncreased: CornerBasedShape = Radius16Shape,
+    val extraLarge: CornerBasedShape = Radius20Shape,
+    val extraLargeIncreased: CornerBasedShape = Radius20Shape,
+    val extraExtraLarge: CornerBasedShape = Radius20Shape,
+    val asymmetricHero: CornerBasedShape = Radius16Shape,
     val full: CornerBasedShape = CrispRadius8Shape,
     val cookie8: Shape = CrispRadius8Shape,
-    val cookie12: Shape = CrispRadius8Shape,
-    val sunny10: Shape = CrispRadius8Shape,
-    val clover4: Shape = CrispRadius8Shape,
+    val cookie12: Shape = Radius12Shape,
+    val sunny10: Shape = RoundedCornerShape(10.dp),
+    val clover4: Shape = CrispRadius4Shape,
 )
 
 val DefaultExpressiveShapes = ExpressiveShapes()

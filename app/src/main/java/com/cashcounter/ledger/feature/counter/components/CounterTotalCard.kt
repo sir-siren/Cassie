@@ -60,7 +60,7 @@ import com.cashcounter.ledger.core.ui.filterAsciiDigits
 import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
 import com.cashcounter.ledger.feature.counter.CashCounterUiState
 
-private val HeroCardShape = RoundedCornerShape(8.dp)
+private val HeroCardShape = RoundedCornerShape(16.dp)
 private val CompactBarShape = RoundedCornerShape(8.dp)
 private val PiecesBadgeShape = RoundedCornerShape(8.dp)
 private val InputBoxShape = RoundedCornerShape(8.dp)
@@ -83,7 +83,7 @@ fun CounterTotalCard(
     val cs = MaterialTheme.colorScheme
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
-    val heroBorder = BorderStroke(1.dp, if (palette.isDark) palette.border else cs.primary.copy(alpha = 0.18f))
+    val heroBorder = BorderStroke(if (!palette.isDark) 2.dp else 1.dp, palette.border)
 
     if (isCompactTypingMode) {
         Surface(

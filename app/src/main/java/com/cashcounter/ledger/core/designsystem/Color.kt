@@ -8,48 +8,50 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 // =========================================================================
-// Caisse v3.0.0 — Calm Neutral Surfaces + Soft Hairline Borders
+// Caisse v3.0.0 — Figma "Light Theme" page: warm cream surfaces, ink borders,
+// lime primary fills with dark-olive strokes. Source: Figma file Caisse,
+// page Light Theme (Counter/Calculator/History/Settings frames, 2026-12-10).
 // =========================================================================
-val LightBackground = Color(0xFFF6F8F7)
-val LightOnBackground = Color(0xFF101C17)
-val LightSurface = Color(0xFFF6F8F7)
-val LightSurfaceDim = Color(0xFFE5ECE8)
+val LightBackground = Color(0xFFFFFBEE)
+val LightOnBackground = Color(0xFF141414)
+val LightSurface = Color(0xFFFFFBEE)
+val LightSurfaceDim = Color(0xFFF2EDDE)
 val LightSurfaceBright = Color(0xFFFFFFFF)
 val LightSurfaceLowest = Color(0xFFFFFFFF)
-val LightSurfaceLow = Color(0xFFF0F4F2)
-val LightSurfaceContainer = Color(0xFFE8EEEC)
-val LightSurfaceHigh = Color(0xFFE0E7E4)
-val LightSurfaceHighest = Color(0xFFD6DFDB)
-val LightOnSurface = Color(0xFF101C17)
-val LightSurfaceVariant = Color(0xFFE8EEEC)
-val LightOnSurfaceVariant = Color(0xFF4B5E56)
-val LightInverseSurface = Color(0xFF172620)
-val LightInverseOnSurface = Color(0xFFF1F7F4)
-val LightOutline = Color(0xFFB8C5BE)          // Soft dimmed strong border
-val LightOutlineVariant = Color(0xFFDCE3DF)   // Soft subtle hairline border
+val LightSurfaceLow = Color(0xFFFFFEFA)
+val LightSurfaceContainer = Color(0xFFFFFBEE)
+val LightSurfaceHigh = Color(0xFFF2EDDE)
+val LightSurfaceHighest = Color(0xFFEBE5D6)
+val LightOnSurface = Color(0xFF141414)
+val LightSurfaceVariant = Color(0xFFF2EDDE)
+val LightOnSurfaceVariant = Color(0xFF595959)
+val LightInverseSurface = Color(0xFF141414)
+val LightInverseOnSurface = Color(0xFFFFFBEE)
+val LightOutline = Color(0xFF2E2E2E)          // Ink border (Figma strokes)
+val LightOutlineVariant = Color(0xFF2E2E2E)   // Figma hairlines are ink too
 val LightScrim = Color(0xFF000000)
 
-val LightPrimary = Color(0xFF126E4B)
-val LightOnPrimary = Color(0xFFFFFFFF)
-val LightPrimaryContainer = Color(0xFFBFF3D8)
-val LightOnPrimaryContainer = Color(0xFF052E1E)
-val LightInversePrimary = Color(0xFF75ECC0)
+val LightPrimary = Color(0xFFC6E86B)          // Figma lime fill
+val LightOnPrimary = Color(0xFF141414)
+val LightPrimaryContainer = Color(0xFFCAED6F)
+val LightOnPrimaryContainer = Color(0xFF141414)
+val LightInversePrimary = Color(0xFF126E4B)
 val LightSurfaceTint = LightPrimary
 
-val LightSecondary = Color(0xFF2E6A60)
-val LightOnSecondary = Color(0xFFFFFFFF)
-val LightSecondaryContainer = Color(0xFFD5EFEA)
-val LightOnSecondaryContainer = Color(0xFF0B302A)
+val LightSecondary = Color(0xFF3E5004)
+val LightOnSecondary = Color(0xFFFFFBEE)
+val LightSecondaryContainer = Color(0xFFEDF4CF)
+val LightOnSecondaryContainer = Color(0xFF3E5004)
 
-val LightTertiary = Color(0xFF5D6826)
-val LightOnTertiary = Color(0xFFFFFFFF)
-val LightTertiaryContainer = Color(0xFFE8F0C4)
-val LightOnTertiaryContainer = Color(0xFF212906)
+val LightTertiary = Color(0xFF486600)
+val LightOnTertiary = Color(0xFFFFFBEE)
+val LightTertiaryContainer = Color(0xFFEDF4CF)
+val LightOnTertiaryContainer = Color(0xFF243807)
 
-val LightError = Color(0xFFBA2D45)
+val LightError = Color(0xFFB42318)
 val LightOnError = Color(0xFFFFFFFF)
-val LightErrorContainer = Color(0xFFFFE4E8)
-val LightOnErrorContainer = Color(0xFF5B0F1E)
+val LightErrorContainer = Color(0xFFFF9A98)
+val LightOnErrorContainer = Color(0xFF57090F)
 
 // =========================================================================
 // Caisse v3.0.0 — AMOLED True Black Dark Theme (Calm, Restrained Accents)
@@ -101,24 +103,26 @@ val DarkOnErrorContainer = Color(0xFFFF8DA1)
 val CaisseBrandMint = Color(0xFFC2F2D9)
 val CaisseBrandInk = Color(0xFF062C1E)
 
-val Note500Swatch = Color(0xFF126E4B)
-val Note200Swatch = Color(0xFFC65A2B)
-val Note100Swatch = Color(0xFF5E47C9)
-val Note50Swatch = Color(0xFF177688)
-val Note20Swatch = Color(0xFF54731E)
-val Note10Swatch = Color(0xFF8C4E42)
+// Saturated Figma badge stroke/text colors (Light Theme page). Pastel fills
+// pair with these in denominationBadgeColors() (core/ui/AdaptiveUi.kt).
+val Note500Swatch = Color(0xFF067A5B)
+val Note200Swatch = Color(0xFFB44A00)
+val Note100Swatch = Color(0xFF4B2ED6)
+val Note50Swatch = Color(0xFF086779)
+val Note20Swatch = Color(0xFF486600)
+val Note10Swatch = Color(0xFFB42318)
 
-val Coin20Swatch = Color(0xFF946212)
-val Coin10Swatch = Color(0xFF865032)
-val Coin5Swatch = Color(0xFF766220)
-val Coin2Swatch = Color(0xFF3A678C)
-val Coin1Swatch = Color(0xFF8C3E63)
+val Coin20Swatch = Color(0xFF855000)
+val Coin10Swatch = Color(0xFFA85B32)
+val Coin5Swatch = Color(0xFF8A6D00)
+val Coin2Swatch = Color(0xFF256F9E)
+val Coin1Swatch = Color(0xFFA93A6B)
 
 fun buildLightColorScheme(): ColorScheme = lightColorScheme(
     primary = LightPrimary,
     onPrimary = LightOnPrimary,
-    primaryContainer = Color(0xFFD5F3E3),
-    onPrimaryContainer = Color(0xFF063020),
+    primaryContainer = LightPrimaryContainer,
+    onPrimaryContainer = LightOnPrimaryContainer,
     inversePrimary = DarkPrimary,
     secondary = LightSecondary,
     onSecondary = LightOnSecondary,
@@ -267,70 +271,70 @@ data class LedgerPalette(
 
 fun buildLightLedgerPalette(): LedgerPalette = LedgerPalette(
     isDark = false,
-    credit = Color(0xFF126E4B),
-    creditContainer = Color(0xFFD0F2DF),
+    credit = Color(0xFF067A5B),
+    creditContainer = Color(0xFFD3F2E4),
     onCreditContainer = Color(0xFF052E1E),
     debit = LightError,
     debitContainer = LightErrorContainer,
     onDebitContainer = LightOnErrorContainer,
-    accent = LightPrimary,
-    accentContainer = Color(0xFFD5F3E3),
-    onAccentContainer = Color(0xFF063020),
-    heroCardBg = Color(0xFFD2F2E1),
-    heroCardFg = Color(0xFF124632),
-    heroAmountColor = Color(0xFF062B1D),
-    heroPillBg = Color(0xFFFFFFFF),
-    heroPillFg = Color(0xFF124632),
-    heroBadgeBg = LightPrimary,
-    heroBadgeFg = Color(0xFFFFFFFF),
-    notesContainerBg = Color(0xFFF1F9F5),
-    notesContainerBorder = LightOutlineVariant,
-    notesAccent = LightPrimary,
-    notesBadgeBg = Color(0xFFD6F1E2),
-    notesBadgeFg = Color(0xFF083825),
-    notesTotalBg = Color(0xFFD6F1E2),
-    notesTotalFg = Color(0xFF083825),
-    coinsContainerBg = Color(0xFFFAF8F0),
-    coinsContainerBorder = Color(0xFFE2DBCA),
-    coinsAccent = Color(0xFF7D5A10),
-    coinsBadgeBg = Color(0xFFF2EACD),
-    coinsBadgeFg = Color(0xFF3B2804),
-    coinsTotalBg = Color(0xFFF2EACD),
-    coinsTotalFg = Color(0xFF3B2804),
-    registerContainerBg = Color(0xFFF5F8F7),
-    registerContainerBorder = LightOutlineVariant,
-    border = LightOutlineVariant,
-    strongBorder = LightOutline,
-    navBarBg = Color(0xFFFFFFFF),
-    navBarDivider = Color(0xFFE6ECE9),
-    navPillBg = Color(0xFFD4F5DC),
-    navActiveIcon = Color(0xFF0B3B24),
-    navInactiveIcon = Color(0xFF4A5550),
-    navLabelActive = Color(0xFF101C17),
-    navLabelInactive = Color(0xFF56635D),
+    accent = Color(0xFF3E5004),
+    accentContainer = Color(0xFFC6E86B),
+    onAccentContainer = Color(0xFF141414),
+    heroCardBg = Color(0xFFCAED6F),
+    heroCardFg = Color(0xFF141414),
+    heroAmountColor = Color(0xFF141414),
+    heroPillBg = Color(0xFFFFFBEE),
+    heroPillFg = Color(0xFF141414),
+    heroBadgeBg = Color(0xFF141414),
+    heroBadgeFg = Color(0xFFFFFBEE),
+    notesContainerBg = Color(0xFFFFFBEE),
+    notesContainerBorder = Color(0xFF2E2E2E),
+    notesAccent = Color(0xFF141414),
+    notesBadgeBg = Color(0xFF141414),
+    notesBadgeFg = Color(0xFFFFFBEE),
+    notesTotalBg = Color(0xFF141414),
+    notesTotalFg = Color(0xFFFFFBEE),
+    coinsContainerBg = Color(0xFFFFFBEE),
+    coinsContainerBorder = Color(0xFF2E2E2E),
+    coinsAccent = Color(0xFF141414),
+    coinsBadgeBg = Color(0xFF141414),
+    coinsBadgeFg = Color(0xFFFFFBEE),
+    coinsTotalBg = Color(0xFF141414),
+    coinsTotalFg = Color(0xFFFFFBEE),
+    registerContainerBg = Color(0xFFFFFBEE),
+    registerContainerBorder = Color(0xFF2E2E2E),
+    border = Color(0xFF2E2E2E),
+    strongBorder = Color(0xFF141414),
+    navBarBg = Color(0xFFFFFBEE),
+    navBarDivider = Color(0xFF262626).copy(alpha = 0.25f),
+    navPillBg = Color(0xFFC6E86B),
+    navActiveIcon = Color(0xFF141414),
+    navInactiveIcon = Color(0xFF141414).copy(alpha = 0.55f),
+    navLabelActive = Color(0xFF141414),
+    navLabelInactive = Color(0xFF595959),
     calc = CalculatorPalette(
-        screenBg = Color(0xFFFFFDF4),
-        cardBg = Color(0xFFFFFDF4),
-        cardBorder = Color(0xFF1E1E1C),
-        inkPrimary = Color(0xFF161614),
-        inkMuted = Color(0xFF8C8C84),
-        limeFill = Color(0xFFC5E86C),
-        limeBorder = Color(0xFF4A6B16),
-        limeContent = Color(0xFF243807),
-        pinkFill = Color(0xFFFAD7EC),
-        pinkBorder = Color(0xFFC94A86),
-        pinkContent = Color(0xFF9E1F5B),
-        zeroKeyFill = Color(0xFF141413),
-        zeroKeyBorder = Color(0xFF141413),
-        zeroKeyContent = Color(0xFFFFFFFF),
-        equalsFill = Color(0xFFA985FF),
-        equalsBorder = Color(0xFF5B35B5),
+        screenBg = Color(0xFFFFFBEE),
+        cardBg = Color(0xFFFFFBEE),
+        cardBorder = Color(0xFF141414),
+        inkPrimary = Color(0xFF141414),
+        inkMuted = Color(0xFF8A8A8A),
+        limeFill = Color(0xFFC6E86B),
+        limeBorder = Color(0xFF3E5004),
+        limeContent = Color(0xFF3E5004),
+        pinkFill = Color(0xFFFF9A98),
+        pinkBorder = Color(0xFF57090F),
+        pinkContent = Color(0xFF57090F),
+        zeroKeyFill = Color(0xFF171717),
+        zeroKeyBorder = Color(0xFF2E2E2E),
+        zeroKeyContent = Color(0xFFFFFBEE),
+        equalsFill = Color(0xFFBA9AFF),
+        equalsBorder = Color(0xFF290166),
         equalsContent = Color(0xFF290166),
-        digitFill = Color(0xFFFFFDF4),
-        digitBorder = Color(0xFF1E1E1C),
-        digitContent = Color(0xFF161614),
-        chipDisabledBorder = Color(0xFF94948C),
-        chipDisabledContent = Color(0xFF8C8C84),
+        digitFill = Color(0xFFFFFBEE),
+        digitBorder = Color(0xFF141414),
+        digitContent = Color(0xFF141414),
+        chipDisabledBorder = Color(0xFF141414).copy(alpha = 0.5f),
+        chipDisabledContent = Color(0xFF8A8A8A),
     ),
 )
 

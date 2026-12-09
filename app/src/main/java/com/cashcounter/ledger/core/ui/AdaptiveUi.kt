@@ -408,6 +408,30 @@ fun denominationAccentColor(value: Long, isCoin: Boolean): Color {
     }
 }
 
+data class DenominationBadgeColors(val fill: Color, val content: Color, val border: Color)
+
+fun denominationBadgeColors(value: Long, isCoin: Boolean): DenominationBadgeColors {
+    if (isCoin) {
+        return when (value) {
+            20L -> DenominationBadgeColors(Color(0xFFFFE8BA), Color(0xFF855000), Color(0xFF855000))
+            10L -> DenominationBadgeColors(Color(0xFFA85B32), Color(0xFFFFFFFF), Color(0xFFA85B32))
+            5L -> DenominationBadgeColors(Color(0xFF8A6D00), Color(0xFFFFFFFF), Color(0xFF8A6D00))
+            2L -> DenominationBadgeColors(Color(0xFF256F9E), Color(0xFFFFFFFF), Color(0xFF256F9E))
+            1L -> DenominationBadgeColors(Color(0xFFA93A6B), Color(0xFFFFFFFF), Color(0xFFA93A6B))
+            else -> DenominationBadgeColors(Color(0xFFFFE8BA), Color(0xFF855000), Color(0xFF855000))
+        }
+    }
+    return when (value) {
+        500L -> DenominationBadgeColors(Color(0xFFD3F2E4), Color(0xFF067A5B), Color(0xFF067A5B))
+        200L -> DenominationBadgeColors(Color(0xFFFFE3CE), Color(0xFFB44A00), Color(0xFFB44A00))
+        100L -> DenominationBadgeColors(Color(0xFFE4DEFF), Color(0xFF4B2ED6), Color(0xFF4B2ED6))
+        50L -> DenominationBadgeColors(Color(0xFFD5F1F6), Color(0xFF086779), Color(0xFF086779))
+        20L -> DenominationBadgeColors(Color(0xFFEDF4CF), Color(0xFF486600), Color(0xFF486600))
+        10L -> DenominationBadgeColors(Color(0xFFFFE0DA), Color(0xFFB42318), Color(0xFFB42318))
+        else -> DenominationBadgeColors(Color(0xFFD3F2E4), Color(0xFF067A5B), Color(0xFF067A5B))
+    }
+}
+
 object ShareUtils {
     fun copyToClipboard(
         context: Context,

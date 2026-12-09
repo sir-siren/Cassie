@@ -159,8 +159,8 @@ internal fun CaisseBrandAndUpdateCard(
                             onOpenWhatsNew()
                         },
                         shape = ChipShape,
-                        color = cs.primaryContainer,
-                        contentColor = cs.onPrimaryContainer,
+                        color = if (palette.isDark) cs.primaryContainer else palette.heroPillBg,
+                        contentColor = if (palette.isDark) cs.onPrimaryContainer else palette.heroPillFg,
                         modifier = Modifier.testTag("settings_whats_new_button"),
                     ) {
                         Row(
@@ -519,7 +519,7 @@ internal fun SettingsAppearanceSection(
                     onValueChange = shopNameField.onValueChange,
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurface),
-                    cursorBrush = SolidColor(cs.primary),
+                    cursorBrush = SolidColor(if (palette.isDark) cs.primary else palette.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     modifier = Modifier
@@ -680,7 +680,11 @@ internal fun SettingsCounterAndCalcSection(
                     contentColor = if (selected) cs.onPrimaryContainer else cs.onSurface,
                     border = BorderStroke(
                         width = if (selected) 1.25.dp else 1.dp,
-                        color = if (selected) cs.primary else palette.border,
+                        color = if (selected) {
+                            if (palette.isDark) cs.primary else palette.accent
+                        } else {
+                            palette.border
+                        },
                     ),
                     modifier = Modifier
                         .defaultMinSize(minHeight = 40.dp)
@@ -852,7 +856,7 @@ internal fun SettingsPrivacyAndDataSection(
                 Text(
                     text = activeOp.label,
                     style = ExpressiveTheme.typography.labelMediumEmphasized,
-                    color = cs.primary,
+                    color = if (palette.isDark) cs.primary else palette.accent,
                 )
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
@@ -1016,7 +1020,14 @@ internal fun SettingsBentoToggleTile(
         },
         shape = BentoTileShape,
         color = if (checked) cs.primaryContainer.copy(alpha = 0.25f) else cs.surfaceContainerLow,
-        border = BorderStroke(1.dp, if (checked) cs.primary.copy(alpha = 0.35f) else palette.border),
+        border = BorderStroke(
+            1.dp,
+            if (checked) {
+                (if (palette.isDark) cs.primary else palette.accent).copy(alpha = 0.35f)
+            } else {
+                palette.border
+            },
+        ),
         modifier = modifier.testTag(testTag),
     ) {
         Column(
@@ -1033,7 +1044,11 @@ internal fun SettingsBentoToggleTile(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (checked) cs.primary else cs.onSurfaceVariant,
+                    tint = if (checked) {
+                        if (palette.isDark) cs.primary else palette.accent
+                    } else {
+                        cs.onSurfaceVariant
+                    },
                     modifier = Modifier.size(18.dp),
                 )
                 CaisseToggle(

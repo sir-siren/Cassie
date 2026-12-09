@@ -81,6 +81,7 @@ fun SettingsScreen(
     onDismissPendingRestore: () -> Unit = {},
 ) {
     val bottomClearance = LocalBottomBarClearance.current
+    val palette = ExpressiveTheme.palette
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
 
@@ -241,7 +242,7 @@ fun SettingsScreen(
                 ) {
                     Text(
                         text = "Cancel",
-                        color = MaterialTheme.colorScheme.primary,
+                        color = if (palette.isDark) MaterialTheme.colorScheme.primary else palette.accent,
                         style = ExpressiveTheme.typography.labelLargeEmphasized,
                     )
                 }
@@ -310,7 +311,7 @@ fun SettingsScreen(
                 ) {
                     Text(
                         text = "Restore Now",
-                        color = MaterialTheme.colorScheme.primary,
+                        color = if (palette.isDark) MaterialTheme.colorScheme.primary else palette.accent,
                         style = ExpressiveTheme.typography.labelLargeEmphasized,
                     )
                 }

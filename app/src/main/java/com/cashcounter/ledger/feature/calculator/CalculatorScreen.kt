@@ -62,15 +62,17 @@ import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.WindowSizeTier
 import java.math.BigDecimal
 
-private val LightReadoutDeckShape = RoundedCornerShape(20.dp)
+private val LightReadoutDeckShape = RoundedCornerShape(16.dp)
 private val DarkReadoutDeckShape = RoundedCornerShape(12.dp)
 private val TapeCardShape = RoundedCornerShape(14.dp)
+private val LightTapeCardShape = RoundedCornerShape(16.dp)
 private val TopSheetShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
 private val LightActionButtonShape = RoundedCornerShape(12.dp)
 private val DarkActionButtonShape = RoundedCornerShape(8.dp)
 private val LightQuickChipShape = RoundedCornerShape(10.dp)
 private val DarkQuickChipShape = RoundedCornerShape(8.dp)
 private val ChipShape4 = RoundedCornerShape(6.dp)
+private val LightTapeBadgeShape = RoundedCornerShape(8.dp)
 
 @Composable
 fun CalculatorScreen(
@@ -235,7 +237,7 @@ fun CalculatorScreen(
                     modifier = Modifier
                         .weight(0.85f)
                         .fillMaxHeight(),
-                    shape = TapeCardShape,
+                    shape = if (isLight) LightTapeCardShape else TapeCardShape,
                     containerColor = if (isLight) calc.cardBg else cs.surfaceContainerLow,
                     borderColor = if (isLight) calc.cardBorder else palette.border,
                     contentPadding = 12.dp,
@@ -513,9 +515,9 @@ private fun CalculatorQuickActionsRow(
     val isLight = !palette.isDark
     val cs = MaterialTheme.colorScheme
 
-    val neutralFill = if (isLight) calc.cardBg else cs.surfaceContainerHigh
-    val neutralInk = if (isLight) calc.inkPrimary else cs.onSurface
-    val neutralBorder = BorderStroke(1.dp, if (isLight) calc.cardBorder else palette.border)
+    val neutralFill = if (isLight) Color(0xFFFFFFFF) else cs.surfaceContainerHigh
+    val neutralInk = if (isLight) calc.inkMuted else cs.onSurface
+    val neutralBorder = BorderStroke(1.dp, if (isLight) calc.chipDisabledBorder else palette.border)
 
     Row(
         modifier = Modifier
@@ -688,7 +690,7 @@ private fun CalculatorKeypad(
     val calc = palette.calc
     val isLight = !palette.isDark
 
-    val keyRestingRadius = if (isLight) 16.dp else 10.dp
+    val keyRestingRadius = if (isLight) 12.dp else 10.dp
     val keyPressedRadius = if (isLight) 10.dp else 6.dp
     val keyGap = 8.dp
 
@@ -965,7 +967,7 @@ private fun CalculationTapeContent(
             }
             if (records.isNotEmpty()) {
                 Surface(
-                    shape = ChipShape4,
+                    shape = if (isLight) LightTapeBadgeShape else ChipShape4,
                     color = if (isLight) calc.limeFill else cs.secondaryContainer,
                     border = if (isLight) BorderStroke(1.dp, calc.limeBorder) else null,
                 ) {

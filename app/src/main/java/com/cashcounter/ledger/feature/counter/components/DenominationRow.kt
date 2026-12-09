@@ -55,12 +55,13 @@ import com.cashcounter.ledger.core.ui.AutoSizeAmountText
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.denominationAccentColor
+import com.cashcounter.ledger.core.ui.denominationBadgeColors
 import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
 import com.cashcounter.ledger.core.ui.sanitizeDenominationDigits
 import com.cashcounter.ledger.feature.counter.CashCounterUiState
 import com.cashcounter.ledger.feature.counter.DenominationRowState
 
-private val SectionContainerShape = RoundedCornerShape(8.dp)
+private val SectionContainerShape = RoundedCornerShape(16.dp)
 private val CountInputShape = RoundedCornerShape(8.dp)
 private val IconTileShape = RoundedCornerShape(4.dp)
 private val ChipShape4 = RoundedCornerShape(4.dp)
@@ -104,7 +105,7 @@ fun DenominationSectionContainer(
         shape = SectionContainerShape,
         color = sectionBg,
         border = BorderStroke(
-            width = 1.dp,
+            width = if (!palette.isDark) 1.5.dp else 1.dp,
             color = if (hasActive && !palette.isDark) sectionAccent.copy(alpha = 0.42f) else sectionBorder,
         ),
     ) {
@@ -202,23 +203,23 @@ fun DenominationSectionContainer(
                                 CaisseHaptics.tick(view, hapticsEnabled)
                                 onStepMagnitudeChange(preset)
                             },
-                            shape = ChipShape4,
+                            shape = if (selected && !palette.isDark) RoundedCornerShape(14.dp) else ChipShape4,
                             color = if (selected) {
-                                if (palette.isDark) MaterialTheme.colorScheme.primaryContainer else badgeBg
+                                if (palette.isDark) MaterialTheme.colorScheme.primaryContainer else Color(0xFFB18CFF)
                             } else {
                                 MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = if (palette.isDark) 0.6f else 0.95f)
                             },
                             contentColor = if (selected) {
-                                if (palette.isDark) MaterialTheme.colorScheme.onPrimaryContainer else badgeFg
+                                if (palette.isDark) MaterialTheme.colorScheme.onPrimaryContainer else Color(0xFF290166)
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             border = BorderStroke(
                                 width = 1.dp,
                                 color = if (selected) {
-                                    if (palette.isDark) sectionAccent.copy(alpha = 0.38f) else sectionAccent.copy(alpha = 0.55f)
+                                    if (palette.isDark) sectionAccent.copy(alpha = 0.38f) else Color(0xFF290166)
                                 } else {
-                                    sectionBorder
+                                    if (palette.isDark) sectionBorder else sectionBorder.copy(alpha = 0.5f)
                                 },
                             ),
                             modifier = Modifier
@@ -298,6 +299,7 @@ fun DenominationRow(
     val palette = ExpressiveTheme.palette
     val compact = ExpressiveTheme.compactDensity
     val accent = remember(spec.value, spec.isCoin) { denominationAccentColor(spec.value, spec.isCoin) }
+    val badgeColors = remember(spec.value, spec.isCoin) { denominationBadgeColors(spec.value, spec.isCoin) }
 
     val handleCountChange: (String) -> Unit = remember(spec.id, onCountChange) {
         { value -> onCountChange(spec.id, value) }
@@ -378,7 +380,8 @@ fun DenominationRow(
                 ) {
                     Surface(
                         shape = ChipShape4,
-                        color = accent,
+                        color = if (!palette.isDark) badgeColors.fill else accent,
+                        border = if (!palette.isDark) BorderStroke(1.25.dp, badgeColors.border) else null,
                         modifier = Modifier.defaultMinSize(minWidth = if (compact) 56.dp else 64.dp),
                     ) {
                         Row(
@@ -392,7 +395,7 @@ fun DenominationRow(
                                     fontSize = if (compact) 13.sp else 14.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                 ),
-                                color = Color.White,
+                                color = if (!palette.isDark) badgeColors.content else Color.White,
                                 maxLines = 1,
                             )
                             if (spec.isCoin) {
@@ -401,7 +404,7 @@ fun DenominationRow(
                                     text = "C",
                                     style = ExpressiveTheme.typography.labelSmallEmphasized,
                                     fontSize = 8.sp,
-                                    color = Color.White.copy(alpha = 0.90f),
+                                    color = if (!palette.isDark) badgeColors.content.copy(alpha = 0.90f) else Color.White.copy(alpha = 0.90f),
                                     maxLines = 1,
                                 )
                             }
