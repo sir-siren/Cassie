@@ -481,7 +481,7 @@ private fun TopDenominationsCard(
 
             shares.forEachIndexed { idx, share ->
                 val accent = denominationAccentColor(share.spec.value, share.spec.isCoin)
-                val pct = (share.shareFraction * 100f).toInt().coerceIn(0, 100)
+                val pct = ((share.sharePermille / 10000f) * 100f).toInt().coerceIn(0, 100)
                 if (idx > 0) {
                     HorizontalDivider(color = palette.border.copy(alpha = 0.55f))
                 }
@@ -531,7 +531,7 @@ private fun TopDenominationsCard(
                     ) {
                         val radius = CornerRadius(size.height / 2f, size.height / 2f)
                         drawRoundRect(color = trackBg, cornerRadius = radius)
-                        val fillW = (size.width * share.shareFraction).coerceIn(0f, size.width)
+                        val fillW = (size.width * (share.sharePermille / 10000f)).coerceIn(0f, size.width)
                         if (fillW > 0f) {
                             drawRoundRect(
                                 color = accent,

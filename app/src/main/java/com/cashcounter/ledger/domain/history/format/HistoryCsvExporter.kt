@@ -11,7 +11,7 @@ import java.util.Locale
 /**
  * RFC 4180 compliant CSV exporter for Caisse cash count history.
  * - Prepends UTF-8 BOM so Excel / Sheets render ₹ and Unicode text cleanly.
- * - Neutralizes spreadsheet formula injection (=, +, -, @, tab, CR) on user text fields.
+ * - Neutralizes spreadsheet formula injection (=, +, -, @, |, %, leading control/whitespace) on user text fields.
  * - Exports Drawer, Shift, Cash Total, UPI/Card/Bank digital totals, Grand Total, and all Notes & Coins.
  */
 object HistoryCsvExporter {
@@ -62,8 +62,17 @@ object HistoryCsvExporter {
 
     internal fun sanitizeSpreadsheetCell(value: String): String {
         if (value.isEmpty()) return ""
-        val first = value[0]
-        return if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+        var index = 0
+        var hasLeadingControl = false
+        while (index < value.length && (value[index].isWhitespace() || value[index].isISOControl())) {
+            if (value[index].isISOControl()) hasLeadingControl = true
+            index++
+        }
+        val first = value.getOrNull(index)
+        return if (
+            hasLeadingControl ||
+            first == '=' || first == '+' || first == '-' || first == '@' || first == '|' || first == '%'
+        ) {
             "'$value"
         } else {
             value

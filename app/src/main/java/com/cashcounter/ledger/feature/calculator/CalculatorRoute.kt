@@ -23,7 +23,9 @@ import com.cashcounter.ledger.core.ui.SafePlatformActions
 import com.cashcounter.ledger.core.ui.ShareUtils
 import com.cashcounter.ledger.core.ui.WindowSizeTier
 import com.cashcounter.ledger.feature.counter.components.NoteSplitterSheet
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.math.BigInteger
 import java.math.RoundingMode
 
@@ -100,7 +102,11 @@ fun CalculatorRoute(
                     scope.launch(safeHandler) {
                         val allHistory = runSuspendCatching { viewModel.getAllHistoryForPdf() }.getOrNull()
                         val shopName = state.settings.shopName
-                        val bytes = allHistory?.let { CalculationHistoryPdfExporter.renderToPdfBytes(it, shopName = shopName) }
+                        val bytes = allHistory?.let {
+                            withContext(Dispatchers.IO) {
+                                CalculationHistoryPdfExporter.renderToPdfBytes(it, shopName = shopName)
+                            }
+                        }
                         val shared = bytes != null && SafePlatformActions.shareCacheExportFile(
                             context = context,
                             fileName = fileName,

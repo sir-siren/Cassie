@@ -11,6 +11,7 @@ import com.cashcounter.ledger.domain.calculator.repository.CalculatorHistoryRepo
 import com.cashcounter.ledger.domain.settings.repository.PreferencesRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,7 @@ class CalculatorViewModel(
 
     private val safeHandler = safeCoroutineExceptionHandler()
     private val draftFlow = MutableStateFlow(CalculatorDraft())
+    private var saveJob: Job? = null
 
     val uiState: StateFlow<CalculatorUiState> = combine(
         preferencesRepository.settings,
@@ -187,6 +189,15 @@ class CalculatorViewModel(
         onEquals()
     }
 
+    private fun saveHistory(record: CalculationRecord) {
+        if (saveJob?.isActive == true) return
+        val job = viewModelScope.launch(safeHandler) {
+            runSuspendCatching { historyRepository.save(record) }
+        }
+        saveJob = job
+        job.invokeOnCompletion { if (saveJob === job) saveJob = null }
+    }
+
     fun onReverseGst(gstPercent: Int = uiState.value.settings.defaultGstPercent) {
         val gross = currentNumericValue() ?: return
         val result = CalculatorEngine.computeReverseGst(gross, gstPercent) ?: return
@@ -203,17 +214,13 @@ class CalculatorViewModel(
             justEvaluated = true,
             errorText = null,
         )
-        viewModelScope.launch(safeHandler) {
-            runSuspendCatching {
-                historyRepository.save(
-                    CalculationRecord(
-                        expression = label,
-                        result = formattedBase,
-                        timestamp = System.currentTimeMillis(),
-                    ),
-                )
-            }
-        }
+        saveHistory(
+            CalculationRecord(
+                expression = label,
+                result = formattedBase,
+                timestamp = System.currentTimeMillis(),
+            ),
+        )
     }
 
     fun onQuickDiscount(discountPercent: Int = 10) {
@@ -231,17 +238,13 @@ class CalculatorViewModel(
             justEvaluated = true,
             errorText = null,
         )
-        viewModelScope.launch(safeHandler) {
-            runSuspendCatching {
-                historyRepository.save(
-                    CalculationRecord(
-                        expression = label,
-                        result = formattedAfter,
-                        timestamp = System.currentTimeMillis(),
-                    ),
-                )
-            }
-        }
+        saveHistory(
+            CalculationRecord(
+                expression = label,
+                result = formattedAfter,
+                timestamp = System.currentTimeMillis(),
+            ),
+        )
     }
 
     fun applyMarginValue(value: BigDecimal, label: String) {
@@ -254,17 +257,13 @@ class CalculatorViewModel(
             justEvaluated = true,
             errorText = null,
         )
-        viewModelScope.launch(safeHandler) {
-            runSuspendCatching {
-                historyRepository.save(
-                    CalculationRecord(
-                        expression = label,
-                        result = formatted,
-                        timestamp = System.currentTimeMillis(),
-                    ),
-                )
-            }
-        }
+        saveHistory(
+            CalculationRecord(
+                expression = label,
+                result = formatted,
+                timestamp = System.currentTimeMillis(),
+            ),
+        )
     }
 
     fun onQuickRoundWhole() {
@@ -316,17 +315,13 @@ class CalculatorViewModel(
                 )
 
                 if (hadCalculation) {
-                    viewModelScope.launch(safeHandler) {
-                        runSuspendCatching {
-                            historyRepository.save(
-                                CalculationRecord(
-                                    expression = evalInput,
-                                    result = formatted,
-                                    timestamp = System.currentTimeMillis(),
-                                ),
-                            )
-                        }
-                    }
+                    saveHistory(
+                        CalculationRecord(
+                            expression = evalInput,
+                            result = formatted,
+                            timestamp = System.currentTimeMillis(),
+                        ),
+                    )
                 }
             }
             CalculatorEngine.EvalResult.Error -> {
@@ -385,10 +380,15 @@ class CalculatorViewModel(
     class Factory(
         private val historyRepository: CalculatorHistoryRepository,
         private val preferencesRepository: PreferencesRepository,
+        private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            CalculatorViewModel(historyRepository, preferencesRepository) as T
+            CalculatorViewModel(
+                historyRepository = historyRepository,
+                preferencesRepository = preferencesRepository,
+                defaultDispatcher = defaultDispatcher,
+            ) as T
     }
 
     companion object {

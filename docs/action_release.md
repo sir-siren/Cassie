@@ -63,19 +63,19 @@ There is **no pre-existing password** — **you invent your own strong password*
 GitHub Secrets store plain text, so encode `caisse-upload.jks` into a single-line Base64 string:
 
 - **Linux:**
-  ```bash
-  base64 -w 0 caisse-upload.jks
-  ```
+    ```bash
+    base64 -w 0 caisse-upload.jks
+    ```
 - **macOS:**
-  ```bash
-  base64 -i caisse-upload.jks | tr -d '\n' | pbcopy
-  ```
-  *(Copies the Base64 string directly to your clipboard.)*
+    ```bash
+    base64 -i caisse-upload.jks | tr -d '\n' | pbcopy
+    ```
+    _(Copies the Base64 string directly to your clipboard.)_
 - **Windows (PowerShell):**
-  ```powershell
-  [Convert]::ToBase64String([IO.File]::ReadAllBytes("caisse-upload.jks")) | Set-Clipboard
-  ```
-  *(Copies the Base64 string directly to your clipboard.)*
+    ```powershell
+    [Convert]::ToBase64String([IO.File]::ReadAllBytes("caisse-upload.jks")) | Set-Clipboard
+    ```
+    _(Copies the Base64 string directly to your clipboard.)_
 
 ---
 
@@ -85,17 +85,17 @@ GitHub Secrets store plain text, so encode `caisse-upload.jks` into a single-lin
 2. Go to **Settings** → **Secrets and variables** → **Actions**
 3. Click **New repository secret** and add all **3** secrets with these exact names:
 
-| Secret Name | Value to Paste |
-| :--- | :--- |
-| `KEYSTORE_BASE64` | The single-line Base64 string generated in Step 2 |
-| `STORE_PASSWORD` | The keystore password you chose in Step 1 |
-| `KEY_PASSWORD` | The same password for the `upload` key from Step 1 |
+| Secret Name       | Value to Paste                                     |
+| :---------------- | :------------------------------------------------- |
+| `KEYSTORE_BASE64` | The single-line Base64 string generated in Step 2  |
+| `STORE_PASSWORD`  | The keystore password you chose in Step 1          |
+| `KEY_PASSWORD`    | The same password for the `upload` key from Step 1 |
 
 ### Verify GitHub Actions Permissions
 
 1. Go to **Settings** → **Actions** → **General**
 2. Scroll to **Workflow permissions**
-3. Select **Read and write permissions** and click **Save** *(the workflow also declares `permissions: contents: write` explicitly)*.
+3. Select **Read and write permissions** and click **Save** _(the workflow also declares `permissions: contents: write` explicitly)_.
 
 ---
 
@@ -106,16 +106,16 @@ You can trigger `.github/workflows/release.yml` in **two ways**:
 ### Option A — Push a Semantic Version Tag (Recommended)
 
 1. Run `mise run check` locally, then update the default version in `app/build.gradle.kts` (`2.10.0` → `2.10.1`, `21_000` → `21_001`) and `mise.toml`, then commit and push to `main`:
-   ```bash
-   git add app/build.gradle.kts mise.toml README.md
-   git commit -m "chore(release): bump version to 2.10.1"
-   git push origin main
-   ```
+    ```bash
+    git add app/build.gradle.kts mise.toml README.md
+    git commit -m "chore(release): bump version to 2.10.1"
+    git push origin main
+    ```
 2. Create and push the matching SemVer tag:
-   ```bash
-   git tag v2.10.1
-   git push origin v2.10.1
-   ```
+    ```bash
+    git tag v2.10.1
+    git push origin v2.10.1
+    ```
 
 ### Option B — Manual Trigger from the GitHub Website
 
@@ -151,7 +151,7 @@ Within ~3–5 minutes, GitHub Actions validates the SemVer tag, builds and signs
 2. Tap **Check for Updates**
 3. When a newer tag is published on GitHub Releases (for example `v2.10.1` while running `2.10.0`), tap **Download & Update**
 4. Caisse downloads the APK over HTTPS, checks its SHA-256 hash against `SHA256SUMS.txt`, and automatically opens Android's installer
-5. If prompted on Android 8+, toggle **Allow from this source** (*Install unknown apps*) for Caisse once, then tap **Install**
+5. If prompted on Android 8+, toggle **Allow from this source** (_Install unknown apps_) for Caisse once, then tap **Install**
 
 ### Security Guardrails Built Into the Updater
 
@@ -175,11 +175,11 @@ Run `mise run check` (`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug`
 
 ## Troubleshooting
 
-| Issue | Cause | Fix |
-| :--- | :--- | :--- |
-| `Missing required GitHub Actions secrets` | One of the 3 secrets is empty or misspelled | Check exact spelling in **Settings → Secrets → Actions**: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD` |
-| `Could not unlock alias 'upload'` | Wrong password or key was created with a different alias | Verify your password matches Step 1 and that the alias inside the keystore is `upload` |
-| Android says **"App not installed as package conflicts with an existing package"** | Installed APK was signed with a different keystore (e.g., an earlier test build) | Uninstall the old build once, then install the GitHub Release APK; all future updates will install in place |
-| App says **"No published GitHub release found yet"** | No non-draft, non-prerelease GitHub Release exists yet | Run the release workflow with **Pre-release** unchecked so GitHub marks it as **Latest** |
-| App says **"You're up to date"** right after publishing | Tag version is equal to or lower than the installed `versionName` | Bump to a higher SemVer tag (e.g., `v2.10.1` > `2.10.0`) and publish again |
-| **"GitHub rate limit reached"** | Public unauthenticated GitHub API limit (60 requests/hour per IP) exceeded | Wait a few minutes or switch off shared Wi-Fi/VPN and try again |
+| Issue                                                                              | Cause                                                                            | Fix                                                                                                           |
+| :--------------------------------------------------------------------------------- | :------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------ |
+| `Missing required GitHub Actions secrets`                                          | One of the 3 secrets is empty or misspelled                                      | Check exact spelling in **Settings → Secrets → Actions**: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD` |
+| `Could not unlock alias 'upload'`                                                  | Wrong password or key was created with a different alias                         | Verify your password matches Step 1 and that the alias inside the keystore is `upload`                        |
+| Android says **"App not installed as package conflicts with an existing package"** | Installed APK was signed with a different keystore (e.g., an earlier test build) | Uninstall the old build once, then install the GitHub Release APK; all future updates will install in place   |
+| App says **"No published GitHub release found yet"**                               | No non-draft, non-prerelease GitHub Release exists yet                           | Run the release workflow with **Pre-release** unchecked so GitHub marks it as **Latest**                      |
+| App says **"You're up to date"** right after publishing                            | Tag version is equal to or lower than the installed `versionName`                | Bump to a higher SemVer tag (e.g., `v2.10.1` > `2.10.0`) and publish again                                    |
+| **"GitHub rate limit reached"**                                                    | Public unauthenticated GitHub API limit (60 requests/hour per IP) exceeded       | Wait a few minutes or switch off shared Wi-Fi/VPN and try again                                               |

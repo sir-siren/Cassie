@@ -1,12 +1,14 @@
 package com.cashcounter.ledger.core.ui
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PersistableBundle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -417,7 +419,13 @@ object ShareUtils {
         val copied = runCatching {
             val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 ?: return@runCatching false
-            clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+            val clipData = ClipData.newPlainText(label, text)
+            if (Build.VERSION.SDK_INT >= 33) {
+                clipData.description.extras = PersistableBundle().apply {
+                    putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                }
+            }
+            clipboard.setPrimaryClip(clipData)
             true
         }.getOrDefault(false)
         SafePlatformActions.safeToast(

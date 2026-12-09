@@ -6,14 +6,14 @@ This guide provides exact, step-by-step instructions for setting up a local deve
 
 ## 1. Prerequisites
 
-| Requirement              | Version / Details                                                                               |
-| :----------------------- | :---------------------------------------------------------------------------------------------- |
-| **OS**                   | macOS (Apple Silicon / Intel), Linux (`x86_64` / `arm64`), or Windows 10/11                     |
-| **JDK**                  | Temurin JDK 21 (managed automatically by `mise.toml`)                                           |
-| **Gradle**               | Gradle 9.3.1 (managed by `mise.toml` — use `gradle`, not `./gradlew`)                           |
+| Requirement              | Version / Details                                                                                   |
+| :----------------------- | :-------------------------------------------------------------------------------------------------- |
+| **OS**                   | macOS (Apple Silicon / Intel), Linux (`x86_64` / `arm64`), or Windows 10/11                         |
+| **JDK**                  | Temurin JDK 21 (managed automatically by `mise.toml`)                                               |
+| **Gradle**               | Gradle 9.3.1 (managed by `mise.toml` — use `gradle`, not `./gradlew`)                               |
 | **Android SDK**          | Platform API 36.1 (`compileSdk = 36.1`, `targetSdk = 36`), Build Tools 36.x, Platform-Tools (`adb`) |
-| **Android CLI**          | Official Google `android` CLI (`https://developer.android.com/tools/agents/android-cli`)        |
-| **mise** _(recommended)_ | Polyglot tool/task runner (`https://mise.jdx.dev`)                                              |
+| **Android CLI**          | Official Google `android` CLI (`https://developer.android.com/tools/agents/android-cli`)            |
+| **mise** _(recommended)_ | Polyglot tool/task runner (`https://mise.jdx.dev`)                                                  |
 
 ---
 
@@ -222,12 +222,12 @@ mise run android-analyze
 
 ### Output Artifacts in `./release/`
 
-| Artifact                            | Purpose                                                                       |
-| :---------------------------------- | :---------------------------------------------------------------------------- |
+| Artifact                             | Purpose                                                                       |
+| :----------------------------------- | :---------------------------------------------------------------------------- |
 | `release/caisse-v2.10.0-release.apk` | Signed, R8-minified universal release APK for direct sideloading / QA         |
 | `release/caisse-v2.10.0-release.aab` | Signed Android App Bundle for Google Play Console upload                      |
 | `release/caisse-v2.10.0-mapping.txt` | R8 deobfuscation mapping file — upload to Play Console for crash stack traces |
-| `release/SHA256SUMS.txt`            | SHA-256 integrity digests for release verification                            |
+| `release/SHA256SUMS.txt`             | SHA-256 integrity digests for release verification                            |
 
 ---
 

@@ -90,18 +90,18 @@ Push a semantic version tag (for example `v2.10.0`) after adding `KEYSTORE_BASE6
 
 ## 📊 Technical Specs & Constants
 
-| Category             | Constant / Setting                        | Default Value                     | Location                                                                 |
-| :------------------- | :---------------------------------------- | :-------------------------------- | :----------------------------------------------------------------------- |
-| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `2.10.0` (`21000`) / API `24`–`36` | `app/build.gradle.kts`                                                               |
-| **Denominations**    | Notes (`₹500`–`₹10`) & Coins (`₹20`–`₹1`) | `6` notes, `5` coins               | `app/src/main/java/com/cashcounter/ledger/core/model/DomainModels.kt`                |
-| **Precision Engine** | Counter / Calculator math types           | `BigInteger` / `BigDecimal`        | `app/src/main/java/com/cashcounter/ledger/domain/`                                   |
-| **Haptics Engine**   | 4-tier hardware-native tactile waveforms  | API 24–36+ & Light/Medium/Strong   | `app/src/main/java/com/cashcounter/ledger/core/ui/CaisseHaptics.kt`                  |
-| **Typography**       | Bundled variable font family              | `Google Sans Flex` only            | `app/src/main/java/com/cashcounter/ledger/core/designsystem/Type.kt`                 |
-| **History Paging**   | `PAGE_SIZE`                               | `50` slips per page                | `app/src/main/java/com/cashcounter/ledger/feature/history/HistoryViewModel.kt`       |
-| **Formatter Cache**  | Bounded LRU cache                         | `128` formatted entries            | `app/src/main/java/com/cashcounter/ledger/core/common/CurrencyFormatter.kt`          |
-| **Database Schema**  | Room + SQLCipher (`AppDatabase`)          | `version = 3` (`MIGRATION_2_3`)    | `app/src/main/java/com/cashcounter/ledger/core/database/AppDatabase.kt`              |
-| **Backup Format**    | `.caisse` v3 AES-256-GCM + SHA-256        | Schema `v3` (`v2`/`v1` compatible) | `app/src/main/java/com/cashcounter/ledger/domain/settings/backup/BackupCodec.kt`     |
-| **Release Updater**  | Host allowlist + integrity check          | Official GitHub HTTPS + `SHA-256`  | `app/src/main/java/com/cashcounter/ledger/data/update/GitHubAppUpdateRepository.kt`  |
+| Category             | Constant / Setting                        | Default Value                      | Location                                                                            |
+| :------------------- | :---------------------------------------- | :--------------------------------- | :---------------------------------------------------------------------------------- |
+| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `2.10.0` (`21000`) / API `24`–`36` | `app/build.gradle.kts`                                                              |
+| **Denominations**    | Notes (`₹500`–`₹10`) & Coins (`₹20`–`₹1`) | `6` notes, `5` coins               | `app/src/main/java/com/cashcounter/ledger/core/model/DomainModels.kt`               |
+| **Precision Engine** | Counter / Calculator math types           | `BigInteger` / `BigDecimal`        | `app/src/main/java/com/cashcounter/ledger/domain/`                                  |
+| **Haptics Engine**   | 4-tier hardware-native tactile waveforms  | API 24–36+ & Light/Medium/Strong   | `app/src/main/java/com/cashcounter/ledger/core/ui/CaisseHaptics.kt`                 |
+| **Typography**       | Bundled variable font family              | `Google Sans Flex` only            | `app/src/main/java/com/cashcounter/ledger/core/designsystem/Type.kt`                |
+| **History Paging**   | `PAGE_SIZE`                               | `50` slips per page                | `app/src/main/java/com/cashcounter/ledger/feature/history/HistoryViewModel.kt`      |
+| **Formatter Cache**  | Bounded LRU cache                         | `128` formatted entries            | `app/src/main/java/com/cashcounter/ledger/core/common/CurrencyFormatter.kt`         |
+| **Database Schema**  | Room + SQLCipher (`AppDatabase`)          | `version = 3` (`MIGRATION_2_3`)    | `app/src/main/java/com/cashcounter/ledger/core/database/AppDatabase.kt`             |
+| **Backup Format**    | `.caisse` v3 AES-256-GCM + SHA-256        | Schema `v3` (`v2`/`v1` compatible) | `app/src/main/java/com/cashcounter/ledger/domain/settings/backup/BackupCodec.kt`    |
+| **Release Updater**  | Host allowlist + integrity check          | Official GitHub HTTPS + `SHA-256`  | `app/src/main/java/com/cashcounter/ledger/data/update/GitHubAppUpdateRepository.kt` |
 
 ## 🔧 Customization
 

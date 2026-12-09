@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,7 +63,6 @@ fun SettingsRoute(
     }
     var showWipeConfirm by remember { mutableStateOf(false) }
     var showBackupPassphraseDialog by remember { mutableStateOf(false) }
-    var lastAutoInstalledTag by remember { mutableStateOf<String?>(null) }
     val pendingExportPassphraseRef = remember { arrayOfNulls<CharArray>(1) }
 
     fun consumePendingExportPassphrase(): CharArray? {
@@ -106,14 +104,8 @@ fun SettingsRoute(
         }
     }
 
-    val readyUpdate = state.updateState as? UpdateState.ReadyToInstall
-    LaunchedEffect(readyUpdate?.release?.tagName, readyUpdate?.apkFilePath) {
-        if (readyUpdate != null && lastAutoInstalledTag != readyUpdate.release.tagName) {
-            lastAutoInstalledTag = readyUpdate.release.tagName
-            launchApkInstaller(readyUpdate.apkFilePath)
-        }
-    }
-
+    // No auto-launch: installation requires an explicit tap on the Install button
+    // in the ReadyToInstall section (SettingsSections).
     val handleRestoreUri: (Uri?) -> Unit = remember(scope, safeHandler, context, viewModel) {
         { uri ->
             if (uri == null) {

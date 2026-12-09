@@ -69,6 +69,38 @@ class CaisseV3EnginesTest {
     }
 
     @Test
+    fun noteSplitterBankDeposit_overshootKeepIsNotExactKeep() {
+        val drawer = mapOf(
+            "N500" to BigInteger.ONE,
+            "N200" to BigInteger.valueOf(3L),
+        )
+        val plan = NoteSplitterEngine.splitBankDeposit(
+            availableCounts = drawer,
+            keepInTillTarget = BigInteger.valueOf(500L),
+        )
+        assertEquals(BigInteger.valueOf(500L), plan.keepTarget)
+        assertEquals(BigInteger.valueOf(600L), plan.keepTotal)
+        assertEquals(BigInteger.valueOf(500L), plan.depositTotal)
+        assertEquals(BigInteger.ZERO, plan.keepShortfall)
+        assertFalse(plan.isExactKeep)
+    }
+
+    @Test
+    fun noteSplitterExactChange_negativeTargetIsNotExactAndPreservesTargetAndRemainder() {
+        val negative = NoteSplitterEngine.splitExactChange(BigInteger.valueOf(-500L))
+        assertFalse(negative.isExact)
+        assertEquals(BigInteger.valueOf(-500L), negative.targetAmount)
+        assertEquals(BigInteger.valueOf(-500L), negative.remainder)
+        assertEquals(BigInteger.ZERO, negative.allocatedAmount)
+        assertTrue(negative.breakdown.isEmpty())
+
+        val zero = NoteSplitterEngine.splitExactChange(BigInteger.ZERO)
+        assertTrue(zero.isExact)
+        assertEquals(BigInteger.ZERO, zero.targetAmount)
+        assertEquals(BigInteger.ZERO, zero.remainder)
+    }
+
+    @Test
     fun bankBundleFormatter_formatsBundlesAndIgnoresCoins() {
         assertNull(BankBundleFormatter.formatCompactBadge(BigInteger.valueOf(99L), isCoin = false))
         assertNull(BankBundleFormatter.formatCompactBadge(BigInteger.valueOf(250L), isCoin = true))
@@ -129,6 +161,8 @@ class CaisseV3EnginesTest {
         assertEquals(BigInteger.valueOf(4_500L), snap.netCashFlow)
         assertEquals(BigInteger.valueOf(2_500L), snap.totalDigital)
         assertEquals("N500", snap.topDenominations.first().spec.id)
+        // N500 value 5,000 of grand denomination value 6,500 -> 5000 * 10000 / 6500 = 7692 (truncated)
+        assertEquals(7_692, snap.topDenominations.first().sharePermille)
         assertTrue(snap.trendBuckets.isNotEmpty())
     }
 

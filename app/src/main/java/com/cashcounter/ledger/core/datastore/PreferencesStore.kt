@@ -10,11 +10,11 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.cashcounter.ledger.core.database.EntityMappers
 import com.cashcounter.ledger.core.model.DraftSnapshot
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.security.CryptoVault
+import com.cashcounter.ledger.domain.counter.math.CountCodec
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -76,7 +76,7 @@ class PreferencesStore(
             .first()
         val encrypted = prefs[Keys.DRAFT_COUNTS_ENC].orEmpty()
         if (encrypted.isEmpty()) return@withContext DraftSnapshot()
-        val decoded = EntityMappers.decodeCounts(cryptoVaultProvider().decryptString(encrypted))
+        val decoded = CountCodec.decodeCounts(cryptoVaultProvider().decryptString(encrypted))
         DraftSnapshot(counts = decoded)
     }
 
@@ -85,7 +85,7 @@ class PreferencesStore(
             dataStore.edit { prefs -> prefs.remove(Keys.DRAFT_COUNTS_ENC) }
             return@withContext
         }
-        val encodedCounts = EntityMappers.encodeCounts(counts)
+        val encodedCounts = CountCodec.encodeCounts(counts)
         val encCounts = cryptoVaultProvider().encryptString(encodedCounts)
         dataStore.edit { prefs ->
             prefs[Keys.DRAFT_COUNTS_ENC] = encCounts

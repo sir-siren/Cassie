@@ -35,12 +35,12 @@ class AppContainer(context: Context) {
     @Volatile
     private var databaseInitialized = false
 
-    val cryptoVault: CryptoVault by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+    private val cryptoVault: CryptoVault by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         cryptoVaultInitialized = true
         CryptoVault(appContext)
     }
 
-    val database: AppDatabase by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+    private val database: AppDatabase by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         databaseInitialized = true
         AppDatabase.getInstance(appContext, cryptoVault)
     }

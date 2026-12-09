@@ -22,6 +22,7 @@ import com.cashcounter.ledger.domain.settings.repository.PreferencesRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,6 +51,7 @@ class CashCounterViewModel(
 
     private val safeHandler = safeCoroutineExceptionHandler()
     private val draftFlow = MutableStateFlow(CashCounterDraft())
+    private var saveJob: Job? = null
 
     private val undoStack = ArrayDeque<Map<String, BigInteger>>(MAX_UNDO_STEPS + 1)
     private val redoStack = ArrayDeque<Map<String, BigInteger>>(MAX_UNDO_STEPS + 1)
@@ -509,6 +511,7 @@ class CashCounterViewModel(
     }
 
     fun saveDrawerTemplate(name: String, drawerLabel: String, onResult: (Boolean) -> Unit = {}) {
+        if (saveJob?.isActive == true) return
         val repo = drawerTemplateRepository
         val cleanName = name.trim().take(48)
         val state = uiState.value
@@ -532,10 +535,12 @@ class CashCounterViewModel(
             totalPieces = state.totalPieces,
             updatedAtMillis = System.currentTimeMillis(),
         )
-        viewModelScope.launch(safeHandler) {
+        val job = viewModelScope.launch(safeHandler) {
             val saved = runSuspendCatching { repo.save(template) }.isSuccess
             onResult(saved)
         }
+        saveJob = job
+        job.invokeOnCompletion { if (saveJob === job) saveJob = null }
     }
 
     fun loadDrawerTemplate(template: DrawerTemplate) {
@@ -634,16 +639,19 @@ class CashCounterViewModel(
     }
 
     fun saveCurrentCount(onSaved: () -> Unit) {
+        if (saveJob?.isActive == true) return
         val state = uiState.value
         if (!state.hasData) return
         val record = buildCurrentRecord()
-        viewModelScope.launch(safeHandler) {
+        val job = viewModelScope.launch(safeHandler) {
             val saved = runSuspendCatching { cashCountRepository.save(record) }
             if (saved.isSuccess) {
                 draftFlow.update { it.copy(editingRecordId = 0L) }
                 onSaved()
             }
         }
+        saveJob = job
+        job.invokeOnCompletion { if (saveJob === job) saveJob = null }
     }
 
     private fun parsePositiveBigInt(cleaned: String): BigInteger {

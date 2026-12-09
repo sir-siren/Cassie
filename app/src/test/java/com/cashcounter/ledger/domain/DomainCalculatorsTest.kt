@@ -209,6 +209,39 @@ class DomainCalculatorsTest {
     }
 
     @Test
+    fun calculatorEngine_deeplyNestedInputReturnsErrorInsteadOfStackOverflow() {
+        assertEquals(CalculatorEngine.EvalResult.Error, CalculatorEngine.evaluate("(".repeat(10_000)))
+        // Within the 512-char cap but beyond the nesting-depth cap.
+        assertEquals(
+            CalculatorEngine.EvalResult.Error,
+            CalculatorEngine.evaluate("(".repeat(100) + "1" + ")".repeat(100)),
+        )
+        assertEquals(
+            CalculatorEngine.EvalResult.Error,
+            CalculatorEngine.evaluate("-".repeat(100) + "1"),
+        )
+        // Normal and at-cap expressions still evaluate.
+        val normal = CalculatorEngine.evaluate("(1+2)×3") as CalculatorEngine.EvalResult.Value
+        assertEquals(0, BigDecimal("9").compareTo(normal.number))
+        val atCap = CalculatorEngine.evaluate("(".repeat(64) + "1" + ")".repeat(64)) as CalculatorEngine.EvalResult.Value
+        assertEquals(0, BigDecimal("1").compareTo(atCap.number))
+    }
+
+    @Test
+    fun numberToWords_longMinValueRoutesThroughBigIntegerInsteadOfLongMaxValue() {
+        val minViaLong = NumberToWordsConverter.convert(Long.MIN_VALUE, Currencies.INR, WordsLanguage.EN_IN)
+        val maxViaLong = NumberToWordsConverter.convert(Long.MAX_VALUE, Currencies.INR, WordsLanguage.EN_IN)
+        assertTrue(minViaLong.startsWith("Minus "))
+        assertFalse(minViaLong.removePrefix("Minus ") == maxViaLong)
+        for (language in WordsLanguage.entries) {
+            assertEquals(
+                NumberToWordsConverter.convert(BigInteger.valueOf(Long.MIN_VALUE), Currencies.INR, language),
+                NumberToWordsConverter.convert(Long.MIN_VALUE, Currencies.INR, language),
+            )
+        }
+    }
+
+    @Test
     fun countsEncodingAndReceiptFormatter_distinguishNotesAndCoinsAndSupportLegacyKeys() {
         val counts = mapOf(
             "N500" to BigInteger.valueOf(12),

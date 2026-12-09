@@ -79,6 +79,7 @@ import com.cashcounter.ledger.feature.settings.SettingsRoute
 import com.cashcounter.ledger.feature.settings.SettingsViewModel
 import com.cashcounter.ledger.navigation.AppDestination
 import com.cashcounter.ledger.navigation.CaisseNavigationBar
+import kotlinx.coroutines.Dispatchers
 
 /**
  * Lazy on-demand ViewModel shell: each tab's ViewModel is created only on first visit (or
@@ -106,6 +107,7 @@ fun CashLedgerAppShell(
         val factory = CalculatorViewModel.Factory(
             historyRepository = container.calculatorHistoryRepository,
             preferencesRepository = container.preferencesRepository,
+            defaultDispatcher = Dispatchers.Default,
         )
         return@remember { ViewModelProvider(storeOwner, factory)[CalculatorViewModel::class.java] }
     }

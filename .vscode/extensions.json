@@ -1,6 +1,6 @@
 {
     "recommendations": [
         "jetbrains.kotlin-server",
-        "jetbrains.intellij-server"
+        "mathiasfrohlich.kotlin"
     ]
 }

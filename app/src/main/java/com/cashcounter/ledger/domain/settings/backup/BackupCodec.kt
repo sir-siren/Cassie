@@ -1,6 +1,5 @@
 package com.cashcounter.ledger.domain.settings.backup
 
-import com.cashcounter.ledger.core.database.EntityMappers
 import com.cashcounter.ledger.core.model.CalculationRecord
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
@@ -9,6 +8,7 @@ import com.cashcounter.ledger.core.model.DrawerTemplate
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.security.SensitiveBuffer
+import com.cashcounter.ledger.domain.counter.math.CountCodec
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigInteger
@@ -533,12 +533,18 @@ object BackupCodec {
             val item = countsJson.optJSONObject(i) ?: continue
             val countsObj = item.optJSONObject("counts") ?: continue
             val countsMap = parseDenominationCounts(countsObj, currency)
-            val upi = EntityMappers.parseNonNegativeBigInt(item.optString("upiAmount", "0"))
-            val card = EntityMappers.parseNonNegativeBigInt(item.optString("cardAmount", "0"))
-            val bank = EntityMappers.parseNonNegativeBigInt(item.optString("bankAmount", "0"))
+            val upiRaw = item.optString("upiAmount", "0").trim()
+            val cardRaw = item.optString("cardAmount", "0").trim()
+            val bankRaw = item.optString("bankAmount", "0").trim()
+            if (!isValidBackupAmount(upiRaw) || !isValidBackupAmount(cardRaw) || !isValidBackupAmount(bankRaw)) {
+                return BackupImportResult.Error("Backup contains an invalid amount value.")
+            }
+            val upi = CountCodec.parseNonNegativeBigInt(upiRaw)
+            val card = CountCodec.parseNonNegativeBigInt(cardRaw)
+            val bank = CountCodec.parseNonNegativeBigInt(bankRaw)
             if (countsMap.isEmpty() && upi.signum() == 0 && card.signum() == 0 && bank.signum() == 0) continue
 
-            val (cashTotal, totalPieces) = EntityMappers.computeTotals(countsMap)
+            val (cashTotal, totalPieces) = CountCodec.computeTotals(countsMap)
             val shiftTotal = cashTotal.add(upi).add(card).add(bank)
 
             val flowType = runCatching {
@@ -597,7 +603,7 @@ object BackupCodec {
             val countsObj = item.optJSONObject("counts") ?: continue
             val countsMap = parseDenominationCounts(countsObj, currency)
             if (name.isEmpty() || countsMap.isEmpty()) continue
-            val (total, pieces) = EntityMappers.computeTotals(countsMap)
+            val (total, pieces) = CountCodec.computeTotals(countsMap)
             val drawerName = sanitizeSingleLine(
                 item.optString("drawerName", CashCountRecord.DEFAULT_DRAWER_NAME),
                 48,
@@ -711,6 +717,9 @@ object BackupCodec {
         }
         return countsMap
     }
+
+    private fun isValidBackupAmount(raw: String): Boolean =
+        raw.isNotEmpty() && raw.length <= 24 && raw.all { it in '0'..'9' }
 
     private fun sanitizeSingleLine(raw: String, maxLen: Int): String =
         raw.replace('\r', ' ')

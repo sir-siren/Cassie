@@ -135,6 +135,10 @@ class GitHubAppUpdateRepository(
                 UpdateValidator.parseExpectedSha256(checksumsText, release.apkName)
                     ?: throw IOException("Release checksum file does not list ${release.apkName}.")
             }
+            // Fail closed: every official release ships SHA256SUMS.txt (release.yml).
+            // An unverified APK must never reach the installer.
+            val requiredSha256 = expectedSha256
+                ?: throw IOException("Release has no SHA256SUMS.txt checksum; refusing unverified update.")
 
             if (targetFile.exists()) targetFile.delete()
 
@@ -177,17 +181,13 @@ class GitHubAppUpdateRepository(
             }
 
             val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
-            val verified = if (expectedSha256 != null) {
-                if (!actualSha256.equals(expectedSha256, ignoreCase = true)) {
-                    targetFile.delete()
-                    return@withContext UpdateDownloadResult.Failure(
-                        "Downloaded file failed integrity verification and was discarded.",
-                    )
-                }
-                true
-            } else {
-                false
+            if (!actualSha256.equals(requiredSha256, ignoreCase = true)) {
+                targetFile.delete()
+                return@withContext UpdateDownloadResult.Failure(
+                    "Downloaded file failed integrity verification and was discarded.",
+                )
             }
+            val verified = true
 
             onProgress(100)
             UpdateDownloadResult.Success(

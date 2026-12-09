@@ -54,12 +54,12 @@ This document defines the target hardware tiers, measurable performance budgets,
 
 ## 4. Memory & Binary Size Budgets
 
-| Metric                             | Budget   | Notes                                                                                                     |
-| :--------------------------------- | :------- | :-------------------------------------------------------------------------------------------------------- |
+| Metric                             | Budget   | Notes                                                                                             |
+| :--------------------------------- | :------- | :------------------------------------------------------------------------------------------------ |
 | **Release AAB Size**               | <= 15 MB | Includes SQLCipher native ARM ABIs (`arm64-v8a`, `armeabi-v7a`) + bundled `Google Sans Flex` font |
-| **Per-ABI Play Delivery Size**     | <= 8 MB  | Play Store splits native libraries per device ABI                                                         |
-| **Steady-State Java/Kotlin Heap**  | <= 64 MB | Bounded caches (`128` formatter entries, `50`-row History window)                                         |
-| **Leaked Activities / ViewModels** | **0**    | Verified via lifecycle-scoped `collectAsStateWithLifecycle` & `ON_STOP` lock observer                     |
+| **Per-ABI Play Delivery Size**     | <= 8 MB  | Play Store splits native libraries per device ABI                                                 |
+| **Steady-State Java/Kotlin Heap**  | <= 64 MB | Bounded caches (`128` formatter entries, `50`-row History window)                                 |
+| **Leaked Activities / ViewModels** | **0**    | Verified via lifecycle-scoped `collectAsStateWithLifecycle` & `ON_STOP` lock observer             |
 
 ---
 

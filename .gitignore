@@ -14,5 +14,23 @@
 .cxx
 local.properties
 .env
+.env.*
+*.env
+!.env.example
 debug.keystore
 /public/
+caisse-upload.jks
+cmt/
+# Secrets & signing material (rules.md §19) — generic patterns, not one filename
+*.jks
+*.keystore
+*.p12
+*.pem
+debug.keystore.base64
+google-services.json
+# Build output & release binaries (distributed via GitHub Releases, not Git)
+build/
+*.apk
+*.aab
+/release-dist/
+mapping.txt

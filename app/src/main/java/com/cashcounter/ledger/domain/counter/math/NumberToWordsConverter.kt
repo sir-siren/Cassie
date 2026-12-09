@@ -117,8 +117,9 @@ object NumberToWordsConverter {
         language: WordsLanguage = WordsLanguage.EN_IN,
     ): String {
         if (amount == 0L) return zeroPhrase(currency, language)
+        if (amount == Long.MIN_VALUE) return convert(BigInteger.valueOf(amount), currency, language)
         val isNegative = amount < 0L
-        val n = if (amount == Long.MIN_VALUE) Long.MAX_VALUE else abs(amount)
+        val n = abs(amount)
         return formatPositiveLong(n, isNegative, currency, language)
     }
 

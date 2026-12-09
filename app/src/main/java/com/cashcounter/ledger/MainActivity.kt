@@ -70,6 +70,9 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runCatching { enableEdgeToEdge() }
+        if (appContainer.preferencesRepository.readCachedSnapshot()?.privacyScreenEnabled == true) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
         setContent {
             // Read lightweight StartupSnapshotCache synchronously for zero-blank-frame cold start
             val cachedSnapshot = remember { appContainer.preferencesRepository.readCachedSnapshot() }

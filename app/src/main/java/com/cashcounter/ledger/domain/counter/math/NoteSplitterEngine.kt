@@ -52,7 +52,7 @@ data class BankDepositPlan(
     val depositTotal: BigInteger,
     val keepShortfall: BigInteger,
 ) {
-    val isExactKeep: Boolean get() = keepShortfall.signum() == 0
+    val isExactKeep: Boolean get() = keepTotal == keepTarget
 }
 
 /**
@@ -70,10 +70,10 @@ object NoteSplitterEngine {
     ): ExactChangePlan {
         if (targetAmount.signum() <= 0) {
             return ExactChangePlan(
-                targetAmount = BigInteger.ZERO,
+                targetAmount = targetAmount,
                 breakdown = emptyMap(),
                 allocatedAmount = BigInteger.ZERO,
-                remainder = BigInteger.ZERO,
+                remainder = targetAmount,
                 totalPieces = BigInteger.ZERO,
             )
         }

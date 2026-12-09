@@ -24,7 +24,7 @@ data class DenominationShare(
     val spec: DenominationSpec,
     val totalPieces: BigInteger,
     val totalValue: BigInteger,
-    val shareFraction: Float,
+    val sharePermille: Int,
 )
 
 data class HistoryAnalyticsSnapshot(
@@ -137,16 +137,16 @@ object HistoryAnalyticsEngine {
                 val pcs = denomPieces[spec.id] ?: return@mapNotNull null
                 val totalVal = denomValues[spec.id] ?: BigInteger.ZERO
                 if (pcs.signum() <= 0) return@mapNotNull null
-                val fraction = if (grandDenomValue.signum() > 0) {
-                    (totalVal.toDouble() / grandDenomValue.toDouble()).toFloat().coerceIn(0f, 1f)
+                val sharePermille = if (grandDenomValue.signum() > 0) {
+                    totalVal.multiply(BigInteger.valueOf(10_000L)).divide(grandDenomValue).toInt()
                 } else {
-                    0f
+                    0
                 }
                 DenominationShare(
                     spec = spec,
                     totalPieces = pcs,
                     totalValue = totalVal,
-                    shareFraction = fraction,
+                    sharePermille = sharePermille,
                 )
             }
             .sortedByDescending { it.totalValue }

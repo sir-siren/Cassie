@@ -1,18 +1,18 @@
 name: Android Build
 
 on:
-  push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
-  workflow_dispatch:
+    push:
+        branches: [main, master]
+    pull_request:
+        branches: [main, master]
+    workflow_dispatch:
 
 permissions:
-  contents: read
+    contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+    group: ci-${{ github.ref }}
+    cancel-in-progress: true
 
 jobs:
   build:
@@ -22,51 +22,51 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up JDK 21 (Temurin)
-        uses: actions/setup-java@v6
-        with:
-          distribution: 'temurin'
-          java-version: '21'
+            - name: Set up JDK 21 (Temurin)
+              uses: actions/setup-java@v6
+              with:
+                  distribution: "temurin"
+                  java-version: "21"
 
-      - name: Accept Android SDK licenses
-        shell: bash
-        run: |
-          if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
-            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          fi
+            - name: Accept Android SDK licenses
+              shell: bash
+              run: |
+                  if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+                    yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+                  fi
 
-      - name: Set up Gradle 9.3.1
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: '9.3.1'
-          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
+            - name: Set up Gradle 9.3.1
+              uses: gradle/actions/setup-gradle@v6
+              with:
+                  gradle-version: "9.3.1"
+                  cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
 
-      - name: Ensure debug keystore exists
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -f debug.keystore.base64 ]; then
-            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
-          elif [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storetype PKCS12 \
-              -alias androiddebugkey \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass android -keypass android \
-              -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
-          fi
+            - name: Ensure debug keystore exists
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  if [ -f debug.keystore.base64 ]; then
+                    tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
+                  elif [ ! -f debug.keystore ]; then
+                    keytool -genkeypair -v \
+                      -keystore debug.keystore \
+                      -storetype PKCS12 \
+                      -alias androiddebugkey \
+                      -keyalg RSA -keysize 2048 -validity 10000 \
+                      -storepass android -keypass android \
+                      -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+                  fi
 
       - name: Assemble debug APK
         env:
           GITHUB_REPO: ${{ github.repository }}
         run: gradle :app:assembleDebug --console=plain
 
-      - name: Upload Debug APK artifact
-        if: success()
-        uses: actions/upload-artifact@v7
-        with:
-          name: caisse-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
+            - name: Upload Debug APK artifact
+              if: success()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: caisse-debug-apk
+                  path: app/build/outputs/apk/debug/app-debug.apk
+                  if-no-files-found: error
+                  retention-days: 7

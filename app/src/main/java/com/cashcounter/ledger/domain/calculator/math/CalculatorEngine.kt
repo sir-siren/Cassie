@@ -33,6 +33,8 @@ object CalculatorEngine {
 
     private val MC = MathContext(15, RoundingMode.HALF_UP)
     private val HUNDRED = BigDecimal(100)
+    private const val MAX_EXPRESSION_LENGTH = 512
+    private const val MAX_NESTING_DEPTH = 64
 
     sealed interface EvalResult {
         data class Value(val number: BigDecimal) : EvalResult
@@ -43,6 +45,7 @@ object CalculatorEngine {
     fun evaluate(rawExpression: String): EvalResult {
         val cleaned = rawExpression.trim()
         if (cleaned.isEmpty()) return EvalResult.Empty
+        if (cleaned.length > MAX_EXPRESSION_LENGTH) return EvalResult.Error
         return try {
             val parser = Parser(cleaned)
             val value = parser.parseExpression()
@@ -140,6 +143,7 @@ object CalculatorEngine {
 
     private class Parser(private val src: String) {
         private var pos = 0
+        private var depth = 0
 
         fun hasRemaining(): Boolean {
             skipWhitespace()
@@ -214,8 +218,13 @@ object CalculatorEngine {
             val ch = peek()
             if (ch == '+' || ch == '-' || ch == '−') {
                 pos++
-                val inner = parseUnary(baseForPercent)
-                return if (ch == '+') inner else inner.negate()
+                if (++depth > MAX_NESTING_DEPTH) throw IllegalArgumentException("Nesting too deep at $pos")
+                try {
+                    val inner = parseUnary(baseForPercent)
+                    return if (ch == '+') inner else inner.negate()
+                } finally {
+                    depth--
+                }
             }
             var value = parsePrimary()
             while (peek() == '%') {
@@ -235,7 +244,12 @@ object CalculatorEngine {
             val ch = src[pos]
             if (ch == '(') {
                 pos++
-                val value = parseExpression()
+                if (++depth > MAX_NESTING_DEPTH) throw IllegalArgumentException("Nesting too deep at $pos")
+                val value = try {
+                    parseExpression()
+                } finally {
+                    depth--
+                }
                 if (peek() != ')') throw IllegalArgumentException("Missing closing parenthesis")
                 pos++
                 return value
