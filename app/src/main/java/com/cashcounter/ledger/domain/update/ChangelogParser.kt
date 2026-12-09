@@ -40,15 +40,14 @@ object ChangelogParser {
 - Frequent Party Quick Chips and automatic Morning / Afternoon / Evening shift detection.
 - Business Calculator Upgrades: dynamic default GST rate (5%, 12%, 18%, 28%), one-tap Reverse GST, -10% Discount, Margin & Markup helper, and direct Split to Note Splitter.
 - History Analytics & Slip Compare: Month and All-Time windows, Period Audit PDFs, interactive cash-flow trend & channel mix charts, and side-by-side Slip Comparison.
-- Settings Upgrades: Custom Denomination Filter, Shop Name header on PDFs & receipts, Keep Screen Awake, Default Startup Tab, and Weekly/Monthly Auto-Backup Reminders.
+- Settings Upgrades: Shop Name header on PDFs & receipts, Keep Screen Awake, and Weekly/Monthly Auto-Backup Reminders.
 
 ### Visual Upgrades
 - Capsule-Pill Labeled Bottom Navigation Bar in crisp Dark and Light modes with zero tap flash.
-- Four Accent Color Themes: Emerald, Blue, Amber, and Purple, with calmer low-glare dark surfaces.
-- Soft subtle hairline borders and a Compact vs Comfortable row density toggle.
+- Calmer low-glare dark surfaces with soft subtle hairline borders and a Compact vs Comfortable row density toggle.
 
 ### Performance & Memory Safety
-- Instant zero-blank-frame cold start directly onto your chosen startup tab.
+- Instant zero-blank-frame cold start directly onto the Counter screen.
 - On-demand tab initialization and automatic background memory cleanup for smoother everyday use.
 - Hardened passphrase-protected backup engine with automatic sensitive buffer clearing.
 

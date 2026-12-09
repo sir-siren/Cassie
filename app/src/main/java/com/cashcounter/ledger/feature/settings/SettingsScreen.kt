@@ -28,8 +28,6 @@ import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.BuildConfig
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
-import com.cashcounter.ledger.core.model.AccentColor
-import com.cashcounter.ledger.core.model.StartupTab
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalBottomBarClearance
@@ -49,9 +47,7 @@ fun SettingsScreen(
     listState: LazyListState,
     showWipeConfirm: Boolean,
     onThemeModeChange: (String) -> Unit,
-    onAccentColorChange: (AccentColor) -> Unit,
     onCompactDensityChange: (Boolean) -> Unit,
-    onStartupTabChange: (StartupTab) -> Unit,
     onShopNameChange: (String) -> Unit,
     onShowCoinsChange: (Boolean) -> Unit,
     onHapticsEnabledChange: (Boolean) -> Unit,
@@ -59,7 +55,6 @@ fun SettingsScreen(
     onConfirmBeforeClearChange: (Boolean) -> Unit,
     onAutoDetectShiftChange: (Boolean) -> Unit,
     onDefaultGstChange: (Int) -> Unit,
-    onToggleHiddenDenomination: (String) -> Unit,
     onWordsLanguageChange: (WordsLanguage) -> Unit,
     onPrivacyScreenChange: (Boolean) -> Unit,
     onAppLockChange: (Boolean) -> Unit,
@@ -137,9 +132,7 @@ fun SettingsScreen(
                 SettingsAppearanceSection(
                     state = state,
                     onThemeModeChange = onThemeModeChange,
-                    onAccentColorChange = onAccentColorChange,
                     onCompactDensityChange = onCompactDensityChange,
-                    onStartupTabChange = onStartupTabChange,
                     onShopNameChange = onShopNameChange,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -156,7 +149,6 @@ fun SettingsScreen(
                     onConfirmBeforeClearChange = onConfirmBeforeClearChange,
                     onAutoDetectShiftChange = onAutoDetectShiftChange,
                     onDefaultGstChange = onDefaultGstChange,
-                    onToggleHiddenDenomination = onToggleHiddenDenomination,
                     onWordsLanguageChange = onWordsLanguageChange,
                     modifier = Modifier
                         .fillMaxWidth()

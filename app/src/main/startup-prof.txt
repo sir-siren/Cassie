@@ -12,8 +12,6 @@ Lcom/cashcounter/ledger/core/designsystem/CaisseIcons;
 Lcom/cashcounter/ledger/navigation/AppDestination;
 Lcom/cashcounter/ledger/navigation/CaisseNavigationBarKt;
 Lcom/cashcounter/ledger/core/model/UserSettings;
-Lcom/cashcounter/ledger/core/model/AccentColor;
-Lcom/cashcounter/ledger/core/model/StartupTab;
 Lcom/cashcounter/ledger/core/model/Currencies;
 Lcom/cashcounter/ledger/feature/counter/CashCounterViewModel;
 Lcom/cashcounter/ledger/feature/counter/CounterRouteKt;

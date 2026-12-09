@@ -137,7 +137,6 @@ fun CounterScreen(
                     onCoinStepSizeChange = onCoinStepSizeChange,
                     drawerName = state.drawerName,
                     templateCount = state.drawerTemplates.size,
-                    hiddenDenomCount = state.hiddenDenomCount,
                     onOpenFloatsSheet = onOpenFloatsSheet,
                     onOpenNoteSplitter = onOpenNoteSplitter,
                     listState = listState,
@@ -223,7 +222,6 @@ fun CounterScreen(
                     onCoinStepSizeChange = onCoinStepSizeChange,
                     drawerName = state.drawerName,
                     templateCount = state.drawerTemplates.size,
-                    hiddenDenomCount = state.hiddenDenomCount,
                     onOpenFloatsSheet = onOpenFloatsSheet,
                     onOpenNoteSplitter = onOpenNoteSplitter,
                     listState = listState,
@@ -385,7 +383,6 @@ private fun DenominationList(
     onCoinStepSizeChange: (Int) -> Unit,
     drawerName: String,
     templateCount: Int,
-    hiddenDenomCount: Int,
     onOpenFloatsSheet: () -> Unit,
     onOpenNoteSplitter: () -> Unit,
     listState: LazyListState,
@@ -491,7 +488,7 @@ private fun DenominationList(
             item(key = "notes_container", contentType = "denomination_container") {
                 DenominationSectionContainer(
                     title = "NOTES",
-                    subtitle = if (hiddenDenomCount > 0) "Filtered" else "Banknotes",
+                    subtitle = "Banknotes",
                     isCoinsSection = false,
                     icon = CaisseIcons.PaymentsFilled,
                     formattedSectionTotal = formattedNotesTotal,

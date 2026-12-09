@@ -3,7 +3,6 @@ package com.cashcounter.ledger.core
 import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.core.designsystem.BatterySaverExpressiveMotion
 import com.cashcounter.ledger.core.designsystem.DefaultExpressiveMotion
-import com.cashcounter.ledger.core.model.AccentColor
 import com.cashcounter.ledger.core.model.CalculationRecord
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
@@ -176,7 +175,6 @@ class HardeningAndFeaturesTest {
         val portable = PortableSettings(
             showCoins = true,
             themeMode = "DARK",
-            accentColor = AccentColor.BLUE,
             hapticsEnabled = true,
             shopName = "Sunrise Mart",
         )
@@ -227,7 +225,7 @@ class HardeningAndFeaturesTest {
         assertEquals(1, bundle.cashCounts.size)
         assertEquals(BigInteger.valueOf(5_100L), bundle.cashCounts.single().grandTotal)
         assertEquals("Counter A", bundle.cashCounts.single().partyName)
-        assertEquals(AccentColor.BLUE, bundle.portableSettings?.accentColor)
+        assertEquals("DARK", bundle.portableSettings?.themeMode)
         assertEquals("Sunrise Mart", bundle.portableSettings?.shopName)
         assertEquals(BigInteger.valueOf(3L), bundle.draftCounts?.get("N200"))
 

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -56,10 +55,6 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedButtonGroup
 import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
-import com.cashcounter.ledger.core.designsystem.accentSpecFor
-import com.cashcounter.ledger.core.model.AccentColor
-import com.cashcounter.ledger.core.model.Currencies
-import com.cashcounter.ledger.core.model.StartupTab
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LedgerCard
@@ -427,16 +422,12 @@ internal fun CaisseBrandAndUpdateCard(
 internal fun SettingsAppearanceSection(
     state: SettingsUiState,
     onThemeModeChange: (String) -> Unit,
-    onAccentColorChange: (AccentColor) -> Unit,
     onCompactDensityChange: (Boolean) -> Unit,
-    onStartupTabChange: (StartupTab) -> Unit,
     onShopNameChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
-    val view = LocalView.current
-    val hapticsEnabled = LocalHapticsEnabled.current
     val focusManager = LocalFocusManager.current
     val shopNameField = rememberCursorSafeTextFieldState(
         externalValue = state.settings.shopName,
@@ -452,7 +443,7 @@ internal fun SettingsAppearanceSection(
         SectionHeader(
             icon = CaisseIcons.Palette,
             title = "Appearance & Shop Header",
-            subtitle = "Theme, accent color, density, startup tab & business title",
+            subtitle = "Theme, row density & business title",
             badgeContainerColor = cs.primaryContainer,
             badgeContentColor = cs.onPrimaryContainer,
         )
@@ -477,72 +468,6 @@ internal fun SettingsAppearanceSection(
 
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = "ACCENT COLOR",
-            style = ExpressiveTheme.typography.labelSmallEmphasized,
-            color = cs.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            AccentColor.entries.forEach { accent ->
-                val selected = state.settings.accentColor == accent
-                val spec = accentSpecFor(accent)
-                Surface(
-                    onClick = {
-                        CaisseHaptics.click(view, hapticsEnabled)
-                        onAccentColorChange(accent)
-                    },
-                    shape = BentoTileShape,
-                    color = if (selected) cs.primaryContainer else cs.surfaceContainerLow,
-                    border = BorderStroke(
-                        width = if (selected) 1.5.dp else 1.dp,
-                        color = if (selected) cs.primary else palette.border,
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 44.dp)
-                        .testTag("settings_accent_${accent.name.lowercase()}"),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = spec.swatchPreview,
-                            modifier = Modifier.size(20.dp),
-                        ) {
-                            if (selected) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Check,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(13.dp),
-                                    )
-                                }
-                            }
-                        }
-                        Text(
-                            text = accent.label,
-                            style = if (selected) {
-                                ExpressiveTheme.typography.labelSmallEmphasized
-                            } else {
-                                MaterialTheme.typography.labelSmall
-                            },
-                            color = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
             text = "ROW DENSITY",
             style = ExpressiveTheme.typography.labelSmallEmphasized,
             color = cs.onSurfaceVariant,
@@ -556,23 +481,6 @@ internal fun SettingsAppearanceSection(
             selectedContainerColor = cs.primaryContainer,
             selectedContentColor = cs.onPrimaryContainer,
             itemTestTag = { if (it) "settings_density_compact" else "settings_density_comfortable" },
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = "DEFAULT STARTUP TAB",
-            style = ExpressiveTheme.typography.labelSmallEmphasized,
-            color = cs.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        ExpressiveConnectedButtonGroup(
-            options = StartupTab.entries,
-            selected = state.settings.defaultStartupTab,
-            labelOf = { it.label },
-            onSelect = onStartupTabChange,
-            selectedContainerColor = cs.primaryContainer,
-            selectedContentColor = cs.onPrimaryContainer,
-            itemTestTag = { "settings_startup_${it.name.lowercase()}" },
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -644,7 +552,6 @@ internal fun SettingsCounterAndCalcSection(
     onConfirmBeforeClearChange: (Boolean) -> Unit,
     onAutoDetectShiftChange: (Boolean) -> Unit,
     onDefaultGstChange: (Int) -> Unit,
-    onToggleHiddenDenomination: (String) -> Unit,
     onWordsLanguageChange: (WordsLanguage) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -661,7 +568,7 @@ internal fun SettingsCounterAndCalcSection(
         SectionHeader(
             icon = CaisseIcons.PaymentsFilled,
             title = "Counter & Calculator",
-            subtitle = "Workflow safety, GST rate, denominations & language",
+            subtitle = "Workflow safety, GST rate & language",
             badgeContainerColor = palette.coinsTotalBg,
             badgeContentColor = palette.coinsTotalFg,
         )
@@ -745,53 +652,6 @@ internal fun SettingsCounterAndCalcSection(
             selectedContentColor = cs.onPrimaryContainer,
             itemTestTag = { "settings_gst_$it" },
         )
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = "VISIBLE DENOMINATIONS (TAP TO HIDE UNUSED)",
-            style = ExpressiveTheme.typography.labelSmallEmphasized,
-            color = cs.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Currencies.INR.denominations.forEach { spec ->
-                val visible = spec.id !in state.settings.hiddenDenominationIds
-                Surface(
-                    onClick = {
-                        CaisseHaptics.tick(view, hapticsEnabled)
-                        onToggleHiddenDenomination(spec.id)
-                    },
-                    shape = ChipShape,
-                    color = if (visible) cs.primaryContainer else cs.surfaceContainerLow,
-                    contentColor = if (visible) cs.onPrimaryContainer else cs.onSurfaceVariant,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (visible) cs.primary.copy(alpha = 0.45f) else palette.border,
-                    ),
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 36.dp)
-                        .testTag("settings_denom_filter_${spec.id}"),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        if (visible) {
-                            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(13.dp))
-                        }
-                        Text(
-                            text = if (spec.isCoin) "₹${spec.label}c" else "₹${spec.label}",
-                            style = ExpressiveTheme.typography.labelSmallEmphasized,
-                        )
-                    }
-                }
-            }
-        }
 
         Spacer(modifier = Modifier.height(12.dp))
         Text(

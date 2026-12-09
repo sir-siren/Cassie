@@ -2,12 +2,10 @@ package com.cashcounter.ledger.domain
 
 import androidx.test.core.app.ApplicationProvider
 import com.cashcounter.ledger.core.datastore.StartupSnapshotCache
-import com.cashcounter.ledger.core.model.AccentColor
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.DrawerTemplate
 import com.cashcounter.ledger.core.model.ShiftTag
-import com.cashcounter.ledger.core.model.StartupTab
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.security.SensitiveBuffer
 import com.cashcounter.ledger.domain.calculator.math.CalculatorEngine
@@ -214,9 +212,7 @@ class CaisseV3EnginesTest {
             cashCounts = listOf(slip),
             calculations = emptyList(),
             portableSettings = PortableSettings(
-                accentColor = AccentColor.PURPLE,
                 compactDensity = true,
-                defaultStartupTab = StartupTab.CALCULATOR,
                 defaultGstPercent = 12,
                 shopName = "Metro Cash",
                 backupReminderDays = 7,
@@ -233,7 +229,7 @@ class CaisseV3EnginesTest {
         assertEquals("Counter 2", bundle.cashCounts.single().drawerName)
         assertEquals(1, bundle.drawerTemplates.size)
         assertEquals("Morning Float", bundle.drawerTemplates.single().name)
-        assertEquals(AccentColor.PURPLE, bundle.portableSettings?.accentColor)
+        assertEquals(true, bundle.portableSettings?.compactDensity)
         assertEquals(12, bundle.portableSettings?.defaultGstPercent)
         assertEquals(7, bundle.portableSettings?.backupReminderDays)
     }
@@ -248,9 +244,7 @@ class CaisseV3EnginesTest {
         val cache = StartupSnapshotCache(context, prefsName = "test_startup_snapshot_${System.nanoTime()}")
         val settings = UserSettings(
             themeMode = "DARK",
-            accentColor = AccentColor.AMBER,
             compactDensity = true,
-            defaultStartupTab = StartupTab.HISTORY,
             shopName = "Corner Store",
             onboardingCompleted = true,
         )
@@ -258,9 +252,7 @@ class CaisseV3EnginesTest {
         val restored = cache.readOrNull()
         assertNotNull(restored)
         assertEquals("DARK", restored?.themeMode)
-        assertEquals(AccentColor.AMBER, restored?.accentColor)
         assertEquals(true, restored?.compactDensity)
-        assertEquals(StartupTab.HISTORY, restored?.defaultStartupTab)
         assertEquals("Corner Store", restored?.shopName)
     }
 }

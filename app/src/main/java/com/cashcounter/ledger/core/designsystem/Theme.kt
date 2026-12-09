@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.cashcounter.ledger.core.model.AccentColor
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 
 val LedgerShapes = Shapes(
@@ -76,7 +75,6 @@ object ExpressiveTheme {
 @Composable
 fun CashLedgerTheme(
     themeMode: String = "SYSTEM",
-    accentColor: AccentColor = AccentColor.EMERALD,
     hapticsEnabled: Boolean = true,
     powerSaveMode: Boolean = false,
     compactDensity: Boolean = false,
@@ -87,12 +85,10 @@ fun CashLedgerTheme(
         "LIGHT" -> false
         else -> isSystemInDarkTheme()
     }
-    val colorScheme = remember(darkTheme, accentColor) {
-        if (darkTheme) buildDarkColorScheme(accentColor) else buildLightColorScheme(accentColor)
+    val colorScheme = remember(darkTheme) {
+        if (darkTheme) buildDarkColorScheme() else buildLightColorScheme()
     }
-    val ledgerPalette = remember(darkTheme, accentColor) {
-        if (darkTheme) buildDarkLedgerPalette(accentColor) else buildLightLedgerPalette(accentColor)
-    }
+    val ledgerPalette = if (darkTheme) DarkLedgerPalette else LightLedgerPalette
     val activeMotion = if (powerSaveMode) BatterySaverExpressiveMotion else DefaultExpressiveMotion
 
     CompositionLocalProvider(

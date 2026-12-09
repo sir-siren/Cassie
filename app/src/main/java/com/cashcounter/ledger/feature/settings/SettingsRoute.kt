@@ -351,14 +351,9 @@ fun SettingsRoute(
         showWipeConfirm = showWipeConfirm,
         showBackupPassphraseDialog = showBackupPassphraseDialog,
         onThemeModeChange = viewModel::setThemeMode,
-        onAccentColorChange = viewModel::setAccentColor,
         onCompactDensityChange = {
             CaisseHaptics.click(view, hapticsEnabled)
             viewModel.setCompactDensity(it)
-        },
-        onStartupTabChange = {
-            CaisseHaptics.click(view, hapticsEnabled)
-            viewModel.setDefaultStartupTab(it)
         },
         onShopNameChange = viewModel::setShopName,
         onShowCoinsChange = {
@@ -385,7 +380,6 @@ fun SettingsRoute(
             CaisseHaptics.click(view, hapticsEnabled)
             viewModel.setDefaultGstPercent(it)
         },
-        onToggleHiddenDenomination = viewModel::toggleHiddenDenomination,
         onWordsLanguageChange = { lang ->
             CaisseHaptics.click(view, hapticsEnabled)
             viewModel.setWordsLanguage(lang)

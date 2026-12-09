@@ -435,7 +435,7 @@ class CaisseUiAndE2eTest {
         waitForCondition { counterVm.uiState.value.coinsTotal == BigInteger.valueOf(200L) }
         assertEquals(BigInteger.ZERO, counterVm.uiState.value.notesTotal)
 
-        // Open Settings -> verify What's New, Accent Color, Row Density, GST Rate & Keep Awake
+        // Open Settings -> verify What's New, Row Density, GST Rate & Keep Awake (and removed controls are absent)
         composeRule.onNodeWithTag("nav_settings").performClick()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         composeRule.waitForIdle()
@@ -443,14 +443,13 @@ class CaisseUiAndE2eTest {
         composeRule.onNodeWithTag("settings_whats_new_button").assertIsDisplayed()
 
         composeRule.onNodeWithTag("settings_list").performScrollToKey("settings_appearance")
-        composeRule.onNodeWithTag("settings_accent_blue").performScrollTo().performClick()
-        waitForCondition {
-            settingsVm.uiState.value.settings.accentColor == com.cashcounter.ledger.core.model.AccentColor.BLUE
-        }
+        assertEquals(0, composeRule.onAllNodesWithText("ACCENT COLOR", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("DEFAULT STARTUP", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("settings_density_compact").performScrollTo().performClick()
         waitForCondition { settingsVm.uiState.value.settings.compactDensity }
 
         composeRule.onNodeWithTag("settings_list").performScrollToKey("settings_counter_calc")
+        assertEquals(0, composeRule.onAllNodesWithText("VISIBLE DENOMINATIONS", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("settings_keep_awake_switch").performScrollTo().performClick()
         waitForCondition { settingsVm.uiState.value.settings.keepScreenAwake }
         composeRule.onNodeWithTag("settings_gst_12").performScrollTo().performClick()

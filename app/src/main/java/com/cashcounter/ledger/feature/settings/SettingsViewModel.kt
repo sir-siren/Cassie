@@ -7,13 +7,11 @@ import androidx.lifecycle.viewModelScope
 import com.cashcounter.ledger.BuildConfig
 import com.cashcounter.ledger.core.common.runSuspendCatching
 import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
-import com.cashcounter.ledger.core.model.AccentColor
 import com.cashcounter.ledger.core.model.CalculationRecord
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CsvExportPayload
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.DrawerTemplate
-import com.cashcounter.ledger.core.model.StartupTab
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.security.SensitiveBuffer
@@ -192,21 +190,9 @@ class SettingsViewModel(
         }
     }
 
-    fun setAccentColor(accent: AccentColor) {
-        viewModelScope.launch(safeHandler) {
-            runSuspendCatching { preferencesRepository.updateSettings { it.copy(accentColor = accent) } }
-        }
-    }
-
     fun setCompactDensity(compact: Boolean) {
         viewModelScope.launch(safeHandler) {
             runSuspendCatching { preferencesRepository.updateSettings { it.copy(compactDensity = compact) } }
-        }
-    }
-
-    fun setDefaultStartupTab(tab: StartupTab) {
-        viewModelScope.launch(safeHandler) {
-            runSuspendCatching { preferencesRepository.updateSettings { it.copy(defaultStartupTab = tab) } }
         }
     }
 
@@ -257,26 +243,6 @@ class SettingsViewModel(
         val valid = if (percent in SUPPORTED_GST_RATES) percent else 18
         viewModelScope.launch(safeHandler) {
             runSuspendCatching { preferencesRepository.updateSettings { it.copy(defaultGstPercent = valid) } }
-        }
-    }
-
-    fun toggleHiddenDenomination(denomId: String) {
-        viewModelScope.launch(safeHandler) {
-            runSuspendCatching {
-                preferencesRepository.updateSettings { current ->
-                    val next = current.hiddenDenominationIds.toMutableSet()
-                    if (denomId in next) {
-                        next.remove(denomId)
-                    } else {
-                        // Never allow hiding every note denomination
-                        val remainingNotes = Currencies.INR.notes.count { it.id != denomId && it.id !in next }
-                        if (remainingNotes >= 1) {
-                            next.add(denomId)
-                        }
-                    }
-                    current.copy(hiddenDenominationIds = next)
-                }
-            }
         }
     }
 
@@ -652,15 +618,12 @@ class SettingsViewModel(
                         showCoins = portable.showCoins,
                         wordsLanguage = portable.wordsLanguage,
                         themeMode = portable.themeMode,
-                        accentColor = portable.accentColor,
                         compactDensity = portable.compactDensity,
-                        defaultStartupTab = portable.defaultStartupTab,
                         hapticsEnabled = portable.hapticsEnabled,
                         keepScreenAwake = portable.keepScreenAwake,
                         confirmBeforeClear = portable.confirmBeforeClear,
                         autoDetectShift = portable.autoDetectShift,
                         defaultGstPercent = portable.defaultGstPercent,
-                        hiddenDenominationIds = portable.hiddenDenominationIds,
                         shopName = portable.shopName,
                         backupReminderDays = portable.backupReminderDays,
                     )

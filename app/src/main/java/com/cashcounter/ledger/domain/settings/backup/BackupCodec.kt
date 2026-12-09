@@ -1,13 +1,11 @@
 package com.cashcounter.ledger.domain.settings.backup
 
 import com.cashcounter.ledger.core.database.EntityMappers
-import com.cashcounter.ledger.core.model.AccentColor
 import com.cashcounter.ledger.core.model.CalculationRecord
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.DrawerTemplate
-import com.cashcounter.ledger.core.model.StartupTab
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.security.SensitiveBuffer
@@ -34,15 +32,12 @@ data class PortableSettings(
     val showCoins: Boolean = true,
     val wordsLanguage: WordsLanguage = WordsLanguage.EN_IN,
     val themeMode: String = "SYSTEM",
-    val accentColor: AccentColor = AccentColor.EMERALD,
     val compactDensity: Boolean = false,
-    val defaultStartupTab: StartupTab = StartupTab.COUNTER,
     val hapticsEnabled: Boolean = true,
     val keepScreenAwake: Boolean = false,
     val confirmBeforeClear: Boolean = true,
     val autoDetectShift: Boolean = true,
     val defaultGstPercent: Int = 18,
-    val hiddenDenominationIds: Set<String> = emptySet(),
     val shopName: String = "",
     val backupReminderDays: Int = 0,
 ) {
@@ -51,15 +46,12 @@ data class PortableSettings(
             showCoins = settings.showCoins,
             wordsLanguage = settings.wordsLanguage,
             themeMode = settings.themeMode,
-            accentColor = settings.accentColor,
             compactDensity = settings.compactDensity,
-            defaultStartupTab = settings.defaultStartupTab,
             hapticsEnabled = settings.hapticsEnabled,
             keepScreenAwake = settings.keepScreenAwake,
             confirmBeforeClear = settings.confirmBeforeClear,
             autoDetectShift = settings.autoDetectShift,
             defaultGstPercent = settings.defaultGstPercent,
-            hiddenDenominationIds = settings.hiddenDenominationIds,
             shopName = settings.shopName,
             backupReminderDays = settings.backupReminderDays,
         )
@@ -483,23 +475,18 @@ object BackupCodec {
             } else {
                 "SYSTEM"
             }
-            val hiddenArray = JSONArray()
-            portableSettings.hiddenDenominationIds.sorted().forEach { hiddenArray.put(it) }
             payloadObj.put(
                 "settings",
                 JSONObject()
                     .put("showCoins", portableSettings.showCoins)
                     .put("wordsLanguage", portableSettings.wordsLanguage.name)
                     .put("themeMode", normalizedTheme)
-                    .put("accentColor", portableSettings.accentColor.name)
                     .put("compactDensity", portableSettings.compactDensity)
-                    .put("defaultStartupTab", portableSettings.defaultStartupTab.name)
                     .put("hapticsEnabled", portableSettings.hapticsEnabled)
                     .put("keepScreenAwake", portableSettings.keepScreenAwake)
                     .put("confirmBeforeClear", portableSettings.confirmBeforeClear)
                     .put("autoDetectShift", portableSettings.autoDetectShift)
                     .put("defaultGstPercent", portableSettings.defaultGstPercent)
-                    .put("hiddenDenominationIds", hiddenArray)
                     .put("shopName", portableSettings.shopName.take(60))
                     .put("backupReminderDays", portableSettings.backupReminderDays),
             )
@@ -635,33 +622,20 @@ object BackupCodec {
             val lang = runCatching { WordsLanguage.valueOf(rawLang) }.getOrDefault(WordsLanguage.EN_IN)
             val rawTheme = s.optString("themeMode", "SYSTEM")
             val theme = if (rawTheme in VALID_THEME_MODES) rawTheme else "SYSTEM"
-            val accent = AccentColor.fromNameOrDefault(s.optString("accentColor", AccentColor.EMERALD.name))
-            val startupTab = StartupTab.fromNameOrDefault(s.optString("defaultStartupTab", StartupTab.COUNTER.name))
             val rawGst = s.optInt("defaultGstPercent", 18)
             val gst = if (rawGst in UserSettings.SUPPORTED_GST_RATES) rawGst else 18
             val rawReminder = s.optInt("backupReminderDays", 0)
             val reminder = if (rawReminder in UserSettings.SUPPORTED_REMINDER_DAYS) rawReminder else 0
-            val hiddenIds = LinkedHashSet<String>()
-            val hiddenArr = s.optJSONArray("hiddenDenominationIds")
-            if (hiddenArr != null) {
-                for (j in 0 until hiddenArr.length()) {
-                    val id = Currencies.resolveDenominationId(hiddenArr.optString(j, ""))
-                    if (id != null) hiddenIds.add(id)
-                }
-            }
             PortableSettings(
                 showCoins = s.optBoolean("showCoins", true),
                 wordsLanguage = lang,
                 themeMode = theme,
-                accentColor = accent,
                 compactDensity = s.optBoolean("compactDensity", false),
-                defaultStartupTab = startupTab,
                 hapticsEnabled = s.optBoolean("hapticsEnabled", true),
                 keepScreenAwake = s.optBoolean("keepScreenAwake", false),
                 confirmBeforeClear = s.optBoolean("confirmBeforeClear", true),
                 autoDetectShift = s.optBoolean("autoDetectShift", true),
                 defaultGstPercent = gst,
-                hiddenDenominationIds = hiddenIds,
                 shopName = sanitizeSingleLine(s.optString("shopName", ""), 60),
                 backupReminderDays = reminder,
             )

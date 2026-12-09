@@ -47,7 +47,6 @@ data class CashCounterUiState(
     val settings: UserSettings = UserSettings(),
     val noteRows: List<DenominationRowState> = defaultNoteRows(),
     val coinRows: List<DenominationRowState> = defaultCoinRows(),
-    val hiddenDenomCount: Int = 0,
     val flowType: CashFlowType = CashFlowType.CASH_IN,
     val shiftTag: ShiftTag = ShiftTag.NONE,
     val drawerName: String = CashCountRecord.DEFAULT_DRAWER_NAME,

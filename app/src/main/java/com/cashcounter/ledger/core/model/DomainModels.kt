@@ -88,29 +88,6 @@ enum class WordsLanguage(val displayName: String, val shortLabel: String) {
     val usesIndianGrouping: Boolean get() = this != EN_INTL
 }
 
-enum class AccentColor(val label: String) {
-    EMERALD("Emerald"),
-    BLUE("Blue"),
-    AMBER("Amber"),
-    PURPLE("Purple");
-
-    companion object {
-        fun fromNameOrDefault(raw: String?): AccentColor =
-            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: EMERALD
-    }
-}
-
-enum class StartupTab(val label: String) {
-    COUNTER("Counter"),
-    CALCULATOR("Calculator"),
-    HISTORY("History");
-
-    companion object {
-        fun fromNameOrDefault(raw: String?): StartupTab =
-            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: COUNTER
-    }
-}
-
 enum class CashFlowType(val label: String) {
     CASH_IN("Cash In"),
     CASH_OUT("Cash Out"),
@@ -207,15 +184,12 @@ data class UserSettings(
     val showCoins: Boolean = true,
     val wordsLanguage: WordsLanguage = WordsLanguage.EN_IN,
     val themeMode: String = "SYSTEM",
-    val accentColor: AccentColor = AccentColor.EMERALD,
     val compactDensity: Boolean = false,
-    val defaultStartupTab: StartupTab = StartupTab.COUNTER,
     val hapticsEnabled: Boolean = true,
     val keepScreenAwake: Boolean = false,
     val confirmBeforeClear: Boolean = true,
     val autoDetectShift: Boolean = true,
     val defaultGstPercent: Int = 18,
-    val hiddenDenominationIds: Set<String> = emptySet(),
     val shopName: String = "",
     val backupReminderDays: Int = 0,
     val lastBackupTimestampMillis: Long = 0L,

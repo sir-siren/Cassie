@@ -235,7 +235,6 @@ class MainActivity : FragmentActivity() {
             CompositionLocalProvider(LocalExternalPickerGuard provides markExternalPickerLaunch) {
                 CashLedgerTheme(
                     themeMode = effectiveSettings.themeMode,
-                    accentColor = effectiveSettings.accentColor,
                     compactDensity = effectiveSettings.compactDensity,
                     hapticsEnabled = effectiveSettings.hapticsEnabled,
                     powerSaveMode = isPowerSaveMode,

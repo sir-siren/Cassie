@@ -11,9 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.cashcounter.ledger.core.database.EntityMappers
-import com.cashcounter.ledger.core.model.AccentColor
 import com.cashcounter.ledger.core.model.DraftSnapshot
-import com.cashcounter.ledger.core.model.StartupTab
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.security.CryptoVault
@@ -46,15 +44,12 @@ class PreferencesStore(
         val SHOW_COINS = booleanPreferencesKey("show_coins")
         val WORDS_LANGUAGE = stringPreferencesKey("words_language")
         val THEME_MODE = stringPreferencesKey("theme_mode")
-        val ACCENT_COLOR = stringPreferencesKey("accent_color")
         val COMPACT_DENSITY = booleanPreferencesKey("compact_density")
-        val DEFAULT_STARTUP_TAB = stringPreferencesKey("default_startup_tab")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val KEEP_SCREEN_AWAKE = booleanPreferencesKey("keep_screen_awake")
         val CONFIRM_BEFORE_CLEAR = booleanPreferencesKey("confirm_before_clear")
         val AUTO_DETECT_SHIFT = booleanPreferencesKey("auto_detect_shift")
         val DEFAULT_GST_PERCENT = intPreferencesKey("default_gst_percent")
-        val HIDDEN_DENOMINATIONS = stringPreferencesKey("hidden_denominations")
         val SHOP_NAME = stringPreferencesKey("shop_name")
         val BACKUP_REMINDER_DAYS = intPreferencesKey("backup_reminder_days")
         val LAST_BACKUP_TIMESTAMP = longPreferencesKey("last_backup_timestamp")
@@ -111,9 +106,7 @@ class PreferencesStore(
             prefs[Keys.SHOW_COINS] = updated.showCoins
             prefs[Keys.WORDS_LANGUAGE] = updated.wordsLanguage.name
             prefs[Keys.THEME_MODE] = updated.themeMode
-            prefs[Keys.ACCENT_COLOR] = updated.accentColor.name
             prefs[Keys.COMPACT_DENSITY] = updated.compactDensity
-            prefs[Keys.DEFAULT_STARTUP_TAB] = updated.defaultStartupTab.name
             prefs[Keys.HAPTICS_ENABLED] = updated.hapticsEnabled
             prefs[Keys.KEEP_SCREEN_AWAKE] = updated.keepScreenAwake
             prefs[Keys.CONFIRM_BEFORE_CLEAR] = updated.confirmBeforeClear
@@ -123,7 +116,6 @@ class PreferencesStore(
             } else {
                 18
             }
-            prefs[Keys.HIDDEN_DENOMINATIONS] = updated.hiddenDenominationIds.sorted().joinToString(",")
             prefs[Keys.SHOP_NAME] = updated.shopName.trim().take(60)
             prefs[Keys.BACKUP_REMINDER_DAYS] = if (updated.backupReminderDays in UserSettings.SUPPORTED_REMINDER_DAYS) {
                 updated.backupReminderDays
@@ -139,12 +131,6 @@ class PreferencesStore(
     }
 
     private fun Preferences.toUserSettings(): UserSettings {
-        val rawHidden = this[Keys.HIDDEN_DENOMINATIONS].orEmpty()
-        val hiddenSet = if (rawHidden.isBlank()) {
-            emptySet()
-        } else {
-            rawHidden.split(',').mapNotNull { it.trim().takeIf(String::isNotEmpty) }.toSet()
-        }
         val gst = this[Keys.DEFAULT_GST_PERCENT] ?: 18
         val reminder = this[Keys.BACKUP_REMINDER_DAYS] ?: 0
         return UserSettings(
@@ -153,15 +139,12 @@ class PreferencesStore(
                 WordsLanguage.valueOf(this[Keys.WORDS_LANGUAGE] ?: WordsLanguage.EN_IN.name)
             }.getOrDefault(WordsLanguage.EN_IN),
             themeMode = this[Keys.THEME_MODE] ?: "SYSTEM",
-            accentColor = AccentColor.fromNameOrDefault(this[Keys.ACCENT_COLOR]),
             compactDensity = this[Keys.COMPACT_DENSITY] ?: false,
-            defaultStartupTab = StartupTab.fromNameOrDefault(this[Keys.DEFAULT_STARTUP_TAB]),
             hapticsEnabled = this[Keys.HAPTICS_ENABLED] ?: true,
             keepScreenAwake = this[Keys.KEEP_SCREEN_AWAKE] ?: false,
             confirmBeforeClear = this[Keys.CONFIRM_BEFORE_CLEAR] ?: true,
             autoDetectShift = this[Keys.AUTO_DETECT_SHIFT] ?: true,
             defaultGstPercent = if (gst in UserSettings.SUPPORTED_GST_RATES) gst else 18,
-            hiddenDenominationIds = hiddenSet,
             shopName = this[Keys.SHOP_NAME].orEmpty(),
             backupReminderDays = if (reminder in UserSettings.SUPPORTED_REMINDER_DAYS) reminder else 0,
             lastBackupTimestampMillis = (this[Keys.LAST_BACKUP_TIMESTAMP] ?: 0L).coerceAtLeast(0L),

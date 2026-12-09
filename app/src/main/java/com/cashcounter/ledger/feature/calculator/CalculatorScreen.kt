@@ -1,6 +1,7 @@
 package com.cashcounter.ledger.feature.calculator
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,12 +58,17 @@ import com.cashcounter.ledger.core.ui.LedgerCard
 import com.cashcounter.ledger.core.ui.LocalBottomBarClearance
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.WindowSizeTier
+import java.math.BigDecimal
 
-private val ReadoutDeckShape = RoundedCornerShape(8.dp)
-private val TapeCardShape = RoundedCornerShape(8.dp)
-private val TopSheetShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-private val ActionButtonShape = RoundedCornerShape(8.dp)
-private val ChipShape4 = RoundedCornerShape(4.dp)
+private val LightReadoutDeckShape = RoundedCornerShape(20.dp)
+private val DarkReadoutDeckShape = RoundedCornerShape(12.dp)
+private val TapeCardShape = RoundedCornerShape(14.dp)
+private val TopSheetShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+private val LightActionButtonShape = RoundedCornerShape(12.dp)
+private val DarkActionButtonShape = RoundedCornerShape(8.dp)
+private val LightQuickChipShape = RoundedCornerShape(10.dp)
+private val DarkQuickChipShape = RoundedCornerShape(8.dp)
+private val ChipShape4 = RoundedCornerShape(6.dp)
 
 @Composable
 fun CalculatorScreen(
@@ -98,20 +104,34 @@ fun CalculatorScreen(
     val hapticsEnabled = LocalHapticsEnabled.current
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
+    val calc = palette.calc
+    val isLight = !palette.isDark
     val gstRate = state.settings.defaultGstPercent
+    val hasValue = state.numericValue != null && state.errorText == null
+    val hasNonZeroValue = hasValue && state.numericValue?.compareTo(BigDecimal.ZERO) != 0
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(calc.screenBg),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(
+                    horizontal = if (isLight) 14.dp else 10.dp,
+                    vertical = if (isLight) 8.dp else 6.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 text = "Calculator",
-                style = ExpressiveTheme.typography.editorialHeadline,
-                color = cs.onBackground,
+                style = ExpressiveTheme.typography.editorialHeadline.copy(
+                    fontSize = if (isLight) 28.sp else 26.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                ),
+                color = calc.inkPrimary,
             )
             if (!windowTier.isDualPane) {
                 Surface(
@@ -119,34 +139,48 @@ fun CalculatorScreen(
                         CaisseHaptics.click(view, hapticsEnabled)
                         onOpenTape()
                     },
-                    shape = ActionButtonShape,
-                    color = if (state.history.isNotEmpty()) cs.secondaryContainer else cs.surfaceContainerLowest,
-                    contentColor = if (state.history.isNotEmpty()) cs.onSecondaryContainer else cs.onSurfaceVariant,
+                    shape = if (isLight) LightActionButtonShape else DarkActionButtonShape,
+                    color = if (isLight) {
+                        calc.cardBg
+                    } else if (state.history.isNotEmpty()) {
+                        cs.secondaryContainer
+                    } else {
+                        cs.surfaceContainerLowest
+                    },
+                    contentColor = if (isLight) {
+                        calc.inkPrimary
+                    } else if (state.history.isNotEmpty()) {
+                        cs.onSecondaryContainer
+                    } else {
+                        cs.onSurfaceVariant
+                    },
                     border = BorderStroke(
                         width = 1.dp,
-                        color = if (state.history.isNotEmpty()) {
+                        color = if (isLight) {
+                            calc.cardBorder
+                        } else if (state.history.isNotEmpty()) {
                             cs.secondary.copy(alpha = 0.28f)
                         } else {
                             palette.border
                         },
                     ),
                     modifier = Modifier
-                        .defaultMinSize(minHeight = 40.dp)
+                        .defaultMinSize(minHeight = 42.dp)
                         .testTag("calc_tape_button"),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         Icon(
                             imageVector = CaisseIcons.History,
                             contentDescription = "Open calculation tape",
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                         Text(
                             text = if (state.history.isNotEmpty()) "Tape (${state.history.size})" else "Tape",
-                            style = ExpressiveTheme.typography.labelMediumEmphasized,
+                            style = ExpressiveTheme.typography.labelLargeEmphasized,
                             maxLines = 1,
                         )
                     }
@@ -158,31 +192,31 @@ fun CalculatorScreen(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Column(
                     modifier = Modifier
                         .weight(1.15f)
                         .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     CalculatorReadoutDeck(
                         state = state,
                         onCopy = onCopyResult,
                         onApplyToTarget = onApplyToTarget,
-                        onOpenSplitter = onOpenSplitter,
                     )
                     CalculatorQuickActionsRow(
-                        hasValue = state.numericValue != null && state.errorText == null,
+                        hasNonZeroValue = hasNonZeroValue,
                         defaultGstRate = gstRate,
+                        onClearAll = onClearAll,
+                        onResetCounts = onResetCounts,
                         onQuickGst = onQuickGst,
+                        onQuickRound = onQuickRound,
+                        onOpenSplitter = onOpenSplitter,
                         onReverseGst = onReverseGst,
                         onQuickDiscount = onQuickDiscount,
                         onOpenMargin = onOpenMargin,
-                        onQuickRound = onQuickRound,
-                        onResetCounts = onResetCounts,
-                        onClearAll = onClearAll,
                     )
                     CalculatorKeypad(
                         onDigit = onDigit,
@@ -200,6 +234,8 @@ fun CalculatorScreen(
                         .weight(0.85f)
                         .fillMaxHeight(),
                     shape = TapeCardShape,
+                    containerColor = if (isLight) calc.cardBg else cs.surfaceContainerLow,
+                    borderColor = if (isLight) calc.cardBorder else palette.border,
                     contentPadding = 12.dp,
                 ) {
                     CalculationTapeContent(
@@ -216,25 +252,30 @@ fun CalculatorScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = bottomClearance + 6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(
+                        start = if (isLight) 14.dp else 8.dp,
+                        end = if (isLight) 14.dp else 8.dp,
+                        top = 2.dp,
+                        bottom = bottomClearance + 10.dp,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(if (isLight) 10.dp else 8.dp),
             ) {
                 CalculatorReadoutDeck(
                     state = state,
                     onCopy = onCopyResult,
                     onApplyToTarget = onApplyToTarget,
-                    onOpenSplitter = onOpenSplitter,
                 )
                 CalculatorQuickActionsRow(
-                    hasValue = state.numericValue != null && state.errorText == null,
+                    hasNonZeroValue = hasNonZeroValue,
                     defaultGstRate = gstRate,
+                    onClearAll = onClearAll,
+                    onResetCounts = onResetCounts,
                     onQuickGst = onQuickGst,
+                    onQuickRound = onQuickRound,
+                    onOpenSplitter = onOpenSplitter,
                     onReverseGst = onReverseGst,
                     onQuickDiscount = onQuickDiscount,
                     onOpenMargin = onOpenMargin,
-                    onQuickRound = onQuickRound,
-                    onResetCounts = onResetCounts,
-                    onClearAll = onClearAll,
                 )
                 CalculatorKeypad(
                     onDigit = onDigit,
@@ -267,10 +308,10 @@ private fun CalculatorReadoutDeck(
     state: CalculatorUiState,
     onCopy: () -> Unit,
     onApplyToTarget: () -> Unit,
-    onOpenSplitter: () -> Unit,
 ) {
-    val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
+    val calc = palette.calc
+    val isLight = !palette.isDark
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val scrollState = rememberScrollState()
@@ -280,22 +321,25 @@ private fun CalculatorReadoutDeck(
 
     val dynamicFontSize = when {
         state.displayResult.length > 18 -> 26.sp
-        state.displayResult.length > 12 -> 34.sp
-        else -> 44.sp
+        state.displayResult.length > 12 -> 36.sp
+        else -> if (isLight) 52.sp else 46.sp
     }
     val hasValue = state.numericValue != null && state.errorText == null
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = ReadoutDeckShape,
-        color = palette.heroCardBg,
-        border = BorderStroke(1.dp, if (palette.isDark) palette.border else cs.primary.copy(alpha = 0.18f)),
-        shadowElevation = if (palette.isDark) 0.dp else ExpressiveTheme.elevation.level1,
+        shape = if (isLight) LightReadoutDeckShape else DarkReadoutDeckShape,
+        color = calc.cardBg,
+        border = BorderStroke(1.dp, calc.cardBorder),
+        shadowElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(
+                    horizontal = if (isLight) 16.dp else 12.dp,
+                    vertical = if (isLight) 14.dp else 10.dp,
+                ),
         ) {
             Box(
                 modifier = Modifier
@@ -307,7 +351,7 @@ private fun CalculatorReadoutDeck(
                     Text(
                         text = state.lastEvaluatedExpression,
                         style = ExpressiveTheme.typography.numericBody,
-                        color = palette.heroCardFg.copy(alpha = 0.72f),
+                        color = calc.inkMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -325,8 +369,9 @@ private fun CalculatorReadoutDeck(
                     style = ExpressiveTheme.typography.numericDisplay.copy(
                         fontSize = dynamicFontSize,
                         lineHeight = (dynamicFontSize.value + 6f).sp,
+                        fontWeight = if (isLight) FontWeight.Bold else FontWeight.ExtraBold,
                     ),
-                    color = if (state.errorText != null) palette.debit else palette.heroAmountColor,
+                    color = if (state.errorText != null) palette.debit else calc.inkPrimary,
                     textAlign = TextAlign.End,
                     maxLines = 1,
                     modifier = Modifier.testTag("calc_display_text"),
@@ -336,14 +381,14 @@ private fun CalculatorReadoutDeck(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(22.dp),
+                    .height(24.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 if (state.livePreview.isNotEmpty()) {
                     Text(
                         text = state.livePreview,
                         style = ExpressiveTheme.typography.numericHeadline.copy(fontSize = 18.sp),
-                        color = palette.heroCardFg.copy(alpha = 0.84f),
+                        color = calc.inkMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("calc_live_preview"),
@@ -351,61 +396,50 @@ private fun CalculatorReadoutDeck(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = palette.heroCardFg.copy(alpha = if (palette.isDark) 0.12f else 0.10f),
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+            if (!isLight) {
+                Spacer(modifier = Modifier.height(6.dp))
+                HorizontalDivider(
+                    thickness = 1.dp,
+                    color = palette.heroCardFg.copy(alpha = 0.12f),
+                )
+            }
+            Spacer(modifier = Modifier.height(if (isLight) 10.dp else 8.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ReadoutActionButton(
                     icon = CaisseIcons.Flag,
                     label = "Set Target",
                     enabled = hasValue,
-                    containerColor = palette.heroBadgeBg,
-                    contentColor = palette.heroBadgeFg,
-                    border = if (palette.isDark) BorderStroke(1.dp, palette.strongBorder) else null,
+                    containerColor = calc.limeFill,
+                    contentColor = calc.limeContent,
+                    border = BorderStroke(1.dp, calc.limeBorder),
+                    shape = if (isLight) LightActionButtonShape else DarkActionButtonShape,
                     onClick = {
                         CaisseHaptics.click(view, hapticsEnabled)
                         onApplyToTarget()
                     },
                     modifier = Modifier
-                        .weight(1.1f)
+                        .weight(1.42f)
                         .testTag("calc_send_to_counter_button"),
-                )
-                ReadoutActionButton(
-                    icon = CaisseIcons.CallSplit,
-                    label = "Split",
-                    enabled = hasValue,
-                    containerColor = palette.heroPillBg,
-                    contentColor = palette.heroPillFg,
-                    border = BorderStroke(1.dp, palette.border),
-                    onClick = {
-                        CaisseHaptics.click(view, hapticsEnabled)
-                        onOpenSplitter()
-                    },
-                    modifier = Modifier
-                        .weight(0.85f)
-                        .testTag("calc_split_notes_button"),
                 )
                 ReadoutActionButton(
                     icon = CaisseIcons.ContentCopy,
                     label = "Copy",
                     enabled = hasValue,
-                    containerColor = palette.heroPillBg,
-                    contentColor = palette.heroPillFg,
-                    border = BorderStroke(1.dp, palette.border),
+                    containerColor = if (isLight) calc.cardBg else palette.heroPillBg,
+                    contentColor = if (isLight) calc.inkPrimary else palette.heroPillFg,
+                    border = BorderStroke(1.dp, if (isLight) calc.cardBorder else palette.border),
+                    shape = if (isLight) LightActionButtonShape else DarkActionButtonShape,
                     onClick = {
                         CaisseHaptics.click(view, hapticsEnabled)
                         onCopy()
                     },
                     modifier = Modifier
-                        .weight(0.85f)
+                        .weight(1f)
                         .testTag("calc_copy_button"),
                 )
             }
@@ -421,29 +455,32 @@ private fun ReadoutActionButton(
     containerColor: Color,
     contentColor: Color,
     border: BorderStroke?,
+    shape: RoundedCornerShape,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = ExpressiveTheme.palette
+    val calc = palette.calc
+    val isLight = !palette.isDark
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = ActionButtonShape,
-        color = if (enabled) containerColor else palette.heroCardFg.copy(alpha = 0.08f),
-        contentColor = if (enabled) contentColor else palette.heroCardFg.copy(alpha = 0.40f),
-        border = if (enabled) border else null,
-        modifier = modifier.height(38.dp),
+        shape = shape,
+        color = if (enabled) containerColor else if (isLight) calc.cardBg else palette.heroCardFg.copy(alpha = 0.08f),
+        contentColor = if (enabled) contentColor else calc.chipDisabledContent,
+        border = if (enabled) border else BorderStroke(1.dp, calc.chipDisabledBorder),
+        modifier = modifier.height(if (isLight) 44.dp else 40.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
-            Spacer(modifier = Modifier.width(5.dp))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(7.dp))
             Text(
                 text = label,
-                style = ExpressiveTheme.typography.labelMediumEmphasized,
+                style = ExpressiveTheme.typography.labelLargeEmphasized.copy(fontSize = 14.sp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -452,23 +489,32 @@ private fun ReadoutActionButton(
 }
 
 /**
- * Horizontally scrollable retail business toolbar right above the keypad:
- * +X% GST, −GST (Reverse), −10% Disc, Margin, Round ₹, Reset Counter, Clear.
+ * Tactile quick-action toolbar right above the keypad.
+ * First 4 visible chips match the clean retail silhouette (Clear, Reset, +X% GST, Round),
+ * followed seamlessly on horizontal scroll by Split, −X% GST, −10%, and Margin.
  */
 @Composable
 private fun CalculatorQuickActionsRow(
-    hasValue: Boolean,
+    hasNonZeroValue: Boolean,
     defaultGstRate: Int,
+    onClearAll: () -> Unit,
+    onResetCounts: () -> Unit,
     onQuickGst: () -> Unit,
+    onQuickRound: () -> Unit,
+    onOpenSplitter: () -> Unit,
     onReverseGst: () -> Unit,
     onQuickDiscount: () -> Unit,
     onOpenMargin: () -> Unit,
-    onQuickRound: () -> Unit,
-    onResetCounts: () -> Unit,
-    onClearAll: () -> Unit,
 ) {
-    val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
+    val calc = palette.calc
+    val isLight = !palette.isDark
+    val cs = MaterialTheme.colorScheme
+
+    val neutralFill = if (isLight) calc.cardBg else cs.surfaceContainerHigh
+    val neutralInk = if (isLight) calc.inkPrimary else cs.onSurface
+    val neutralBorder = BorderStroke(1.dp, if (isLight) calc.cardBorder else palette.border)
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -478,23 +524,65 @@ private fun CalculatorQuickActionsRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         QuickActionTile(
+            icon = CaisseIcons.ClearAll,
+            label = "Clear",
+            containerColor = calc.pinkFill,
+            contentColor = calc.pinkContent,
+            border = BorderStroke(1.dp, calc.pinkBorder),
+            hapticStyle = HapticStyle.HEAVY_CLEAR,
+            onClick = onClearAll,
+            modifier = Modifier.testTag("calc_quick_clear_all"),
+        )
+        QuickActionTile(
+            icon = CaisseIcons.RestartAlt,
+            label = "Reset",
+            containerColor = neutralFill,
+            contentColor = neutralInk,
+            border = neutralBorder,
+            hapticStyle = HapticStyle.HEAVY_CLEAR,
+            onClick = onResetCounts,
+            modifier = Modifier.testTag("calc_quick_reset_counts"),
+        )
+        QuickActionTile(
             icon = CaisseIcons.Percent,
             label = "+$defaultGstRate% GST",
-            enabled = hasValue,
-            containerColor = cs.primaryContainer,
-            contentColor = cs.onPrimaryContainer,
-            border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.24f)),
+            enabled = hasNonZeroValue,
+            containerColor = if (isLight) neutralFill else cs.primaryContainer,
+            contentColor = if (isLight) neutralInk else cs.onPrimaryContainer,
+            border = if (isLight) neutralBorder else BorderStroke(1.dp, cs.primary.copy(alpha = 0.28f)),
             hapticStyle = HapticStyle.CONFIRM,
             onClick = onQuickGst,
             modifier = Modifier.testTag("calc_quick_gst"),
         )
         QuickActionTile(
+            icon = CaisseIcons.AutoFixHigh,
+            label = "Round",
+            enabled = hasNonZeroValue,
+            containerColor = neutralFill,
+            contentColor = neutralInk,
+            border = neutralBorder,
+            hapticStyle = HapticStyle.CLICK,
+            onClick = onQuickRound,
+            modifier = Modifier.testTag("calc_quick_round"),
+        )
+        QuickActionTile(
+            icon = CaisseIcons.CallSplit,
+            label = "Split",
+            enabled = hasNonZeroValue,
+            containerColor = neutralFill,
+            contentColor = neutralInk,
+            border = neutralBorder,
+            hapticStyle = HapticStyle.CLICK,
+            onClick = onOpenSplitter,
+            modifier = Modifier.testTag("calc_split_notes_button"),
+        )
+        QuickActionTile(
             icon = CaisseIcons.TrendingDown,
             label = "−$defaultGstRate% GST",
-            enabled = hasValue,
-            containerColor = cs.secondaryContainer,
-            contentColor = cs.onSecondaryContainer,
-            border = BorderStroke(1.dp, palette.border),
+            enabled = hasNonZeroValue,
+            containerColor = neutralFill,
+            contentColor = neutralInk,
+            border = neutralBorder,
             hapticStyle = HapticStyle.CONFIRM,
             onClick = onReverseGst,
             modifier = Modifier.testTag("calc_quick_reverse_gst"),
@@ -502,10 +590,10 @@ private fun CalculatorQuickActionsRow(
         QuickActionTile(
             icon = CaisseIcons.Percent,
             label = "−10%",
-            enabled = hasValue,
-            containerColor = cs.tertiaryContainer,
-            contentColor = cs.onTertiaryContainer,
-            border = BorderStroke(1.dp, palette.border),
+            enabled = hasNonZeroValue,
+            containerColor = neutralFill,
+            contentColor = neutralInk,
+            border = neutralBorder,
             hapticStyle = HapticStyle.CLICK,
             onClick = onQuickDiscount,
             modifier = Modifier.testTag("calc_quick_discount"),
@@ -514,43 +602,12 @@ private fun CalculatorQuickActionsRow(
             icon = CaisseIcons.TrendingUp,
             label = "Margin",
             enabled = true,
-            containerColor = cs.surfaceContainerHigh,
-            contentColor = cs.onSurface,
-            border = BorderStroke(1.dp, palette.border),
+            containerColor = neutralFill,
+            contentColor = neutralInk,
+            border = neutralBorder,
             hapticStyle = HapticStyle.TICK,
             onClick = onOpenMargin,
             modifier = Modifier.testTag("calc_quick_margin"),
-        )
-        QuickActionTile(
-            icon = CaisseIcons.AutoFixHigh,
-            label = "Round ₹",
-            enabled = hasValue,
-            containerColor = cs.surfaceContainerHigh,
-            contentColor = cs.onSurface,
-            border = BorderStroke(1.dp, palette.border),
-            hapticStyle = HapticStyle.CLICK,
-            onClick = onQuickRound,
-            modifier = Modifier.testTag("calc_quick_round"),
-        )
-        QuickActionTile(
-            icon = CaisseIcons.RestartAlt,
-            label = "Reset Till",
-            containerColor = cs.secondaryContainer,
-            contentColor = cs.onSecondaryContainer,
-            border = BorderStroke(1.dp, palette.border),
-            hapticStyle = HapticStyle.HEAVY_CLEAR,
-            onClick = onResetCounts,
-            modifier = Modifier.testTag("calc_quick_reset_counts"),
-        )
-        QuickActionTile(
-            icon = CaisseIcons.ClearAll,
-            label = "Clear",
-            containerColor = palette.debitContainer,
-            contentColor = palette.onDebitContainer,
-            border = BorderStroke(1.dp, palette.debit.copy(alpha = 0.25f)),
-            hapticStyle = HapticStyle.HEAVY_CLEAR,
-            onClick = onClearAll,
-            modifier = Modifier.testTag("calc_quick_clear_all"),
         )
     }
 }
@@ -569,6 +626,9 @@ private fun QuickActionTile(
 ) {
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
+    val palette = ExpressiveTheme.palette
+    val calc = palette.calc
+    val isLight = !palette.isDark
     val cs = MaterialTheme.colorScheme
     Surface(
         onClick = {
@@ -584,14 +644,14 @@ private fun QuickActionTile(
             onClick()
         },
         enabled = enabled,
-        shape = ActionButtonShape,
-        color = if (enabled) containerColor else cs.surfaceContainerHigh,
-        contentColor = if (enabled) contentColor else cs.onSurfaceVariant.copy(alpha = 0.45f),
-        border = if (enabled) border else BorderStroke(1.dp, ExpressiveTheme.palette.border.copy(alpha = 0.5f)),
+        shape = if (isLight) LightQuickChipShape else DarkQuickChipShape,
+        color = if (enabled) containerColor else if (isLight) calc.cardBg else cs.surfaceContainerHigh,
+        contentColor = if (enabled) contentColor else calc.chipDisabledContent,
+        border = if (enabled) border else BorderStroke(1.dp, calc.chipDisabledBorder),
         modifier = modifier.height(40.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp),
+            modifier = Modifier.padding(horizontal = if (isLight) 9.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -599,7 +659,10 @@ private fun QuickActionTile(
             Spacer(modifier = Modifier.width(5.dp))
             Text(
                 text = label,
-                style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 11.5.sp),
+                style = ExpressiveTheme.typography.labelMediumEmphasized.copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
@@ -619,86 +682,165 @@ private fun CalculatorKeypad(
     onEquals: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
-    val digitBg = if (palette.isDark) cs.surfaceContainerHigh else cs.surfaceContainerLowest
-    val digitBorder = BorderStroke(1.dp, palette.border)
-    val digitFg = cs.onSurface
+    val calc = palette.calc
+    val isLight = !palette.isDark
 
-    val fnBg = cs.secondaryContainer
-    val fnFg = cs.onSecondaryContainer
-    val fnBorder = BorderStroke(1.dp, if (palette.isDark) palette.strongBorder else cs.secondary.copy(alpha = 0.35f))
+    val keyRestingRadius = if (isLight) 16.dp else 10.dp
+    val keyPressedRadius = if (isLight) 10.dp else 6.dp
+    val keyGap = 8.dp
 
-    val opBg = cs.tertiaryContainer
-    val opFg = cs.onTertiaryContainer
-    val opBorder = BorderStroke(1.dp, if (palette.isDark) palette.strongBorder else cs.tertiary.copy(alpha = 0.38f))
+    val digitBg = calc.digitFill
+    val digitFg = calc.digitContent
+    val digitBorder = BorderStroke(1.dp, calc.digitBorder)
 
-    val eqBg = cs.primary
-    val eqFg = cs.onPrimary
+    val opBg = calc.limeFill
+    val opFg = calc.limeContent
+    val opBorder = BorderStroke(1.dp, calc.limeBorder)
 
-    val clearBg = palette.debitContainer
-    val clearFg = palette.onDebitContainer
-    val clearBorder = BorderStroke(1.dp, palette.debit.copy(alpha = 0.48f))
+    val clearBg = calc.pinkFill
+    val clearFg = calc.pinkContent
+    val clearBorder = BorderStroke(1.dp, calc.pinkBorder)
+
+    val zeroBg = calc.zeroKeyFill
+    val zeroFg = calc.zeroKeyContent
+    val zeroBorder = BorderStroke(1.dp, calc.zeroKeyBorder)
+
+    val eqBg = calc.equalsFill
+    val eqFg = calc.equalsContent
+    val eqBorder = BorderStroke(1.dp, calc.equalsBorder)
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(keyGap),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(keyGap),
         ) {
-            CalcTextKey("AC", clearBg, clearFg, onClearAll, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_ac"), hapticStyle = HapticStyle.HEAVY_CLEAR, border = clearBorder)
+            CalcTextKey(
+                label = "AC",
+                containerColor = clearBg,
+                contentColor = clearFg,
+                onClick = onClearAll,
+                restingRadius = keyRestingRadius,
+                pressedRadius = keyPressedRadius,
+                hapticStyle = HapticStyle.HEAVY_CLEAR,
+                border = clearBorder,
+                fontSizeSp = 24f,
+                modifier = Modifier.weight(1f).fillMaxHeight().testTag("calc_key_ac"),
+            )
             ExpressiveCalcKey(
                 onClick = onBackspace,
-                containerColor = fnBg,
-                contentColor = fnFg,
-                restingRadius = 8.dp,
-                pressedRadius = 4.dp,
+                containerColor = digitBg,
+                contentColor = digitFg,
+                restingRadius = keyRestingRadius,
+                pressedRadius = keyPressedRadius,
                 hapticStyle = HapticStyle.WAVE_SYMBOL,
-                border = fnBorder,
+                border = digitBorder,
                 modifier = Modifier.weight(1f).fillMaxHeight().testTag("calc_key_backspace"),
             ) {
-                Icon(CaisseIcons.Backspace, contentDescription = "Backspace", modifier = Modifier.size(22.dp))
+                Icon(
+                    imageVector = CaisseIcons.Backspace,
+                    contentDescription = "Backspace",
+                    modifier = Modifier.size(26.dp),
+                )
             }
-            CalcTextKey("%", fnBg, fnFg, onPercent, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_percent"), hapticStyle = HapticStyle.WAVE_SYMBOL, border = fnBorder)
-            CalcTextKey("÷", opBg, opFg, { onOperator('÷') }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_div"), isOperator = true, hapticStyle = HapticStyle.WAVE_SYMBOL, border = opBorder)
+            CalcTextKey(
+                label = "%",
+                containerColor = opBg,
+                contentColor = opFg,
+                onClick = onPercent,
+                restingRadius = keyRestingRadius,
+                pressedRadius = keyPressedRadius,
+                isOperator = true,
+                hapticStyle = HapticStyle.WAVE_SYMBOL,
+                border = opBorder,
+                modifier = Modifier.weight(1f).fillMaxHeight().testTag("calc_key_percent"),
+            )
+            CalcTextKey(
+                label = "÷",
+                containerColor = opBg,
+                contentColor = opFg,
+                onClick = { onOperator('÷') },
+                restingRadius = keyRestingRadius,
+                pressedRadius = keyPressedRadius,
+                isOperator = true,
+                hapticStyle = HapticStyle.WAVE_SYMBOL,
+                border = opBorder,
+                modifier = Modifier.weight(1f).fillMaxHeight().testTag("calc_key_div"),
+            )
         }
         Row(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(keyGap),
         ) {
-            CalcTextKey("7", digitBg, digitFg, { onDigit("7") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_7"), border = digitBorder)
-            CalcTextKey("8", digitBg, digitFg, { onDigit("8") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_8"), border = digitBorder)
-            CalcTextKey("9", digitBg, digitFg, { onDigit("9") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_9"), border = digitBorder)
-            CalcTextKey("×", opBg, opFg, { onOperator('×') }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_mul"), isOperator = true, hapticStyle = HapticStyle.WAVE_SYMBOL, border = opBorder)
+            CalcTextKey("7", digitBg, digitFg, { onDigit("7") }, keyRestingRadius, keyPressedRadius, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_7"), border = digitBorder)
+            CalcTextKey("8", digitBg, digitFg, { onDigit("8") }, keyRestingRadius, keyPressedRadius, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_8"), border = digitBorder)
+            CalcTextKey("9", digitBg, digitFg, { onDigit("9") }, keyRestingRadius, keyPressedRadius, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_9"), border = digitBorder)
+            CalcTextKey("×", opBg, opFg, { onOperator('×') }, keyRestingRadius, keyPressedRadius, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_mul"), isOperator = true, hapticStyle = HapticStyle.WAVE_SYMBOL, border = opBorder)
         }
         Row(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(keyGap),
         ) {
-            CalcTextKey("4", digitBg, digitFg, { onDigit("4") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_4"), border = digitBorder)
-            CalcTextKey("5", digitBg, digitFg, { onDigit("5") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_5"), border = digitBorder)
-            CalcTextKey("6", digitBg, digitFg, { onDigit("6") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_6"), border = digitBorder)
-            CalcTextKey("−", opBg, opFg, { onOperator('−') }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_sub"), isOperator = true, hapticStyle = HapticStyle.WAVE_SYMBOL, border = opBorder)
+            CalcTextKey("4", digitBg, digitFg, { onDigit("4") }, keyRestingRadius, keyPressedRadius, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_4"), border = digitBorder)
+            CalcTextKey("5", digitBg, digitFg, { onDigit("5") }, keyRestingRadius, keyPressedRadius, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_5"), border = digitBorder)
+            CalcTextKey("6", digitBg, digitFg, { onDigit("6") }, keyRestingRadius, keyPressedRadius, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_6"), border = digitBorder)
+            CalcTextKey("−", opBg, opFg, { onOperator('−') }, keyRestingRadius, keyPressedRadius, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_sub"), isOperator = true, hapticStyle = HapticStyle.WAVE_SYMBOL, border = opBorder)
         }
         Row(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(keyGap),
         ) {
-            CalcTextKey("1", digitBg, digitFg, { onDigit("1") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_1"), border = digitBorder)
-            CalcTextKey("2", digitBg, digitFg, { onDigit("2") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_2"), border = digitBorder)
-            CalcTextKey("3", digitBg, digitFg, { onDigit("3") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_3"), border = digitBorder)
-            CalcTextKey("+", opBg, opFg, { onOperator('+') }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_add"), isOperator = true, hapticStyle = HapticStyle.WAVE_SYMBOL, border = opBorder)
+            CalcTextKey("1", digitBg, digitFg, { onDigit("1") }, keyRestingRadius, keyPressedRadius, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_1"), border = digitBorder)
+            CalcTextKey("2", digitBg, digitFg, { onDigit("2") }, keyRestingRadius, keyPressedRadius, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_2"), border = digitBorder)
+            CalcTextKey("3", digitBg, digitFg, { onDigit("3") }, keyRestingRadius, keyPressedRadius, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_3"), border = digitBorder)
+            CalcTextKey("+", opBg, opFg, { onOperator('+') }, keyRestingRadius, keyPressedRadius, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_add"), isOperator = true, hapticStyle = HapticStyle.WAVE_SYMBOL, border = opBorder)
         }
+        // Bottom row: Left half = full 2-column matte-black 0 key (pixel-aligned with columns 1-2);
+        // Right half = '.' and vibrant lavender-violet '=' (pixel-aligned with columns 3-4).
         Row(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(keyGap),
         ) {
-            CalcTextKey("00", digitBg, digitFg, { onDigit("00") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_00"), border = digitBorder)
-            CalcTextKey("0", digitBg, digitFg, { onDigit("0") }, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_0"), border = digitBorder)
-            CalcTextKey(".", digitBg, digitFg, onDecimal, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_dot"), border = digitBorder)
-            CalcTextKey("=", eqBg, eqFg, onEquals, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_equals"), isOperator = true, hapticStyle = HapticStyle.CONFIRM)
+            CalcTextKey(
+                label = "0",
+                containerColor = zeroBg,
+                contentColor = zeroFg,
+                onClick = { onDigit("0") },
+                restingRadius = keyRestingRadius,
+                pressedRadius = keyPressedRadius,
+                border = zeroBorder,
+                modifier = Modifier.weight(1f).fillMaxHeight().testTag("calc_key_0"),
+            )
+            Row(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                horizontalArrangement = Arrangement.spacedBy(keyGap),
+            ) {
+                CalcTextKey(
+                    label = ".",
+                    containerColor = digitBg,
+                    contentColor = digitFg,
+                    onClick = onDecimal,
+                    restingRadius = keyRestingRadius,
+                    pressedRadius = keyPressedRadius,
+                    border = digitBorder,
+                    modifier = Modifier.weight(1f).fillMaxHeight().testTag("calc_key_dot"),
+                )
+                CalcTextKey(
+                    label = "=",
+                    containerColor = eqBg,
+                    contentColor = eqFg,
+                    onClick = onEquals,
+                    restingRadius = keyRestingRadius,
+                    pressedRadius = keyPressedRadius,
+                    isOperator = true,
+                    hapticStyle = HapticStyle.CONFIRM,
+                    border = eqBorder,
+                    modifier = Modifier.weight(1f).fillMaxHeight().testTag("calc_key_equals"),
+                )
+            }
         }
     }
 }
@@ -709,17 +851,26 @@ private fun CalcTextKey(
     containerColor: Color,
     contentColor: Color,
     onClick: () -> Unit,
+    restingRadius: androidx.compose.ui.unit.Dp,
+    pressedRadius: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
     isOperator: Boolean = false,
     hapticStyle: HapticStyle = HapticStyle.WAVE_KEY,
     border: BorderStroke? = null,
+    fontSizeSp: Float? = null,
 ) {
+    val isLight = !ExpressiveTheme.palette.isDark
+    val resolvedSize = fontSizeSp ?: when {
+        isOperator -> 30f
+        label.length > 1 -> 20f
+        else -> 26f
+    }
     ExpressiveCalcKey(
         onClick = onClick,
         containerColor = containerColor,
         contentColor = contentColor,
-        restingRadius = 8.dp,
-        pressedRadius = 4.dp,
+        restingRadius = restingRadius,
+        pressedRadius = pressedRadius,
         hapticStyle = hapticStyle,
         border = border,
         modifier = modifier,
@@ -727,8 +878,8 @@ private fun CalcTextKey(
         Text(
             text = label,
             style = ExpressiveTheme.typography.numericHeadline.copy(
-                fontSize = if (isOperator) 27.sp else if (label.length > 1) 19.sp else 25.sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontSize = resolvedSize.sp,
+                fontWeight = if (isOperator || !isLight || label == "AC") FontWeight.ExtraBold else FontWeight.SemiBold,
             ),
             maxLines = 1,
         )
@@ -745,11 +896,12 @@ private fun CalculationTapeSheet(
     onClearAll: () -> Unit,
     onExportPdf: () -> Unit,
 ) {
+    val palette = ExpressiveTheme.palette
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = if (!palette.isDark) palette.calc.screenBg else MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = TopSheetShape,
     ) {
@@ -777,6 +929,8 @@ private fun CalculationTapeContent(
     modifier: Modifier = Modifier,
 ) {
     val palette = ExpressiveTheme.palette
+    val calc = palette.calc
+    val isLight = !palette.isDark
     val cs = MaterialTheme.colorScheme
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
@@ -790,20 +944,24 @@ private fun CalculationTapeContent(
                 Text(
                     text = "Calculation Tape",
                     style = ExpressiveTheme.typography.editorialHeadlineItalic,
-                    color = cs.onSurface,
+                    color = calc.inkPrimary,
                 )
                 Text(
                     text = "Tap any entry to load back into display",
                     style = ExpressiveTheme.typography.editorialSubtitleItalic,
-                    color = cs.onSurfaceVariant,
+                    color = if (isLight) calc.inkMuted else cs.onSurfaceVariant,
                 )
             }
             if (records.isNotEmpty()) {
-                Surface(shape = ChipShape4, color = cs.secondaryContainer) {
+                Surface(
+                    shape = ChipShape4,
+                    color = if (isLight) calc.limeFill else cs.secondaryContainer,
+                    border = if (isLight) BorderStroke(1.dp, calc.limeBorder) else null,
+                ) {
                     Text(
                         text = "${records.size} SAVED",
                         style = ExpressiveTheme.typography.labelSmallEmphasized,
-                        color = cs.onSecondaryContainer,
+                        color = if (isLight) calc.limeContent else cs.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     )
                 }
@@ -833,8 +991,8 @@ private fun CalculationTapeContent(
                         index = idx,
                         count = records.size,
                         isEmphasized = idx == 0,
-                        emphasizedColor = cs.surfaceContainerLowest,
-                        defaultColor = cs.surfaceContainerLowest,
+                        emphasizedColor = if (isLight) calc.cardBg else cs.surfaceContainerLowest,
+                        defaultColor = if (isLight) calc.cardBg else cs.surfaceContainerLowest,
                         onClick = { onSelect(item) },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -850,14 +1008,14 @@ private fun CalculationTapeContent(
                                 Text(
                                     text = item.expression,
                                     style = ExpressiveTheme.typography.numericBody,
-                                    color = cs.onSurfaceVariant,
+                                    color = if (isLight) calc.inkMuted else cs.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = "= ${item.result}",
                                     style = ExpressiveTheme.typography.numericTitle,
-                                    color = cs.primary,
+                                    color = if (isLight) calc.inkPrimary else cs.primary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -867,7 +1025,7 @@ private fun CalculationTapeContent(
                                 Text(
                                     text = formattedStamp,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = cs.onSurfaceVariant.copy(alpha = 0.8f),
+                                    color = if (isLight) calc.inkMuted else cs.onSurfaceVariant.copy(alpha = 0.8f),
                                 )
                             }
                             IconButton(
@@ -879,7 +1037,7 @@ private fun CalculationTapeContent(
                                 Icon(
                                     imageVector = CaisseIcons.DeleteOutline,
                                     contentDescription = "Delete calculation",
-                                    tint = cs.onSurfaceVariant,
+                                    tint = if (isLight) calc.inkMuted else cs.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
@@ -896,8 +1054,9 @@ private fun CalculationTapeContent(
             ) {
                 ExpressiveMorphButton(
                     onClick = onExportPdf,
-                    containerColor = cs.primaryContainer,
-                    contentColor = cs.onPrimaryContainer,
+                    containerColor = if (isLight) calc.limeFill else cs.primaryContainer,
+                    contentColor = if (isLight) calc.limeContent else cs.onPrimaryContainer,
+                    border = if (isLight) BorderStroke(1.dp, calc.limeBorder) else null,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f).testTag("calc_export_pdf_button"),
                 ) {
@@ -907,9 +1066,9 @@ private fun CalculationTapeContent(
                 }
                 ExpressiveMorphButton(
                     onClick = onClearAll,
-                    containerColor = palette.debitContainer,
-                    contentColor = palette.onDebitContainer,
-                    border = BorderStroke(1.dp, palette.debit.copy(alpha = 0.25f)),
+                    containerColor = calc.pinkFill,
+                    contentColor = calc.pinkContent,
+                    border = BorderStroke(1.dp, calc.pinkBorder),
                     hapticStyle = HapticStyle.HEAVY_CLEAR,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f).testTag("calc_clear_tape_button"),

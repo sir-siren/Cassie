@@ -59,7 +59,6 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.cashcounter.ledger.core.designsystem.CaisseBrandMint
 import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
-import com.cashcounter.ledger.core.model.StartupTab
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalBottomBarClearance
@@ -181,14 +180,7 @@ private fun CashLedgerAppContentLazy(
         return
     }
 
-    val initialDestination = remember(settings.defaultStartupTab) {
-        when (settings.defaultStartupTab) {
-            StartupTab.COUNTER -> AppDestination.COUNTER
-            StartupTab.CALCULATOR -> AppDestination.CALCULATOR
-            StartupTab.HISTORY -> AppDestination.HISTORY
-        }
-    }
-    var activeTab by rememberSaveable { mutableStateOf(initialDestination) }
+    var activeTab by rememberSaveable { mutableStateOf(AppDestination.COUNTER) }
     val saveableStateHolder = rememberSaveableStateHolder()
     val counterListState = rememberLazyListState()
     val historyListState = rememberLazyListState()
@@ -325,8 +317,13 @@ private fun CashLedgerAppContentLazy(
 
         if (windowTier.isDualPane) {
             CompositionLocalProvider(LocalBottomBarClearance provides 0.dp) {
+                val scaffoldBg = if (activeTab == AppDestination.CALCULATOR && !palette.isDark) {
+                    palette.calc.screenBg
+                } else {
+                    MaterialTheme.colorScheme.background
+                }
                 Scaffold(
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = scaffoldBg,
                     contentWindowInsets = WindowInsets.safeDrawing,
                 ) { innerPadding ->
                     Row(
@@ -406,8 +403,13 @@ private fun CashLedgerAppContentLazy(
         } else {
             val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
             CompositionLocalProvider(LocalBottomBarClearance provides 0.dp) {
+                val scaffoldBg = if (activeTab == AppDestination.CALCULATOR && !palette.isDark) {
+                    palette.calc.screenBg
+                } else {
+                    MaterialTheme.colorScheme.background
+                }
                 Scaffold(
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = scaffoldBg,
                     contentWindowInsets = WindowInsets.safeDrawing,
                     bottomBar = {
                         if (!isImeVisible) {

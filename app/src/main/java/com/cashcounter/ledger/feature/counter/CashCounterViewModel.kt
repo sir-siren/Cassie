@@ -80,9 +80,6 @@ class CashCounterViewModel(
             rowCacheIndianGrouping = useIndianGrouping
         }
 
-        val hiddenIds = settings.hiddenDenominationIds
-        var hiddenCount = 0
-
         var notesTotalLong = 0L
         var notesPiecesLong = 0L
         var notesOverflow = false
@@ -92,11 +89,6 @@ class CashCounterViewModel(
         val noteRows = ArrayList<DenominationRowState>(currency.notes.size)
         for (spec in currency.notes) {
             val qty = draft.counts[spec.id] ?: BigInteger.ZERO
-            // Never hide a denomination with a non-zero count so money is never concealed.
-            if (spec.id in hiddenIds && qty.signum() == 0) {
-                hiddenCount++
-                continue
-            }
             val row = buildOrReuseRow(spec, qty, useIndianGrouping)
             if (qty.signum() > 0) {
                 if (!notesOverflow && qty.bitLength() <= 45 && row.subtotal.bitLength() <= 55) {
@@ -135,10 +127,6 @@ class CashCounterViewModel(
             ArrayList<DenominationRowState>(currency.coins.size).also { list ->
                 for (spec in currency.coins) {
                     val qty = draft.counts[spec.id] ?: BigInteger.ZERO
-                    if (spec.id in hiddenIds && qty.signum() == 0) {
-                        hiddenCount++
-                        continue
-                    }
                     val row = buildOrReuseRow(spec, qty, useIndianGrouping)
                     if (qty.signum() > 0) {
                         if (!coinsOverflow && qty.bitLength() <= 45 && row.subtotal.bitLength() <= 55) {
@@ -211,7 +199,6 @@ class CashCounterViewModel(
             settings = settings,
             noteRows = noteRows,
             coinRows = coinRows,
-            hiddenDenomCount = hiddenCount,
             flowType = draft.flowType,
             shiftTag = effectiveShiftTag,
             drawerName = draft.drawerName,

@@ -13,7 +13,7 @@ All notable changes to **Caisse** are documented in this file.
 - **Frequent Party Quick Chips & Auto-Detect Shift**: One-tap top recurring parties and automatic Morning / Afternoon / Evening shift detection.
 - **Business Calculator Upgrades**: Dynamic Default GST rate (`5% / 12% / 18% / 28%`), one-tap Reverse GST (`−X% GST`), `−10%` Discount, Margin & Markup helper sheet, and direct Split to Note Splitter.
 - **History Analytics, Extended Windows & Slip Compare**: `Month` and `All Time` summary windows, Period Audit PDFs, interactive Cash Flow Trend & Channel Mix charts, Top 5 Denominations share, and side-by-side Slip Comparison.
-- **Settings Upgrades & In-App Changelog**: 4 Accent Color Themes (Emerald, Blue, Amber, Purple), Compact vs Comfortable Row Density, Default Startup Tab, Shop Name header for exported PDFs & receipts, Custom Denomination Filter, Weekly/Monthly Auto-Backup Reminders, and structured offline/online What's New Changelog Viewer.
+- **Settings Upgrades & In-App Changelog**: Compact vs Comfortable Row Density, Shop Name header for exported PDFs & receipts, Weekly/Monthly Auto-Backup Reminders, and structured offline/online What's New Changelog Viewer.
 
 ### Visual Upgrades
 - **Capsule-Pill Labeled Bottom Navigation Bar** in pure Dark and Light themes with zero tap flash.
