@@ -55,6 +55,7 @@ import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveSegmentedListSurface
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.designsystem.LocalCompactDensity
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
@@ -284,7 +285,7 @@ private fun HistoryTopHeader(
                 color = cs.onBackground,
             )
             Text(
-                text = "$totalCount saved ${if (totalCount == 1) "slip" else "slips"}",
+                text = styledNumericText("$totalCount saved ${if (totalCount == 1) "slip" else "slips"}"),
                 style = MaterialTheme.typography.labelSmall,
                 color = cs.onSurfaceVariant,
             )
@@ -658,12 +659,12 @@ private fun HistoryFeedList(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = group.dayLabel.uppercase(),
+                            text = styledNumericText(group.dayLabel.uppercase()),
                             style = ExpressiveTheme.typography.labelMediumEmphasized,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            text = "${group.items.size} ${if (group.items.size == 1) "slip" else "slips"}",
+                            text = styledNumericText("${group.items.size} ${if (group.items.size == 1) "slip" else "slips"}"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                         )
@@ -704,7 +705,7 @@ private fun HistoryFeedList(
                         Icon(CaisseIcons.ExpandMore, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Load More Slips (${state.loadedCount} of ${state.totalCount})",
+                            text = styledNumericText("Load More Slips (${state.loadedCount} of ${state.totalCount})"),
                             style = ExpressiveTheme.typography.labelLargeEmphasized,
                         )
                     }
@@ -835,7 +836,7 @@ private fun HistorySlipRow(
                         )
                     }
                     Text(
-                        text = "• ${item.formattedTime}",
+                        text = styledNumericText("• ${item.formattedTime}"),
                         style = MaterialTheme.typography.labelSmall,
                         color = cs.onSurfaceVariant,
                         maxLines = 1,
@@ -863,7 +864,7 @@ private fun HistorySlipRow(
                     textAlign = TextAlign.End,
                 )
                 Text(
-                    text = item.formattedPieces,
+                    text = styledNumericText(item.formattedPieces),
                     style = MaterialTheme.typography.labelSmall,
                     color = cs.onSurfaceVariant,
                 )

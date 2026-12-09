@@ -55,6 +55,7 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedButtonGroup
 import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LedgerCard
@@ -146,7 +147,7 @@ internal fun CaisseBrandAndUpdateCard(
                         modifier = Modifier.testTag("settings_version_chip"),
                     ) {
                         Text(
-                            text = "v${BuildConfig.VERSION_NAME}",
+                            text = styledNumericText("v${BuildConfig.VERSION_NAME}"),
                             style = ExpressiveTheme.typography.labelMediumEmphasized,
                             color = palette.heroPillFg,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -276,7 +277,7 @@ internal fun CaisseBrandAndUpdateCard(
                                 modifier = Modifier.size(18.dp),
                             )
                             Text(
-                                text = "Up to date (v${updateState.currentVersion})",
+                                text = styledNumericText("Up to date (v${updateState.currentVersion})"),
                                 style = ExpressiveTheme.typography.bodyMediumEmphasized,
                                 color = palette.heroAmountColor,
                             )
@@ -303,7 +304,7 @@ internal fun CaisseBrandAndUpdateCard(
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "Caisse v${release.versionName} available$sizeMb",
+                            text = styledNumericText("Caisse v${release.versionName} available$sizeMb"),
                             style = ExpressiveTheme.typography.titleSmallEmphasized,
                             color = palette.heroAmountColor,
                         )
@@ -343,7 +344,7 @@ internal fun CaisseBrandAndUpdateCard(
                             ) {
                                 Icon(CaisseIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Update v${release.versionName}", style = ExpressiveTheme.typography.labelMediumEmphasized)
+                                Text(styledNumericText("Update v${release.versionName}"), style = ExpressiveTheme.typography.labelMediumEmphasized)
                             }
                         }
                     }
@@ -352,7 +353,7 @@ internal fun CaisseBrandAndUpdateCard(
                 is UpdateState.Downloading -> {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "Downloading v${updateState.release.versionName} (${updateState.progressPercent}%)",
+                            text = styledNumericText("Downloading v${updateState.release.versionName} (${updateState.progressPercent}%)"),
                             style = ExpressiveTheme.typography.bodyMediumEmphasized,
                             color = palette.heroAmountColor,
                         )
@@ -366,11 +367,13 @@ internal fun CaisseBrandAndUpdateCard(
                 is UpdateState.ReadyToInstall -> {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = if (updateState.checksumVerified) {
-                                "v${updateState.release.versionName} downloaded & verified"
-                            } else {
-                                "v${updateState.release.versionName} ready to install"
-                            },
+                            text = styledNumericText(
+                                if (updateState.checksumVerified) {
+                                    "v${updateState.release.versionName} downloaded & verified"
+                                } else {
+                                    "v${updateState.release.versionName} ready to install"
+                                },
+                            ),
                             style = ExpressiveTheme.typography.bodyMediumEmphasized,
                             color = palette.heroAmountColor,
                         )
@@ -385,7 +388,7 @@ internal fun CaisseBrandAndUpdateCard(
                             Icon(CaisseIcons.InstallMobile, contentDescription = null, modifier = Modifier.size(17.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Install v${updateState.release.versionName}",
+                                text = styledNumericText("Install v${updateState.release.versionName}"),
                                 style = ExpressiveTheme.typography.labelLargeEmphasized,
                             )
                         }
@@ -811,7 +814,7 @@ internal fun SettingsPrivacyAndDataSection(
                         val detail = state.daysSinceLastBackup?.let { "Last backup was $it days ago" }
                             ?: "No backup saved yet for your ${state.savedCountsTotal} slips"
                         Text(
-                            text = detail,
+                            text = styledNumericText(detail),
                             style = MaterialTheme.typography.labelSmall,
                             color = palette.onDebitContainer.copy(alpha = 0.85f),
                         )
@@ -1048,7 +1051,7 @@ internal fun SettingsBentoToggleTile(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = subtitle,
+                    text = styledNumericText(subtitle),
                     style = MaterialTheme.typography.labelSmall,
                     color = cs.onSurfaceVariant,
                     maxLines = 2,

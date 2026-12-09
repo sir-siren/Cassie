@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import com.cashcounter.ledger.core.common.CurrencyFormatter
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.ui.AutoSizeAmountText
@@ -117,7 +118,7 @@ fun HistoryAnalyticsPanel(
 
         // Calm summary footnote
         Text(
-            text = "Computed from ${snapshot.slipCount} saved ${if (snapshot.slipCount == 1) "slip" else "slips"} in ${window.label}.",
+            text = styledNumericText("Computed from ${snapshot.slipCount} saved ${if (snapshot.slipCount == 1) "slip" else "slips"} in ${window.label}."),
             style = MaterialTheme.typography.labelSmall,
             color = cs.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp),
@@ -164,7 +165,7 @@ private fun TrendBarChartCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "CASH FLOW TREND (${window.label.uppercase()})",
+                    text = styledNumericText("CASH FLOW TREND (${window.label.uppercase()})"),
                     style = ExpressiveTheme.typography.labelSmallEmphasized,
                     color = cs.onSurfaceVariant,
                 )
@@ -193,13 +194,13 @@ private fun TrendBarChartCard(
                     ) {
                         Column {
                             Text(
-                                text = "${activeBucket.label} • ${activeBucket.slipCount} slips",
+                                text = styledNumericText("${activeBucket.label} • ${activeBucket.slipCount} slips"),
                                 style = ExpressiveTheme.typography.labelSmallEmphasized,
                                 color = cs.onSurface,
                             )
                             if (activeBucket.digitalTotal.signum() > 0) {
                                 Text(
-                                    text = "Digital ${CurrencyFormatter.formatWhole(activeBucket.digitalTotal, currency, useIndianGrouping)}",
+                                    text = styledNumericText("Digital ${CurrencyFormatter.formatWhole(activeBucket.digitalTotal, currency, useIndianGrouping)}"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = cs.onSurfaceVariant,
                                 )
@@ -210,7 +211,7 @@ private fun TrendBarChartCard(
                                 Text("IN", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                                 Text(
                                     text = CurrencyFormatter.formatWhole(activeBucket.cashIn, currency, useIndianGrouping),
-                                    style = ExpressiveTheme.typography.labelMediumEmphasized,
+                                    style = ExpressiveTheme.typography.numericLabel,
                                     color = palette.credit,
                                 )
                             }
@@ -218,7 +219,7 @@ private fun TrendBarChartCard(
                                 Text("OUT", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                                 Text(
                                     text = CurrencyFormatter.formatWhole(activeBucket.cashOut, currency, useIndianGrouping),
-                                    style = ExpressiveTheme.typography.labelMediumEmphasized,
+                                    style = ExpressiveTheme.typography.numericLabel,
                                     color = palette.debit,
                                 )
                             }
@@ -303,7 +304,7 @@ private fun TrendBarChartCard(
             Row(modifier = Modifier.fillMaxWidth()) {
                 buckets.forEachIndexed { idx, bucket ->
                     Text(
-                        text = bucket.label,
+                        text = styledNumericText(bucket.label),
                         style = if (idx == selectedIdx) {
                             ExpressiveTheme.typography.labelSmallEmphasized
                         } else {
@@ -369,7 +370,7 @@ private fun ChannelMixCard(
                 )
                 Text(
                     text = CurrencyFormatter.formatWhole(snapshot.totalAllChannels, currency, useIndianGrouping),
-                    style = ExpressiveTheme.typography.labelMediumEmphasized,
+                    style = ExpressiveTheme.typography.numericLabel,
                     color = cs.onSurface,
                 )
             }
@@ -434,12 +435,12 @@ private fun ChannelMixCard(
                         ) {
                             Text(
                                 text = "$pct%",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = ExpressiveTheme.typography.numericLabel.copy(fontSize = 11.sp),
                                 color = cs.onSurfaceVariant,
                             )
                             Text(
                                 text = CurrencyFormatter.formatWhole(seg.amount, currency, useIndianGrouping),
-                                style = ExpressiveTheme.typography.labelMediumEmphasized,
+                                style = ExpressiveTheme.typography.numericLabel,
                                 color = cs.onSurface,
                             )
                         }
@@ -501,13 +502,13 @@ private fun TopDenominationsCard(
                             ) {
                                 Text(
                                     text = "$currencySymbol${share.spec.label}",
-                                    style = ExpressiveTheme.typography.labelSmallEmphasized,
+                                    style = ExpressiveTheme.typography.numericLabel.copy(fontSize = 11.sp),
                                     color = Color.White,
                                 )
                             }
                         }
                         Text(
-                            text = "${CurrencyFormatter.formatDigits(share.totalPieces, useIndianGrouping)} pcs • $pct%",
+                            text = styledNumericText("${CurrencyFormatter.formatDigits(share.totalPieces, useIndianGrouping)} pcs • $pct%"),
                             style = MaterialTheme.typography.labelSmall,
                             color = cs.onSurfaceVariant,
                             modifier = Modifier.weight(1f),

@@ -50,7 +50,9 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveCalcKey
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveSegmentedListSurface
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.designsystem.GoogleSansFlexDisplay
 import com.cashcounter.ledger.core.designsystem.HapticStyle
+import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.CalculationRecord
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.EmptyStateBox
@@ -179,7 +181,7 @@ fun CalculatorScreen(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = if (state.history.isNotEmpty()) "Tape (${state.history.size})" else "Tape",
+                            text = styledNumericText(if (state.history.isNotEmpty()) "Tape (${state.history.size})" else "Tape"),
                             style = ExpressiveTheme.typography.labelLargeEmphasized,
                             maxLines = 1,
                         )
@@ -658,7 +660,7 @@ private fun QuickActionTile(
             Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
             Spacer(modifier = Modifier.width(5.dp))
             Text(
-                text = label,
+                text = styledNumericText(label),
                 style = ExpressiveTheme.typography.labelMediumEmphasized.copy(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -860,10 +862,11 @@ private fun CalcTextKey(
     fontSizeSp: Float? = null,
 ) {
     val isLight = !ExpressiveTheme.palette.isDark
+    val isNumericKey = !isOperator && label != "AC"
     val resolvedSize = fontSizeSp ?: when {
         isOperator -> 30f
         label.length > 1 -> 20f
-        else -> 26f
+        else -> 30f
     }
     ExpressiveCalcKey(
         onClick = onClick,
@@ -877,10 +880,18 @@ private fun CalcTextKey(
     ) {
         Text(
             text = label,
-            style = ExpressiveTheme.typography.numericHeadline.copy(
-                fontSize = resolvedSize.sp,
-                fontWeight = if (isOperator || !isLight || label == "AC") FontWeight.ExtraBold else FontWeight.SemiBold,
-            ),
+            style = if (isNumericKey) {
+                ExpressiveTheme.typography.numericHeadline.copy(
+                    fontSize = resolvedSize.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            } else {
+                ExpressiveTheme.typography.headlineSmallEmphasized.copy(
+                    fontFamily = GoogleSansFlexDisplay,
+                    fontSize = resolvedSize.sp,
+                    fontWeight = if (isOperator || !isLight || label == "AC") FontWeight.ExtraBold else FontWeight.SemiBold,
+                )
+            },
             maxLines = 1,
         )
     }
@@ -959,7 +970,7 @@ private fun CalculationTapeContent(
                     border = if (isLight) BorderStroke(1.dp, calc.limeBorder) else null,
                 ) {
                     Text(
-                        text = "${records.size} SAVED",
+                        text = styledNumericText("${records.size} SAVED"),
                         style = ExpressiveTheme.typography.labelSmallEmphasized,
                         color = if (isLight) calc.limeContent else cs.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -1023,7 +1034,7 @@ private fun CalculationTapeContent(
                                     DateFormatter.formatDateTime(item.timestamp)
                                 }
                                 Text(
-                                    text = formattedStamp,
+                                    text = styledNumericText(formattedStamp),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (isLight) calc.inkMuted else cs.onSurfaceVariant.copy(alpha = 0.8f),
                                 )

@@ -49,6 +49,7 @@ import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedButtonGroup
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
@@ -169,6 +170,7 @@ fun NoteSplitterSheet(
                     onValueChange = { targetText = filterAsciiDigits(it).take(14) },
                     label = { Text("Target Amount (₹)") },
                     singleLine = true,
+                    textStyle = ExpressiveTheme.typography.numericBody,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = RoundedCornerShape(8.dp),
                     colors = fieldColors,
@@ -219,7 +221,7 @@ fun NoteSplitterSheet(
                                 .testTag("splitter_exclude_${spec.id}"),
                         ) {
                             Text(
-                                text = if (isExcluded) "✕ ₹${spec.label}" else "₹${spec.label}",
+                                text = styledNumericText(if (isExcluded) "✕ ₹${spec.label}" else "₹${spec.label}"),
                                 style = ExpressiveTheme.typography.labelMediumEmphasized,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                             )
@@ -256,7 +258,7 @@ fun NoteSplitterSheet(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Text(
-                                        text = "₹${spec.label} ${spec.displayKind} × $qty",
+                                        text = styledNumericText("₹${spec.label} ${spec.displayKind} × $qty"),
                                         style = ExpressiveTheme.typography.bodyMediumEmphasized,
                                         color = cs.onSurface,
                                     )
@@ -273,7 +275,7 @@ fun NoteSplitterSheet(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
-                                    text = "Allocated (${exactPlan.totalPieces} pcs)",
+                                    text = styledNumericText("Allocated (${exactPlan.totalPieces} pcs)"),
                                     style = ExpressiveTheme.typography.labelLargeEmphasized,
                                     color = cs.onSurface,
                                 )
@@ -285,7 +287,7 @@ fun NoteSplitterSheet(
                             }
                             if (!exactPlan.isExact) {
                                 Text(
-                                    text = "Remainder: ${CurrencyFormatter.formatWhole(exactPlan.remainder, Currencies.INR, useIndianGrouping)}",
+                                    text = styledNumericText("Remainder: ${CurrencyFormatter.formatWhole(exactPlan.remainder, Currencies.INR, useIndianGrouping)}"),
                                     style = ExpressiveTheme.typography.labelMediumEmphasized,
                                     color = palette.debit,
                                 )
@@ -348,6 +350,7 @@ fun NoteSplitterSheet(
                     onValueChange = { keepTargetText = filterAsciiDigits(it).take(14) },
                     label = { Text("Keep in Till Float (₹)") },
                     singleLine = true,
+                    textStyle = ExpressiveTheme.typography.numericBody,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = RoundedCornerShape(8.dp),
                     colors = fieldColors,
@@ -372,7 +375,7 @@ fun NoteSplitterSheet(
                             modifier = Modifier.defaultMinSize(minHeight = 34.dp),
                         ) {
                             Text(
-                                text = "Keep ${CurrencyFormatter.formatWhole(BigInteger.valueOf(amount), Currencies.INR, useIndianGrouping)}",
+                                text = styledNumericText("Keep ${CurrencyFormatter.formatWhole(BigInteger.valueOf(amount), Currencies.INR, useIndianGrouping)}"),
                                 style = ExpressiveTheme.typography.labelSmallEmphasized,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                             )
@@ -506,7 +509,7 @@ private fun PartitionSummaryCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "₹${spec.label} ${spec.displayKind} × $qty",
+                            text = styledNumericText("₹${spec.label} ${spec.displayKind} × $qty"),
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurface,
                         )

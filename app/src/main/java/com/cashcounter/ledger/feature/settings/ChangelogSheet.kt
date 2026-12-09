@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.domain.update.ChangelogCategory
 import com.cashcounter.ledger.domain.update.ChangelogRelease
 
@@ -85,7 +86,7 @@ fun ChangelogSheet(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "What's New in v${release.version}",
+                        text = styledNumericText("What's New in v${release.version}"),
                         style = ExpressiveTheme.typography.editorialHeadline,
                         color = cs.onSurface,
                     )
@@ -98,7 +99,7 @@ fun ChangelogSheet(
                     }
                     if (metaLine.isNotBlank()) {
                         Text(
-                            text = metaLine,
+                            text = styledNumericText(metaLine),
                             style = MaterialTheme.typography.labelSmall,
                             color = cs.onSurfaceVariant,
                         )

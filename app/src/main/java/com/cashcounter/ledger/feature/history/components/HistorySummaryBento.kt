@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.ui.AutoSizeAmountText
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
@@ -96,7 +97,7 @@ fun HistorySummaryBento(
                         .testTag("history_window_${option.name.lowercase()}"),
                 ) {
                     Text(
-                        text = option.label,
+                        text = styledNumericText(option.label),
                         style = if (selected) {
                             ExpressiveTheme.typography.labelMediumEmphasized
                         } else {
@@ -154,7 +155,7 @@ fun HistorySummaryBento(
                             border = BorderStroke(1.dp, palette.border),
                         ) {
                             Text(
-                                text = "${state.todaySlipsCount} SLIPS",
+                                text = styledNumericText("${state.todaySlipsCount} SLIPS"),
                                 style = ExpressiveTheme.typography.labelSmallEmphasized,
                                 color = palette.heroPillFg,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
@@ -205,7 +206,7 @@ fun HistorySummaryBento(
                         )
                         Text(
                             text = state.periodDigitalFormatted,
-                            style = ExpressiveTheme.typography.labelMediumEmphasized,
+                            style = ExpressiveTheme.typography.numericLabel,
                             color = cs.primary,
                         )
                     }

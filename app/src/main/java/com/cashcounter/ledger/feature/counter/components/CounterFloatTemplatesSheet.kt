@@ -45,6 +45,7 @@ import com.cashcounter.ledger.core.common.CurrencyFormatter
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.DrawerTemplate
 import com.cashcounter.ledger.core.ui.CaisseHaptics
@@ -142,7 +143,7 @@ fun CounterFloatTemplatesSheet(
                             .testTag("drawer_preset_${preset.lowercase().replace(' ', '_')}"),
                     ) {
                         Text(
-                            text = preset,
+                            text = styledNumericText(preset),
                             style = ExpressiveTheme.typography.labelMediumEmphasized,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         )
@@ -216,7 +217,7 @@ fun CounterFloatTemplatesSheet(
             HorizontalDivider(color = palette.border)
 
             Text(
-                text = "SAVED PRESETS (${templates.size})",
+                text = styledNumericText("SAVED PRESETS (${templates.size})"),
                 style = ExpressiveTheme.typography.labelSmallEmphasized,
                 color = cs.onSurfaceVariant,
             )
@@ -263,7 +264,7 @@ fun CounterFloatTemplatesSheet(
                                         color = cs.onSurface,
                                     )
                                     Text(
-                                        text = "${template.drawerName} • ${template.totalPieces} pcs",
+                                        text = styledNumericText("${template.drawerName} • ${template.totalPieces} pcs"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = cs.onSurfaceVariant,
                                     )

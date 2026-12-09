@@ -334,7 +334,7 @@ fun <T> ExpressiveConnectedButtonGroup(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = labelOf(option),
+                            text = styledNumericText(labelOf(option)),
                             style = if (isSelected) {
                                 ExpressiveTheme.typography.labelMediumEmphasized
                             } else {

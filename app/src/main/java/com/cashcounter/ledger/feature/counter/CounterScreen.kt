@@ -49,6 +49,7 @@ import com.cashcounter.ledger.core.designsystem.CaisseBrandMint
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.ShiftTag
 import com.cashcounter.ledger.core.ui.CaisseHaptics
@@ -440,7 +441,7 @@ private fun DenominationList(
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
-                            text = if (templateCount > 0) "$drawerName ($templateCount)" else "$drawerName • Floats",
+                            text = styledNumericText(if (templateCount > 0) "$drawerName ($templateCount)" else "$drawerName • Floats"),
                             style = ExpressiveTheme.typography.labelMediumEmphasized,
                             color = cs.onSurface,
                             maxLines = 1,

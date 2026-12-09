@@ -46,6 +46,7 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.GoogleSansFlexNumeric
 import com.cashcounter.ledger.core.designsystem.HapticStyle
+import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
@@ -172,7 +173,7 @@ fun HistoryDetailContent(
                 }
             }
             Text(
-                text = DateFormatter.formatDateTime(record.timestamp),
+                text = styledNumericText(DateFormatter.formatDateTime(record.timestamp)),
                 style = MaterialTheme.typography.labelSmall,
                 color = cs.onSurfaceVariant,
             )
@@ -225,7 +226,7 @@ fun HistoryDetailContent(
                         border = BorderStroke(1.dp, palette.border),
                     ) {
                         Text(
-                            text = "${CurrencyFormatter.formatDigits(record.totalPieces, useIndianGrouping)} PCS",
+                            text = styledNumericText("${CurrencyFormatter.formatDigits(record.totalPieces, useIndianGrouping)} PCS"),
                             style = ExpressiveTheme.typography.labelSmallEmphasized,
                             color = palette.heroPillFg,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -279,7 +280,7 @@ fun HistoryDetailContent(
                         )
                         Text(
                             text = CurrencyFormatter.formatWhole(record.shiftGrandTotal, currency, useIndianGrouping),
-                            style = ExpressiveTheme.typography.titleSmallEmphasized,
+                            style = ExpressiveTheme.typography.numericBody,
                             color = cs.primary,
                         )
                     }
@@ -325,7 +326,7 @@ fun HistoryDetailContent(
                             ) {
                                 Text(
                                     text = "${currency.symbol}${spec.label}",
-                                    style = ExpressiveTheme.typography.labelMediumEmphasized,
+                                    style = ExpressiveTheme.typography.numericLabel,
                                     color = Color.White,
                                 )
                             }
@@ -450,7 +451,7 @@ private fun SettlementRow(label: String, value: String) {
         )
         Text(
             text = value,
-            style = ExpressiveTheme.typography.labelMediumEmphasized,
+            style = ExpressiveTheme.typography.numericLabel,
             color = MaterialTheme.colorScheme.onSurface,
         )
     }

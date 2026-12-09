@@ -232,7 +232,7 @@ fun DenominationSectionContainer(
                             ) {
                                 Text(
                                     text = if (preset == 1) "±1" else "+$preset",
-                                    style = ExpressiveTheme.typography.labelMediumEmphasized,
+                                    style = ExpressiveTheme.typography.numericLabel.copy(fontSize = 12.5.sp),
                                     maxLines = 1,
                                 )
                             }
@@ -417,7 +417,7 @@ fun DenominationRow(
                         ) {
                             Text(
                                 text = row.bankBundleBadge,
-                                style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 9.5.sp),
+                                style = ExpressiveTheme.typography.numericLabel.copy(fontSize = 10.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
                                 maxLines = 1,

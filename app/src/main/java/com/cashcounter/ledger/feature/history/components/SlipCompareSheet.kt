@@ -42,6 +42,7 @@ import com.cashcounter.ledger.core.common.DateFormatter
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.WordsLanguage
@@ -231,7 +232,7 @@ fun SlipCompareSheet(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = "DENOMINATION DIFFERENCES (${diff.denominationDiffs.size})",
+                            text = styledNumericText("DENOMINATION DIFFERENCES (${diff.denominationDiffs.size})"),
                             style = ExpressiveTheme.typography.labelSmallEmphasized,
                             color = cs.onSurfaceVariant,
                         )
@@ -257,19 +258,19 @@ fun SlipCompareSheet(
                                     ) {
                                         Text(
                                             text = "${currency.symbol}${row.spec.label}",
-                                            style = ExpressiveTheme.typography.labelSmallEmphasized,
+                                            style = ExpressiveTheme.typography.numericLabel.copy(fontSize = 11.sp),
                                             color = Color.White,
                                         )
                                     }
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "${CurrencyFormatter.formatDigits(row.baseCount, useIndianGrouping)} → ${CurrencyFormatter.formatDigits(row.targetCount, useIndianGrouping)}",
+                                        text = styledNumericText("${CurrencyFormatter.formatDigits(row.baseCount, useIndianGrouping)} → ${CurrencyFormatter.formatDigits(row.targetCount, useIndianGrouping)}"),
                                         style = ExpressiveTheme.typography.labelMediumEmphasized,
                                         color = cs.onSurface,
                                     )
                                     Text(
-                                        text = "${formatSignedPieces(row.countDelta, useIndianGrouping)} pcs",
+                                        text = styledNumericText("${formatSignedPieces(row.countDelta, useIndianGrouping)} pcs"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = deltaColor,
                                     )
@@ -340,7 +341,7 @@ private fun CompareSlipHeaderCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = DateFormatter.formatDateTime(record.timestamp),
+                text = styledNumericText(DateFormatter.formatDateTime(record.timestamp)),
                 style = MaterialTheme.typography.labelSmall,
                 color = cs.onSurfaceVariant,
                 maxLines = 1,

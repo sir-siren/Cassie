@@ -1,24 +1,105 @@
+@file:OptIn(ExperimentalTextApi::class)
+
 package com.cashcounter.ledger.core.designsystem
 
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.cashcounter.ledger.R
 
-// Locally bundled Google Sans Flex font family for crisp, legible headings, labels, body,
-// and tabular numeric readouts across Latin and system-fallback Indic scripts.
+// Locally bundled official Google Sans Flex variable font (.ttf).
+// Standard UI text uses normal width (100) with true variable weights.
 val GoogleSansFlex = FontFamily(
-    Font(resId = R.font.google_sans_flex, weight = FontWeight.Normal),
+    Font(
+        resId = R.font.google_sans_flex,
+        weight = FontWeight.Normal,
+        variationSettings = FontVariation.Settings(FontVariation.weight(400)),
+    ),
+    Font(
+        resId = R.font.google_sans_flex,
+        weight = FontWeight.Medium,
+        variationSettings = FontVariation.Settings(FontVariation.weight(500)),
+    ),
+    Font(
+        resId = R.font.google_sans_flex,
+        weight = FontWeight.SemiBold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(600)),
+    ),
+    Font(
+        resId = R.font.google_sans_flex,
+        weight = FontWeight.Bold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(700)),
+    ),
+    Font(
+        resId = R.font.google_sans_flex,
+        weight = FontWeight.ExtraBold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(800)),
+    ),
+)
+
+// Exact Google Sans Flex variable settings for ALL numbers across Dark & Light themes:
+// Slant = 0, Width = 64, Weight = 500, Grad = 100, Rond = 0.
+private val GoogleSansFlexNumericVariation = FontVariation.Settings(
+    FontVariation.slant(0f),
+    FontVariation.width(64f),
+    FontVariation.weight(500),
+    FontVariation.grade(100),
+    FontVariation.Setting("ROND", 0f),
+)
+
+// Register all standard FontWeight slots to the exact numeric variation so no call site
+// triggers Android faux-bold synthesis or reverts to default width.
+val GoogleSansFlexNumeric: FontFamily = FontFamily(
+    Font(resId = R.font.google_sans_flex, weight = FontWeight.Thin, variationSettings = GoogleSansFlexNumericVariation),
+    Font(resId = R.font.google_sans_flex, weight = FontWeight.ExtraLight, variationSettings = GoogleSansFlexNumericVariation),
+    Font(resId = R.font.google_sans_flex, weight = FontWeight.Light, variationSettings = GoogleSansFlexNumericVariation),
+    Font(resId = R.font.google_sans_flex, weight = FontWeight.Normal, variationSettings = GoogleSansFlexNumericVariation),
+    Font(resId = R.font.google_sans_flex, weight = FontWeight.Medium, variationSettings = GoogleSansFlexNumericVariation),
+    Font(resId = R.font.google_sans_flex, weight = FontWeight.SemiBold, variationSettings = GoogleSansFlexNumericVariation),
+    Font(resId = R.font.google_sans_flex, weight = FontWeight.Bold, variationSettings = GoogleSansFlexNumericVariation),
+    Font(resId = R.font.google_sans_flex, weight = FontWeight.ExtraBold, variationSettings = GoogleSansFlexNumericVariation),
+    Font(resId = R.font.google_sans_flex, weight = FontWeight.Black, variationSettings = GoogleSansFlexNumericVariation),
 )
 
 val GoogleSansFlexDisplay: FontFamily = GoogleSansFlex
 val GoogleSansFlexBody: FontFamily = GoogleSansFlex
-val GoogleSansFlexNumeric: FontFamily = GoogleSansFlex
+
+private val NumericTokenRegex = Regex("""(?:[₹+\-−±]\s?)?\d[\d,.:]*(?:%|B\b)?""")
+
+private val NumericSpanStyle = SpanStyle(
+    fontFamily = GoogleSansFlexNumeric,
+    fontWeight = FontWeight.Medium,
+    fontFeatureSettings = "tnum",
+)
+
+/**
+ * Applies [GoogleSansFlexNumeric] (slnt=0, wdth=64, wght=500, GRAD=100, ROND=0) with tabular
+ * numerals to every numeric token inside mixed label+number strings, while keeping surrounding
+ * prose in the standard font family.
+ */
+fun styledNumericText(text: String): AnnotatedString {
+    if (!text.any { it in '0'..'9' }) return AnnotatedString(text)
+    return buildAnnotatedString {
+        append(text)
+        NumericTokenRegex.findAll(text).forEach { match ->
+            addStyle(
+                style = NumericSpanStyle,
+                start = match.range.first,
+                end = match.range.last + 1,
+            )
+        }
+    }
+}
 
 val LedgerTypography = Typography(
     displayLarge = TextStyle(
@@ -257,41 +338,50 @@ data class ExpressiveTypography(
     ),
     val numericDisplay: TextStyle = TextStyle(
         fontFamily = GoogleSansFlexNumeric,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.Medium,
         fontSize = 52.sp,
         lineHeight = 56.sp,
-        letterSpacing = (-1.5).sp,
+        letterSpacing = 0.sp,
         fontFeatureSettings = "tnum",
     ),
     val numericHero: TextStyle = TextStyle(
         fontFamily = GoogleSansFlexNumeric,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.Medium,
         fontSize = 40.sp,
         lineHeight = 44.sp,
-        letterSpacing = (-1.2).sp,
+        letterSpacing = 0.sp,
         fontFeatureSettings = "tnum",
     ),
     val numericHeadline: TextStyle = TextStyle(
         fontFamily = GoogleSansFlexNumeric,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Medium,
         fontSize = 27.sp,
         lineHeight = 32.sp,
-        letterSpacing = (-0.6).sp,
+        letterSpacing = 0.sp,
         fontFeatureSettings = "tnum",
     ),
     val numericTitle: TextStyle = TextStyle(
         fontFamily = GoogleSansFlexNumeric,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Medium,
         fontSize = 18.sp,
         lineHeight = 22.sp,
-        letterSpacing = (-0.3).sp,
+        letterSpacing = 0.sp,
         fontFeatureSettings = "tnum",
     ),
     val numericBody: TextStyle = TextStyle(
         fontFamily = GoogleSansFlexNumeric,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
         lineHeight = 19.sp,
+        letterSpacing = 0.sp,
+        fontFeatureSettings = "tnum",
+    ),
+    val numericLabel: TextStyle = TextStyle(
+        fontFamily = GoogleSansFlexNumeric,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.sp,
         fontFeatureSettings = "tnum",
     ),
 )

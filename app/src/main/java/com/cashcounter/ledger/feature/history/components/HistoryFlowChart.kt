@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.feature.history.DailyFlowPoint
 import com.cashcounter.ledger.feature.history.SummaryWindow
 import java.math.BigInteger
@@ -81,7 +82,7 @@ fun HistoryFlowChart(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = if (window == SummaryWindow.SEVEN_DAYS) "7-DAY FLOW TREND" else "30-DAY FLOW TREND",
+                    text = styledNumericText(if (window == SummaryWindow.SEVEN_DAYS) "7-DAY FLOW TREND" else "30-DAY FLOW TREND"),
                     style = ExpressiveTheme.typography.labelSmallEmphasized,
                     color = cs.onSurfaceVariant,
                 )
@@ -170,7 +171,7 @@ fun HistoryFlowChart(
             ) {
                 points.forEach { pt ->
                     Text(
-                        text = pt.label,
+                        text = styledNumericText(pt.label),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = cs.onSurfaceVariant,
                         textAlign = TextAlign.Center,

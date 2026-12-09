@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.GoogleSansFlexNumeric
+import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.TillVarianceStatus
 import com.cashcounter.ledger.core.ui.AutoSizeAmountText
 import com.cashcounter.ledger.core.ui.CaisseHaptics
@@ -121,7 +122,7 @@ fun CounterTotalCard(
                         TillVarianceStatus.NONE -> "${state.formattedTotalPieces} pcs • ${state.amountInWords}"
                     }
                     Text(
-                        text = subtitleLine,
+                        text = styledNumericText(subtitleLine),
                         style = ExpressiveTheme.typography.labelSmallEmphasized,
                         color = palette.heroCardFg.copy(alpha = 0.88f),
                         maxLines = 1,
@@ -206,7 +207,7 @@ fun CounterTotalCard(
                         ) {
                             Text(
                                 text = "${state.totalBankBundles}B",
-                                style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 9.5.sp),
+                                style = ExpressiveTheme.typography.numericLabel.copy(fontSize = 10.sp),
                                 color = palette.heroPillFg,
                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
                             )
@@ -238,11 +239,13 @@ fun CounterTotalCard(
                                 modifier = Modifier.size(12.dp),
                             )
                             Text(
-                                text = if (state.expectedAmount != null) {
-                                    "Target ${state.formattedExpectedAmount}"
-                                } else {
-                                    "Expected Cash"
-                                },
+                                text = styledNumericText(
+                                    if (state.expectedAmount != null) {
+                                        "Target ${state.formattedExpectedAmount}"
+                                    } else {
+                                        "Expected Cash"
+                                    },
+                                ),
                                 style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 10.5.sp),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -339,12 +342,12 @@ fun CounterTotalCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "+ Digital ${state.formattedDigitalTotal}",
+                            text = styledNumericText("+ Digital ${state.formattedDigitalTotal}"),
                             style = ExpressiveTheme.typography.labelSmallEmphasized,
                             color = palette.heroPillFg.copy(alpha = 0.82f),
                         )
                         Text(
-                            text = "Shift Total ${state.formattedShiftGrandTotal}",
+                            text = styledNumericText("Shift Total ${state.formattedShiftGrandTotal}"),
                             style = ExpressiveTheme.typography.labelMediumEmphasized.copy(fontWeight = FontWeight.ExtraBold),
                             color = palette.heroAmountColor,
                         )
@@ -502,7 +505,7 @@ fun CounterTotalCard(
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Text(
-                                    text = statusHeadline,
+                                    text = styledNumericText(statusHeadline),
                                     style = ExpressiveTheme.typography.labelLargeEmphasized,
                                     maxLines = 2,
                                 )

@@ -52,6 +52,7 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedButtonGroup
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.HapticStyle
+import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.ShiftTag
 import com.cashcounter.ledger.core.ui.CaisseHaptics
@@ -332,7 +333,7 @@ fun RegisterEntryCard(
                     )
                     if (hasDigitalSettlement) {
                         Text(
-                            text = "Digital $formattedDigitalTotal • Shift Grand Total $formattedShiftGrandTotal",
+                            text = styledNumericText("Digital $formattedDigitalTotal • Shift Grand Total $formattedShiftGrandTotal"),
                             style = MaterialTheme.typography.labelSmall,
                             color = cs.primary,
                         )
@@ -362,6 +363,7 @@ fun RegisterEntryCard(
                         onValueChange = { onUpiChange(filterAsciiDigits(it).take(15)) },
                         label = { Text("UPI ₹") },
                         singleLine = true,
+                        textStyle = ExpressiveTheme.typography.numericBody,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                         shape = FieldShape,
                         colors = fieldColors,
@@ -374,6 +376,7 @@ fun RegisterEntryCard(
                         onValueChange = { onCardChange(filterAsciiDigits(it).take(15)) },
                         label = { Text("Card ₹") },
                         singleLine = true,
+                        textStyle = ExpressiveTheme.typography.numericBody,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                         shape = FieldShape,
                         colors = fieldColors,
@@ -392,6 +395,7 @@ fun RegisterEntryCard(
                         onValueChange = { onBankChange(filterAsciiDigits(it).take(15)) },
                         label = { Text("Bank Transfer ₹") },
                         singleLine = true,
+                        textStyle = ExpressiveTheme.typography.numericBody,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                         shape = FieldShape,
@@ -428,12 +432,12 @@ fun RegisterEntryCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "Digital Total: $formattedDigitalTotal",
+                            text = styledNumericText("Digital Total: $formattedDigitalTotal"),
                             style = ExpressiveTheme.typography.labelSmallEmphasized,
                             color = cs.onSurfaceVariant,
                         )
                         Text(
-                            text = "Shift Total: $formattedShiftGrandTotal",
+                            text = styledNumericText("Shift Total: $formattedShiftGrandTotal"),
                             style = ExpressiveTheme.typography.labelMediumEmphasized.copy(fontWeight = FontWeight.ExtraBold),
                             color = cs.primary,
                         )
