@@ -139,13 +139,13 @@ class CaisseUiAndE2eTest {
     fun counterUnlimitedInputSeparateNotesAndCoinsContainersAndStandardNavbar() {
         mountApp(UserSettings(themeMode = "LIGHT", onboardingCompleted = true))
 
-        // v3.0.0 Capsule-Pill Labeled Bottom Navigation Bar (not floating) and Caisse brand header
+        // Light Theme Figma bottom navigation bar (icon-only with lime rounded pill) and Counter header
         composeRule.onNodeWithTag("bottom_navbar").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("floating_bottom_navbar").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("nav_calculator").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Calculator").assertIsDisplayed()
-        composeRule.onNodeWithText("Calculator").assertIsDisplayed()
-        composeRule.onNodeWithText("Caisse").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("History").assertIsDisplayed()
+        composeRule.onNodeWithText("Counter").assertIsDisplayed()
         composeRule.onNodeWithTag("counter_notes_container").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("currency_status_badge").fetchSemanticsNodes().size)
         // Verify removed drawer switcher, opening float, and dock tag/step buttons are absent

@@ -1572,4 +1572,45 @@ object CaisseIcons {
             verticalLineTo(13f)
             close()
         }.also { _newReleases = it }
+
+    private var _rupeeCoin: ImageVector? = null
+    val RupeeCoin: ImageVector
+        get() = _rupeeCoin ?: materialIcon("RupeeCoin") {
+            // Outer coin ring
+            moveTo(12f, 2f)
+            curveTo(6.48f, 2f, 2f, 6.48f, 2f, 12f)
+            curveTo(2f, 17.52f, 6.48f, 22f, 12f, 22f)
+            curveTo(17.52f, 22f, 22f, 17.52f, 22f, 12f)
+            curveTo(22f, 6.48f, 17.52f, 2f, 12f, 2f)
+            close()
+            moveTo(12f, 20.2f)
+            curveTo(7.47f, 20.2f, 3.8f, 16.53f, 3.8f, 12f)
+            curveTo(3.8f, 7.47f, 7.47f, 3.8f, 12f, 3.8f)
+            curveTo(16.53f, 3.8f, 20.2f, 7.47f, 20.2f, 12f)
+            curveTo(20.2f, 16.53f, 16.53f, 20.2f, 12f, 20.2f)
+            close()
+            // Clean Rupee glyph (₹) centered inside ring
+            moveTo(8.5f, 7.2f)
+            horizontalLineTo(15.5f)
+            verticalLineTo(8.6f)
+            horizontalLineTo(13.2f)
+            curveTo(13.55f, 9.05f, 13.78f, 9.6f, 13.86f, 10.2f)
+            horizontalLineTo(15.5f)
+            verticalLineTo(11.5f)
+            horizontalLineTo(13.84f)
+            curveTo(13.56f, 13.02f, 12.35f, 14.05f, 10.6f, 14.2f)
+            lineTo(14.3f, 17.6f)
+            horizontalLineTo(12.2f)
+            lineTo(8.5f, 14.1f)
+            verticalLineTo(12.9f)
+            horizontalLineTo(10.2f)
+            curveTo(11.35f, 12.9f, 12.1f, 12.35f, 12.32f, 11.5f)
+            horizontalLineTo(8.5f)
+            verticalLineTo(10.2f)
+            horizontalLineTo(12.3f)
+            curveTo(12.06f, 9.25f, 11.3f, 8.6f, 10.15f, 8.6f)
+            horizontalLineTo(8.5f)
+            verticalLineTo(7.2f)
+            close()
+        }.also { _rupeeCoin = it }
 }

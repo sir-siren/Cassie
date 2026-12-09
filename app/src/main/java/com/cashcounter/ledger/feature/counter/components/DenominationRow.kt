@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -51,6 +52,10 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveRepeatStepperButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveSegmentedListSurface
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.GoogleSansFlexNumeric
+import com.cashcounter.ledger.core.designsystem.LightCoinsStepLabel
+import com.cashcounter.ledger.core.designsystem.LightStepChipUnselectedBorder
+import com.cashcounter.ledger.core.designsystem.LightStepPillBg
+import com.cashcounter.ledger.core.designsystem.LightStepPillBorder
 import com.cashcounter.ledger.core.ui.AutoSizeAmountText
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
@@ -63,6 +68,8 @@ import com.cashcounter.ledger.feature.counter.DenominationRowState
 
 private val SectionContainerShape = RoundedCornerShape(16.dp)
 private val CountInputShape = RoundedCornerShape(8.dp)
+private val LightCountInputShape = RoundedCornerShape(10.dp)
+private val LightPillShape8 = RoundedCornerShape(8.dp)
 private val IconTileShape = RoundedCornerShape(4.dp)
 private val ChipShape4 = RoundedCornerShape(4.dp)
 
@@ -100,19 +107,21 @@ fun DenominationSectionContainer(
     val totalBg = if (isCoinsSection) palette.coinsTotalBg else palette.notesTotalBg
     val totalFg = if (isCoinsSection) palette.coinsTotalFg else palette.notesTotalFg
 
+    val isLight = !palette.isDark
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = SectionContainerShape,
         color = sectionBg,
         border = BorderStroke(
-            width = if (!palette.isDark) 1.5.dp else 1.dp,
-            color = if (hasActive && !palette.isDark) sectionAccent.copy(alpha = 0.42f) else sectionBorder,
+            width = if (isLight) 1.5.dp else 1.dp,
+            color = if (isLight) palette.strongBorder else sectionBorder,
         ),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = if (compact) 7.dp else 10.dp),
+                .padding(horizontal = if (isLight) 10.dp else 8.dp, vertical = if (compact) 7.dp else 10.dp),
             verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
         ) {
             Row(
@@ -127,7 +136,11 @@ fun DenominationSectionContainer(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Surface(
-                        shape = IconTileShape,
+                        shape = when {
+                            isLight && isCoinsSection -> CircleShape
+                            isLight -> LightPillShape8
+                            else -> IconTileShape
+                        },
                         color = badgeBg,
                         modifier = Modifier.size(if (compact) 28.dp else 32.dp),
                     ) {
@@ -158,27 +171,27 @@ fun DenominationSectionContainer(
                 }
 
                 Surface(
-                    shape = ChipShape4,
-                    color = if (hasActive) totalBg else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = if (palette.isDark) 0.55f else 0.92f),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (hasActive) {
-                            if (palette.isDark) palette.strongBorder else sectionAccent.copy(alpha = 0.45f)
-                        } else {
-                            sectionBorder
-                        },
-                    ),
+                    shape = if (isLight) LightPillShape8 else ChipShape4,
+                    color = if (isLight || hasActive) totalBg else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.55f),
+                    border = if (isLight) {
+                        null
+                    } else {
+                        BorderStroke(
+                            width = 1.dp,
+                            color = if (hasActive) palette.strongBorder else sectionBorder,
+                        )
+                    },
                 ) {
                     AutoSizeAmountText(
                         text = formattedSectionTotal,
-                        color = if (hasActive) totalFg else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (isLight || hasActive) totalFg else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxFontSize = 13.sp,
                         minFontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                         modifier = Modifier
                             .widthIn(max = 170.dp)
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            .padding(horizontal = 10.dp, vertical = if (isLight) 5.dp else 4.dp),
                     )
                 }
             }
@@ -194,7 +207,11 @@ fun DenominationSectionContainer(
                     Text(
                         text = "STEP",
                         style = ExpressiveTheme.typography.labelSmallEmphasized,
-                        color = if (palette.isDark) MaterialTheme.colorScheme.onSurfaceVariant else sectionAccent.copy(alpha = 0.85f),
+                        color = when {
+                            palette.isDark -> MaterialTheme.colorScheme.onSurfaceVariant
+                            isCoinsSection -> LightCoinsStepLabel
+                            else -> palette.strongBorder
+                        },
                     )
                     CashCounterUiState.BUNDLE_STEP_OPTIONS.forEach { preset ->
                         val selected = stepMagnitude == preset
@@ -203,23 +220,28 @@ fun DenominationSectionContainer(
                                 CaisseHaptics.tick(view, hapticsEnabled)
                                 onStepMagnitudeChange(preset)
                             },
-                            shape = if (selected && !palette.isDark) RoundedCornerShape(14.dp) else ChipShape4,
+                            shape = when {
+                                selected && isLight -> CircleShape
+                                isLight -> LightPillShape8
+                                else -> ChipShape4
+                            },
                             color = if (selected) {
-                                if (palette.isDark) MaterialTheme.colorScheme.primaryContainer else Color(0xFFB18CFF)
+                                if (palette.isDark) MaterialTheme.colorScheme.primaryContainer else LightStepPillBg
                             } else {
-                                MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = if (palette.isDark) 0.6f else 0.95f)
+                                if (isLight) MaterialTheme.colorScheme.surfaceBright else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.6f)
                             },
                             contentColor = if (selected) {
-                                if (palette.isDark) MaterialTheme.colorScheme.onPrimaryContainer else Color(0xFF290166)
+                                if (palette.isDark) MaterialTheme.colorScheme.onPrimaryContainer else LightStepPillBorder
                             } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                                if (isLight && isCoinsSection) palette.strongBorder else MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             border = BorderStroke(
                                 width = 1.dp,
-                                color = if (selected) {
-                                    if (palette.isDark) sectionAccent.copy(alpha = 0.38f) else Color(0xFF290166)
-                                } else {
-                                    if (palette.isDark) sectionBorder else sectionBorder.copy(alpha = 0.5f)
+                                color = when {
+                                    selected && isLight -> LightStepPillBorder
+                                    selected -> sectionAccent.copy(alpha = 0.38f)
+                                    isLight -> LightStepChipUnselectedBorder
+                                    else -> sectionBorder
                                 },
                             ),
                             modifier = Modifier
@@ -233,7 +255,10 @@ fun DenominationSectionContainer(
                             ) {
                                 Text(
                                     text = if (preset == 1) "±1" else "+$preset",
-                                    style = ExpressiveTheme.typography.numericLabel.copy(fontSize = 12.5.sp),
+                                    style = ExpressiveTheme.typography.numericLabel.copy(
+                                        fontSize = 12.5.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                    ),
                                     maxLines = 1,
                                 )
                             }
@@ -340,6 +365,8 @@ fun DenominationRow(
         }
     }
 
+    val isLight = !palette.isDark
+
     ExpressiveSegmentedListSurface(
         index = index,
         count = totalCount,
@@ -347,17 +374,17 @@ fun DenominationRow(
         emphasizedColor = if (palette.isDark) {
             MaterialTheme.colorScheme.surfaceContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLowest
+            MaterialTheme.colorScheme.surface
         },
         defaultColor = if (palette.isDark) {
             MaterialTheme.colorScheme.surfaceContainerLow
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLowest
+            MaterialTheme.colorScheme.surface
         },
-        borderColor = if (isActive) {
-            if (palette.isDark) palette.strongBorder else sectionAccent.copy(alpha = 0.52f)
-        } else {
-            sectionBorder
+        borderColor = when {
+            isLight -> palette.strongBorder
+            isActive -> palette.strongBorder
+            else -> sectionBorder
         },
         modifier = Modifier
             .fillMaxWidth()
@@ -379,13 +406,13 @@ fun DenominationRow(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Surface(
-                        shape = ChipShape4,
-                        color = if (!palette.isDark) badgeColors.fill else accent,
-                        border = if (!palette.isDark) BorderStroke(1.25.dp, badgeColors.border) else null,
-                        modifier = Modifier.defaultMinSize(minWidth = if (compact) 56.dp else 64.dp),
+                        shape = if (isLight) LightPillShape8 else ChipShape4,
+                        color = if (isLight) badgeColors.fill else accent,
+                        border = if (isLight) BorderStroke(1.25.dp, badgeColors.border) else null,
+                        modifier = Modifier.defaultMinSize(minWidth = if (compact) 58.dp else 72.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 3.dp else 4.dp),
+                            modifier = Modifier.padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 3.dp else 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
@@ -395,7 +422,7 @@ fun DenominationRow(
                                     fontSize = if (compact) 13.sp else 14.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                 ),
-                                color = if (!palette.isDark) badgeColors.content else Color.White,
+                                color = if (isLight) badgeColors.content else Color.White,
                                 maxLines = 1,
                             )
                             if (spec.isCoin) {
@@ -404,7 +431,7 @@ fun DenominationRow(
                                     text = "C",
                                     style = ExpressiveTheme.typography.labelSmallEmphasized,
                                     fontSize = 8.sp,
-                                    color = if (!palette.isDark) badgeColors.content.copy(alpha = 0.90f) else Color.White.copy(alpha = 0.90f),
+                                    color = if (isLight) badgeColors.content.copy(alpha = 0.90f) else Color.White.copy(alpha = 0.90f),
                                     maxLines = 1,
                                 )
                             }
@@ -470,7 +497,7 @@ fun DenominationRow(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 ExpressiveRepeatStepperButton(
                     icon = CaisseIcons.Remove,
@@ -478,14 +505,15 @@ fun DenominationRow(
                     enabled = isActive,
                     stepSign = -1,
                     stepMagnitude = stepMagnitude,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    containerColor = if (isLight) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = if (isLight) palette.strongBorder else MaterialTheme.colorScheme.onSurface,
+                    borderColor = if (isLight) palette.strongBorder else null,
                     onStep = handleStep,
                     modifier = Modifier.testTag("denom_dec_${spec.id}"),
                 )
 
                 Surface(
-                    shape = CountInputShape,
+                    shape = if (isLight) LightCountInputShape else CountInputShape,
                     color = if (palette.isDark) {
                         if (isActive || isFocused) {
                             MaterialTheme.colorScheme.surfaceContainerHigh
@@ -493,11 +521,7 @@ fun DenominationRow(
                             MaterialTheme.colorScheme.surfaceContainerLow
                         }
                     } else {
-                        if (isActive || isFocused) {
-                            sectionTotalBg.copy(alpha = 0.55f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        }
+                        MaterialTheme.colorScheme.surface
                     },
                     border = BorderStroke(
                         width = if (isFocused) 1.5.dp else 1.dp,
@@ -508,16 +532,12 @@ fun DenominationRow(
                                 else -> sectionBorder
                             }
                         } else {
-                            when {
-                                isFocused -> sectionAccent
-                                isActive -> sectionAccent.copy(alpha = 0.65f)
-                                else -> sectionBorder
-                            }
+                            palette.strongBorder
                         },
                     ),
                     modifier = Modifier
-                        .width(if (localText.length >= 6) 90.dp else 74.dp)
-                        .height(if (compact) 40.dp else 46.dp),
+                        .width(if (localText.length >= 6) 86.dp else if (isLight) 66.dp else 74.dp)
+                        .height(if (compact) 38.dp else if (isLight) 42.dp else 46.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         val baseInputMod = Modifier
@@ -583,8 +603,9 @@ fun DenominationRow(
                     enabled = true,
                     stepSign = 1,
                     stepMagnitude = stepMagnitude,
-                    containerColor = if (palette.isDark) MaterialTheme.colorScheme.surfaceContainerHighest else sectionTotalBg,
-                    contentColor = if (palette.isDark) MaterialTheme.colorScheme.onSurface else sectionTotalFg,
+                    containerColor = if (isLight) palette.calc.limeFill else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = if (isLight) palette.strongBorder else MaterialTheme.colorScheme.onSurface,
+                    borderColor = if (isLight) palette.calc.limeBorder else null,
                     onStep = handleStep,
                     modifier = Modifier.testTag("denom_inc_${spec.id}"),
                 )

@@ -270,6 +270,20 @@ fun LedgerCard(
 @Composable
 fun caisseTextFieldColors(): TextFieldColors {
     val cs = MaterialTheme.colorScheme
+    val palette = LocalLedgerPalette.current
+    if (!palette.isDark) {
+        return OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = cs.surface,
+            unfocusedContainerColor = cs.surface,
+            focusedBorderColor = palette.strongBorder,
+            unfocusedBorderColor = palette.border,
+            focusedLabelColor = palette.strongBorder,
+            unfocusedLabelColor = cs.onSurfaceVariant,
+            focusedTextColor = cs.onSurface,
+            unfocusedTextColor = cs.onSurface,
+            cursorColor = palette.strongBorder,
+        )
+    }
     return OutlinedTextFieldDefaults.colors(
         focusedContainerColor = cs.surfaceContainerLowest,
         unfocusedContainerColor = cs.surfaceContainerLow,
@@ -350,6 +364,7 @@ fun EmptyStateBox(
     subtitle: String,
     modifier: Modifier = Modifier,
 ) {
+    val palette = LocalLedgerPalette.current
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -357,29 +372,58 @@ fun EmptyStateBox(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        ExpressiveCookieBadge(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            shape = ExpressiveTheme.shapes.cookie12,
-            modifier = Modifier.size(76.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.size(30.dp),
-            )
+        if (!palette.isDark) {
+            ExpressiveCookieBadge(
+                containerColor = palette.calc.limeFill,
+                shape = RoundedCornerShape(28.dp),
+                modifier = Modifier.size(96.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = palette.strongBorder,
+                    modifier = Modifier.size(42.dp),
+                )
+            }
+        } else {
+            ExpressiveCookieBadge(
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                shape = ExpressiveTheme.shapes.cookie12,
+                modifier = Modifier.size(76.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.size(30.dp),
+                )
+            }
         }
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(if (!palette.isDark) 20.dp else 18.dp))
         Text(
             text = title,
-            style = ExpressiveTheme.typography.titleMediumEmphasized,
+            style = if (!palette.isDark) {
+                MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            } else {
+                ExpressiveTheme.typography.titleMediumEmphasized
+            },
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(if (!palette.isDark) 10.dp else 8.dp))
         Text(
             text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
+            style = if (!palette.isDark) {
+                MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 15.5.sp,
+                    lineHeight = 22.sp,
+                )
+            } else {
+                MaterialTheme.typography.bodyMedium
+            },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )

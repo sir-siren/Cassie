@@ -83,7 +83,8 @@ fun CounterTotalCard(
     val cs = MaterialTheme.colorScheme
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
-    val heroBorder = BorderStroke(if (!palette.isDark) 2.dp else 1.dp, palette.border)
+    val isLight = !palette.isDark
+    val heroBorder = BorderStroke(if (isLight) 1.5.dp else 1.dp, if (isLight) palette.strongBorder else palette.border)
 
     if (isCompactTypingMode) {
         Surface(
@@ -194,22 +195,25 @@ fun CounterTotalCard(
                         } else {
                             "LIVE REGISTER"
                         },
-                        style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 10.sp),
-                        color = palette.heroCardFg.copy(alpha = 0.84f),
+                        style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
+                            fontSize = if (isLight) 11.sp else 10.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = if (isLight) palette.heroCardFg else palette.heroCardFg.copy(alpha = 0.84f),
                         maxLines = 1,
                     )
                     if (state.totalBankBundles.signum() > 0) {
                         Surface(
-                            shape = CompactChipShape,
+                            shape = if (isLight) PiecesBadgeShape else CompactChipShape,
                             color = palette.heroPillBg,
-                            border = BorderStroke(1.dp, palette.border),
+                            border = if (isLight) null else BorderStroke(1.dp, palette.border),
                             modifier = Modifier.testTag("counter_bundles_badge"),
                         ) {
                             Text(
                                 text = "${state.totalBankBundles}B",
                                 style = ExpressiveTheme.typography.numericLabel.copy(fontSize = 10.sp),
                                 color = palette.heroPillFg,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
                     }
@@ -218,20 +222,23 @@ fun CounterTotalCard(
                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                     Surface(
                         onClick = onToggleTargetInput,
-                        shape = CompactChipShape,
+                        shape = if (isLight) PiecesBadgeShape else CompactChipShape,
                         color = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeBg else palette.heroPillBg,
                         contentColor = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeFg else palette.heroPillFg,
-                        border = if (showTargetInput || state.expectedAmount != null) {
-                            if (palette.isDark) BorderStroke(1.dp, palette.strongBorder) else null
-                        } else {
-                            BorderStroke(1.dp, palette.border)
+                        border = when {
+                            isLight -> null
+                            showTargetInput || state.expectedAmount != null -> BorderStroke(1.dp, palette.strongBorder)
+                            else -> BorderStroke(1.dp, palette.border)
                         },
                         modifier = Modifier.testTag("counter_reconcile_toggle"),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(
+                                horizontal = if (isLight) 10.dp else 8.dp,
+                                vertical = if (isLight) 5.dp else 4.dp,
+                            ),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             Icon(
                                 imageVector = CaisseIcons.Flag,
@@ -246,7 +253,7 @@ fun CounterTotalCard(
                                         "Expected Cash"
                                     },
                                 ),
-                                style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 10.5.sp),
+                                style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 11.sp),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -312,11 +319,18 @@ fun CounterTotalCard(
 
             Text(
                 text = state.amountInWords,
-                style = ExpressiveTheme.typography.editorialSubtitleItalic.copy(
-                    fontSize = 11.5.sp,
-                    lineHeight = 14.5.sp,
-                ),
-                color = palette.heroCardFg.copy(alpha = 0.90f),
+                style = if (isLight) {
+                    MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                    )
+                } else {
+                    ExpressiveTheme.typography.editorialSubtitleItalic.copy(
+                        fontSize = 11.5.sp,
+                        lineHeight = 14.5.sp,
+                    )
+                },
+                color = palette.heroCardFg.copy(alpha = if (isLight) 0.85f else 0.90f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -325,11 +339,11 @@ fun CounterTotalCard(
             )
 
             if (state.hasDigitalSettlement) {
-                Spacer(modifier = Modifier.height(5.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Surface(
-                    shape = CompactChipShape,
+                    shape = if (isLight) PiecesBadgeShape else CompactChipShape,
                     color = palette.heroPillBg,
-                    border = BorderStroke(1.dp, palette.border),
+                    border = if (isLight) null else BorderStroke(1.dp, palette.border),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("counter_shift_grand_total_bar"),
@@ -337,19 +351,19 @@ fun CounterTotalCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = styledNumericText("+ Digital ${state.formattedDigitalTotal}"),
                             style = ExpressiveTheme.typography.labelSmallEmphasized,
-                            color = palette.heroPillFg.copy(alpha = 0.82f),
+                            color = palette.heroPillFg.copy(alpha = 0.85f),
                         )
                         Text(
                             text = styledNumericText("Shift Total ${state.formattedShiftGrandTotal}"),
                             style = ExpressiveTheme.typography.labelMediumEmphasized.copy(fontWeight = FontWeight.ExtraBold),
-                            color = palette.heroAmountColor,
+                            color = if (isLight) palette.heroCardBg else palette.heroAmountColor,
                         )
                     }
                 }

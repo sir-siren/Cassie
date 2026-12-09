@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -40,7 +41,12 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,10 +71,19 @@ import com.cashcounter.ledger.domain.update.model.ReleaseInfo
 import com.cashcounter.ledger.domain.update.model.UpdateState
 
 private val HeroCardShape = RoundedCornerShape(10.dp)
+private val LightHeroCardShape = RoundedCornerShape(22.dp)
 private val SectionCardShape = RoundedCornerShape(10.dp)
+private val LightSectionCardShape = RoundedCornerShape(22.dp)
 private val BentoTileShape = RoundedCornerShape(8.dp)
+private val LightBentoTileShape = RoundedCornerShape(16.dp)
+private val LightInputShape = RoundedCornerShape(14.dp)
+private val LightLogoShape = RoundedCornerShape(14.dp)
 private val IconTileShape = RoundedCornerShape(6.dp)
+private val LightIconTileShape = RoundedCornerShape(12.dp)
+private val LightMiniIconTileShape = RoundedCornerShape(10.dp)
 private val ChipShape = RoundedCornerShape(6.dp)
+private val LightChipShape = RoundedCornerShape(12.dp)
+private val LightVersionChipShape = RoundedCornerShape(10.dp)
 
 @Composable
 internal fun CaisseBrandAndUpdateCard(
@@ -81,21 +96,22 @@ internal fun CaisseBrandAndUpdateCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = ExpressiveTheme.palette
+    val isLight = !palette.isDark
     val cs = MaterialTheme.colorScheme
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
 
     Surface(
-        shape = HeroCardShape,
+        shape = if (isLight) LightHeroCardShape else HeroCardShape,
         color = palette.heroCardBg,
-        border = BorderStroke(1.dp, palette.border),
+        border = BorderStroke(1.dp, if (isLight) palette.strongBorder else palette.border),
         modifier = modifier.testTag("settings_updates_card"),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(if (isLight) 16.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isLight) 14.dp else 10.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -107,82 +123,137 @@ internal fun CaisseBrandAndUpdateCard(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    ExpressiveCookieBadge(
-                        containerColor = if (palette.isDark) CaisseBrandMint else palette.heroPillBg,
-                        shape = ExpressiveTheme.shapes.cookie12,
-                        modifier = Modifier.size(50.dp),
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_caisse_logo),
-                            contentDescription = "Caisse brand mark",
-                            modifier = Modifier.size(28.dp),
-                        )
+                    if (isLight) {
+                        Surface(
+                            shape = LightLogoShape,
+                            color = cs.surface,
+                            border = BorderStroke(1.dp, palette.strongBorder),
+                            modifier = Modifier.size(56.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_caisse_logo),
+                                    contentDescription = "Caisse brand mark",
+                                    modifier = Modifier.size(34.dp),
+                                )
+                            }
+                        }
+                    } else {
+                        ExpressiveCookieBadge(
+                            containerColor = CaisseBrandMint,
+                            shape = ExpressiveTheme.shapes.cookie12,
+                            modifier = Modifier.size(50.dp),
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_caisse_logo),
+                                contentDescription = "Caisse brand mark",
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
                     }
                     Column {
                         Text(
                             text = "Caisse",
-                            style = ExpressiveTheme.typography.editorialBrand,
+                            style = if (isLight) {
+                                ExpressiveTheme.typography.editorialBrand.copy(
+                                    fontSize = 26.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            } else {
+                                ExpressiveTheme.typography.editorialBrand
+                            },
                             color = palette.heroAmountColor,
                         )
                         Text(
                             text = "Cash Register & Calculator",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = palette.heroCardFg.copy(alpha = 0.78f),
+                            style = if (isLight) {
+                                MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            } else {
+                                MaterialTheme.typography.labelMedium
+                            },
+                            color = if (isLight) palette.strongBorder else palette.heroCardFg.copy(alpha = 0.78f),
                         )
                     }
                 }
 
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
+                if (isLight) {
                     Surface(
                         onClick = {
                             CaisseHaptics.click(view, hapticsEnabled)
                             onOpenWhatsNew()
                         },
-                        shape = ChipShape,
+                        shape = LightVersionChipShape,
                         color = palette.heroPillBg,
-                        border = BorderStroke(1.dp, palette.border),
                         modifier = Modifier.testTag("settings_version_chip"),
                     ) {
                         Text(
                             text = styledNumericText("v${BuildConfig.VERSION_NAME}"),
-                            style = ExpressiveTheme.typography.labelMediumEmphasized,
+                            style = ExpressiveTheme.typography.labelMediumEmphasized.copy(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
                             color = palette.heroPillFg,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         )
                     }
-                    Surface(
-                        onClick = {
-                            CaisseHaptics.click(view, hapticsEnabled)
-                            onOpenWhatsNew()
-                        },
-                        shape = ChipShape,
-                        color = if (palette.isDark) cs.primaryContainer else palette.heroPillBg,
-                        contentColor = if (palette.isDark) cs.onPrimaryContainer else palette.heroPillFg,
-                        modifier = Modifier.testTag("settings_whats_new_button"),
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        Surface(
+                            onClick = {
+                                CaisseHaptics.click(view, hapticsEnabled)
+                                onOpenWhatsNew()
+                            },
+                            shape = ChipShape,
+                            color = palette.heroPillBg,
+                            border = BorderStroke(1.dp, palette.border),
+                            modifier = Modifier.testTag("settings_version_chip"),
                         ) {
-                            Icon(
-                                imageVector = CaisseIcons.NewReleases,
-                                contentDescription = null,
-                                modifier = Modifier.size(13.dp),
-                            )
                             Text(
-                                text = "What's New",
-                                style = ExpressiveTheme.typography.labelSmallEmphasized,
+                                text = styledNumericText("v${BuildConfig.VERSION_NAME}"),
+                                style = ExpressiveTheme.typography.labelMediumEmphasized,
+                                color = palette.heroPillFg,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             )
+                        }
+                        Surface(
+                            onClick = {
+                                CaisseHaptics.click(view, hapticsEnabled)
+                                onOpenWhatsNew()
+                            },
+                            shape = ChipShape,
+                            color = cs.primaryContainer,
+                            contentColor = cs.onPrimaryContainer,
+                            modifier = Modifier.testTag("settings_whats_new_button"),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = CaisseIcons.NewReleases,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    text = "What's New",
+                                    style = ExpressiveTheme.typography.labelSmallEmphasized,
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            HorizontalDivider(color = palette.border)
+            if (!isLight) {
+                HorizontalDivider(color = palette.border)
+            }
 
             when (updateState) {
                 UpdateState.Idle -> {
@@ -194,26 +265,52 @@ internal fun CaisseBrandAndUpdateCard(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "App Updates",
-                                style = ExpressiveTheme.typography.titleSmallEmphasized,
+                                style = if (isLight) {
+                                    ExpressiveTheme.typography.titleMediumEmphasized.copy(fontSize = 16.5.sp)
+                                } else {
+                                    ExpressiveTheme.typography.titleSmallEmphasized
+                                },
                                 color = palette.heroAmountColor,
                             )
                             Text(
                                 text = "Check GitHub Releases for newer builds",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.heroCardFg.copy(alpha = 0.76f),
+                                style = if (isLight) {
+                                    MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 13.sp,
+                                        lineHeight = 17.sp,
+                                    )
+                                } else {
+                                    MaterialTheme.typography.labelSmall
+                                },
+                                color = if (isLight) palette.strongBorder.copy(alpha = 0.85f) else palette.heroCardFg.copy(alpha = 0.76f),
                             )
                         }
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                         ExpressiveMorphButton(
                             onClick = onCheckForUpdates,
                             containerColor = palette.heroBadgeBg,
                             contentColor = palette.heroBadgeFg,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            shape = if (isLight) LightChipShape else RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(
+                                horizontal = if (isLight) 20.dp else 14.dp,
+                                vertical = if (isLight) 12.dp else 10.dp,
+                            ),
                             modifier = Modifier.testTag("settings_check_updates_button"),
                         ) {
-                            Icon(CaisseIcons.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Check", style = ExpressiveTheme.typography.labelMediumEmphasized)
+                            Icon(
+                                CaisseIcons.SystemUpdate,
+                                contentDescription = null,
+                                modifier = Modifier.size(if (isLight) 18.dp else 16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(7.dp))
+                            Text(
+                                "Check",
+                                style = if (isLight) {
+                                    ExpressiveTheme.typography.labelLargeEmphasized.copy(fontSize = 15.sp)
+                                } else {
+                                    ExpressiveTheme.typography.labelMediumEmphasized
+                                },
+                            )
                         }
                     }
                 }
@@ -417,6 +514,42 @@ internal fun CaisseBrandAndUpdateCard(
                     }
                 }
             }
+
+            if (isLight) {
+                Surface(
+                    onClick = {
+                        CaisseHaptics.click(view, hapticsEnabled)
+                        onOpenWhatsNew()
+                    },
+                    shape = LightChipShape,
+                    color = palette.calc.equalsFill,
+                    contentColor = palette.calc.equalsContent,
+                    border = BorderStroke(1.dp, palette.calc.equalsBorder),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .testTag("settings_whats_new_button"),
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = CaisseIcons.NewReleases,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "What's New",
+                            style = ExpressiveTheme.typography.labelLargeEmphasized.copy(
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -431,6 +564,7 @@ internal fun SettingsAppearanceSection(
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
+    val isLight = !palette.isDark
     val focusManager = LocalFocusManager.current
     val shopNameField = rememberCursorSafeTextFieldState(
         externalValue = state.settings.shopName,
@@ -440,17 +574,19 @@ internal fun SettingsAppearanceSection(
 
     LedgerCard(
         modifier = modifier,
-        shape = SectionCardShape,
-        contentPadding = 12.dp,
+        shape = if (isLight) LightSectionCardShape else SectionCardShape,
+        containerColor = if (isLight) cs.surface else cs.surfaceContainerLowest,
+        borderColor = if (isLight) palette.strongBorder else palette.border,
+        contentPadding = if (isLight) 16.dp else 12.dp,
     ) {
         SectionHeader(
             icon = CaisseIcons.Palette,
             title = "Appearance & Shop Header",
             subtitle = "Theme, row density & business title",
-            badgeContainerColor = cs.primaryContainer,
-            badgeContentColor = cs.onPrimaryContainer,
+            badgeContainerColor = if (isLight) cs.surface else cs.primaryContainer,
+            badgeContentColor = if (isLight) palette.strongBorder else cs.onPrimaryContainer,
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(if (isLight) 14.dp else 12.dp))
 
         // Theme Mode
         ExpressiveConnectedButtonGroup(
@@ -464,62 +600,69 @@ internal fun SettingsAppearanceSection(
                 }
             },
             onSelect = onThemeModeChange,
-            selectedContainerColor = cs.primaryContainer,
-            selectedContentColor = cs.onPrimaryContainer,
+            selectedContainerColor = if (isLight) palette.calc.limeFill else cs.primaryContainer,
+            selectedContentColor = if (isLight) palette.strongBorder else cs.onPrimaryContainer,
             itemTestTag = { "settings_theme_${it.lowercase()}" },
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(if (isLight) 14.dp else 12.dp))
         Text(
             text = "ROW DENSITY",
-            style = ExpressiveTheme.typography.labelSmallEmphasized,
-            color = cs.onSurfaceVariant,
+            style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
+                fontSize = if (isLight) 11.5.sp else 11.sp,
+            ),
+            color = if (isLight) palette.strongBorder else cs.onSurfaceVariant,
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(if (isLight) 8.dp else 6.dp))
         ExpressiveConnectedButtonGroup(
             options = listOf(false, true),
             selected = state.settings.compactDensity,
             labelOf = { if (it) "Compact" else "Comfortable" },
             onSelect = onCompactDensityChange,
-            selectedContainerColor = cs.primaryContainer,
-            selectedContentColor = cs.onPrimaryContainer,
+            selectedContainerColor = if (isLight) palette.calc.limeFill else cs.primaryContainer,
+            selectedContentColor = if (isLight) palette.strongBorder else cs.onPrimaryContainer,
             itemTestTag = { if (it) "settings_density_compact" else "settings_density_comfortable" },
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(if (isLight) 14.dp else 12.dp))
         Text(
             text = "SHOP / BUSINESS HEADER (ON EXPORTS & PDFS)",
-            style = ExpressiveTheme.typography.labelSmallEmphasized,
-            color = cs.onSurfaceVariant,
+            style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
+                fontSize = if (isLight) 11.5.sp else 11.sp,
+            ),
+            color = if (isLight) palette.strongBorder else cs.onSurfaceVariant,
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(if (isLight) 8.dp else 6.dp))
         Surface(
-            shape = BentoTileShape,
-            color = cs.surfaceContainerLow,
-            border = BorderStroke(1.dp, palette.border),
+            shape = if (isLight) LightInputShape else BentoTileShape,
+            color = if (isLight) cs.surface else cs.surfaceContainerLow,
+            border = BorderStroke(1.dp, if (isLight) palette.strongBorder else palette.border),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp),
+                .height(if (isLight) 50.dp else 44.dp),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = if (isLight) 14.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(
                     imageVector = CaisseIcons.Storefront,
                     contentDescription = null,
-                    tint = cs.onSurfaceVariant,
+                    tint = if (isLight) palette.strongBorder else cs.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )
                 BasicTextField(
                     value = shopNameField.value,
                     onValueChange = shopNameField.onValueChange,
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurface),
-                    cursorBrush = SolidColor(if (palette.isDark) cs.primary else palette.accent),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = if (isLight) 15.sp else 14.sp,
+                        color = cs.onSurface,
+                    ),
+                    cursorBrush = SolidColor(if (palette.isDark) cs.primary else palette.strongBorder),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     modifier = Modifier
@@ -529,9 +672,11 @@ internal fun SettingsAppearanceSection(
                         Box(contentAlignment = Alignment.CenterStart) {
                             if (shopNameField.value.text.isEmpty()) {
                                 Text(
-                                    text = "Optional shop or counter name…",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = cs.onSurfaceVariant.copy(alpha = 0.70f),
+                                    text = if (isLight) "Optional shop or counter name..." else "Optional shop or counter name…",
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontSize = if (isLight) 15.sp else 14.sp,
+                                    ),
+                                    color = cs.onSurfaceVariant.copy(alpha = 0.78f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -560,156 +705,280 @@ internal fun SettingsCounterAndCalcSection(
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
+    val isLight = !palette.isDark
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
 
-    LedgerCard(
+    Column(
         modifier = modifier,
-        shape = SectionCardShape,
-        contentPadding = 12.dp,
+        verticalArrangement = Arrangement.spacedBy(if (isLight) 14.dp else 0.dp),
     ) {
-        SectionHeader(
-            icon = CaisseIcons.PaymentsFilled,
-            title = "Counter & Calculator",
-            subtitle = "Workflow safety, GST rate & language",
-            badgeContainerColor = palette.coinsTotalBg,
-            badgeContentColor = palette.coinsTotalFg,
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
+        LedgerCard(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            shape = if (isLight) LightSectionCardShape else SectionCardShape,
+            containerColor = if (isLight) cs.surface else cs.surfaceContainerLowest,
+            borderColor = if (isLight) palette.strongBorder else palette.border,
+            contentPadding = if (isLight) 16.dp else 12.dp,
         ) {
-            SettingsBentoToggleTile(
+            SectionHeader(
                 icon = CaisseIcons.PaymentsFilled,
-                title = "Show Coins",
-                subtitle = "₹20 down to ₹1",
-                checked = state.settings.showCoins,
-                onCheckedChange = onShowCoinsChange,
-                testTag = "settings_show_coins_switch",
-                modifier = Modifier.weight(1f),
+                title = "Counter & Calculator",
+                subtitle = "Workflow safety, GST rate & language",
+                badgeContainerColor = if (isLight) cs.surface else palette.coinsTotalBg,
+                badgeContentColor = if (isLight) palette.strongBorder else palette.coinsTotalFg,
             )
+            Spacer(modifier = Modifier.height(if (isLight) 14.dp else 12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(if (isLight) 10.dp else 8.dp),
+            ) {
+                SettingsBentoToggleTile(
+                    icon = if (isLight) CaisseIcons.RupeeCoin else CaisseIcons.PaymentsFilled,
+                    title = "Show Coins",
+                    subtitle = "₹20 down to ₹1",
+                    checked = state.settings.showCoins,
+                    onCheckedChange = onShowCoinsChange,
+                    testTag = "settings_show_coins_switch",
+                    modifier = Modifier.weight(1f),
+                )
+                SettingsBentoToggleTile(
+                    icon = CaisseIcons.Vibration,
+                    title = "Haptics",
+                    subtitle = "Tactile key feedback",
+                    checked = state.settings.hapticsEnabled,
+                    onCheckedChange = onHapticsEnabledChange,
+                    testTag = "settings_haptics_switch",
+                    vibrateOnTap = false,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(if (isLight) 10.dp else 8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(if (isLight) 10.dp else 8.dp),
+            ) {
+                SettingsBentoToggleTile(
+                    icon = CaisseIcons.WbSunny,
+                    title = "Keep Awake",
+                    subtitle = "While on Counter",
+                    checked = state.settings.keepScreenAwake,
+                    onCheckedChange = onKeepScreenAwakeChange,
+                    testTag = "settings_keep_awake_switch",
+                    modifier = Modifier.weight(1f),
+                )
+                SettingsBentoToggleTile(
+                    icon = CaisseIcons.Security,
+                    title = "Confirm Clear",
+                    subtitle = "Protect tally reset",
+                    checked = state.settings.confirmBeforeClear,
+                    onCheckedChange = onConfirmBeforeClearChange,
+                    testTag = "settings_confirm_clear_switch",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(if (isLight) 10.dp else 8.dp))
             SettingsBentoToggleTile(
-                icon = CaisseIcons.Vibration,
-                title = "Haptics",
-                subtitle = "Tactile key feedback",
-                checked = state.settings.hapticsEnabled,
-                onCheckedChange = onHapticsEnabledChange,
-                testTag = "settings_haptics_switch",
-                vibrateOnTap = false,
-                modifier = Modifier.weight(1f),
+                icon = CaisseIcons.History,
+                title = "Auto-Detect Shift",
+                subtitle = "Pre-selects Morning, Afternoon, or Evening by time of day",
+                checked = state.settings.autoDetectShift,
+                onCheckedChange = onAutoDetectShiftChange,
+                testTag = "settings_auto_shift_switch",
+                pillTrack = isLight,
+                modifier = Modifier.fillMaxWidth(),
             )
-        }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SettingsBentoToggleTile(
-                icon = CaisseIcons.WbSunny,
-                title = "Keep Awake",
-                subtitle = "While on Counter",
-                checked = state.settings.keepScreenAwake,
-                onCheckedChange = onKeepScreenAwakeChange,
-                testTag = "settings_keep_awake_switch",
-                modifier = Modifier.weight(1f),
+            Spacer(modifier = Modifier.height(if (isLight) 14.dp else 12.dp))
+            Text(
+                text = "DEFAULT GST RATE (CALCULATOR)",
+                style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
+                    fontSize = if (isLight) 11.5.sp else 11.sp,
+                ),
+                color = if (isLight) palette.strongBorder else cs.onSurfaceVariant,
             )
-            SettingsBentoToggleTile(
-                icon = CaisseIcons.Security,
-                title = "Confirm Clear",
-                subtitle = "Protect tally reset",
-                checked = state.settings.confirmBeforeClear,
-                onCheckedChange = onConfirmBeforeClearChange,
-                testTag = "settings_confirm_clear_switch",
-                modifier = Modifier.weight(1f),
+            Spacer(modifier = Modifier.height(if (isLight) 8.dp else 6.dp))
+            ExpressiveConnectedButtonGroup(
+                options = SettingsViewModel.SUPPORTED_GST_RATES,
+                selected = state.settings.defaultGstPercent,
+                labelOf = { "$it%" },
+                onSelect = onDefaultGstChange,
+                selectedContainerColor = if (isLight) palette.calc.limeFill else cs.primaryContainer,
+                selectedContentColor = if (isLight) palette.strongBorder else cs.onPrimaryContainer,
+                itemTestTag = { "settings_gst_$it" },
             )
-        }
 
-        Spacer(modifier = Modifier.height(8.dp))
-        SettingsBentoToggleTile(
-            icon = CaisseIcons.History,
-            title = "Auto-Detect Shift",
-            subtitle = "Pre-selects Morning, Afternoon, or Evening by time of day",
-            checked = state.settings.autoDetectShift,
-            onCheckedChange = onAutoDetectShiftChange,
-            testTag = "settings_auto_shift_switch",
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = "DEFAULT GST RATE (CALCULATOR)",
-            style = ExpressiveTheme.typography.labelSmallEmphasized,
-            color = cs.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        ExpressiveConnectedButtonGroup(
-            options = SettingsViewModel.SUPPORTED_GST_RATES,
-            selected = state.settings.defaultGstPercent,
-            labelOf = { "$it%" },
-            onSelect = onDefaultGstChange,
-            selectedContainerColor = cs.primaryContainer,
-            selectedContentColor = cs.onPrimaryContainer,
-            itemTestTag = { "settings_gst_$it" },
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = "AMOUNT IN WORDS",
-            style = ExpressiveTheme.typography.labelSmallEmphasized,
-            color = cs.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            WordsLanguage.entries.forEach { lang ->
-                val selected = state.settings.wordsLanguage == lang
-                Surface(
-                    onClick = {
-                        CaisseHaptics.click(view, hapticsEnabled)
-                        onWordsLanguageChange(lang)
-                    },
-                    shape = ChipShape,
-                    color = if (selected) cs.primaryContainer else cs.surfaceContainerLow,
-                    contentColor = if (selected) cs.onPrimaryContainer else cs.onSurface,
-                    border = BorderStroke(
-                        width = if (selected) 1.25.dp else 1.dp,
-                        color = if (selected) {
-                            if (palette.isDark) cs.primary else palette.accent
-                        } else {
-                            palette.border
-                        },
-                    ),
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 40.dp)
-                        .testTag("settings_words_${lang.name.lowercase()}"),
+            if (!isLight) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "AMOUNT IN WORDS",
+                    style = ExpressiveTheme.typography.labelSmallEmphasized,
+                    color = cs.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (selected) {
-                            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(15.dp))
-                        }
-                        Text(
-                            text = lang.displayName,
-                            style = if (selected) {
-                                ExpressiveTheme.typography.labelMediumEmphasized
-                            } else {
-                                MaterialTheme.typography.labelMedium
+                    WordsLanguage.entries.forEach { lang ->
+                        val selected = state.settings.wordsLanguage == lang
+                        Surface(
+                            onClick = {
+                                CaisseHaptics.click(view, hapticsEnabled)
+                                onWordsLanguageChange(lang)
                             },
-                            maxLines = 1,
-                        )
+                            shape = ChipShape,
+                            color = if (selected) cs.primaryContainer else cs.surfaceContainerLow,
+                            contentColor = if (selected) cs.onPrimaryContainer else cs.onSurface,
+                            border = BorderStroke(
+                                width = if (selected) 1.25.dp else 1.dp,
+                                color = if (selected) cs.primary else palette.border,
+                            ),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 40.dp)
+                                .testTag("settings_words_${lang.name.lowercase()}"),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                if (selected) {
+                                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(15.dp))
+                                }
+                                Text(
+                                    text = lang.displayName,
+                                    style = if (selected) {
+                                        ExpressiveTheme.typography.labelMediumEmphasized
+                                    } else {
+                                        MaterialTheme.typography.labelMedium
+                                    },
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                     }
                 }
             }
+        }
+
+        if (isLight) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "AMOUNT IN WORDS",
+                    style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
+                        fontSize = 11.5.sp,
+                        letterSpacing = 0.5.sp,
+                    ),
+                    color = palette.strongBorder,
+                )
+                LightWordsLanguageButton(
+                    lang = WordsLanguage.EN_INTL,
+                    selected = state.settings.wordsLanguage == WordsLanguage.EN_INTL,
+                    onClick = { onWordsLanguageChange(WordsLanguage.EN_INTL) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    LightWordsLanguageButton(
+                        lang = WordsLanguage.EN_IN,
+                        selected = state.settings.wordsLanguage == WordsLanguage.EN_IN,
+                        onClick = { onWordsLanguageChange(WordsLanguage.EN_IN) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    LightWordsLanguageButton(
+                        lang = WordsLanguage.HI,
+                        selected = state.settings.wordsLanguage == WordsLanguage.HI,
+                        onClick = { onWordsLanguageChange(WordsLanguage.HI) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    LightWordsLanguageButton(
+                        lang = WordsLanguage.ML,
+                        selected = state.settings.wordsLanguage == WordsLanguage.ML,
+                        onClick = { onWordsLanguageChange(WordsLanguage.ML) },
+                        labelOverride = "മലയാളം\n(Malayalam)",
+                        minHeightDp = 54,
+                        modifier = Modifier.weight(1f),
+                    )
+                    LightWordsLanguageButton(
+                        lang = WordsLanguage.TA,
+                        selected = state.settings.wordsLanguage == WordsLanguage.TA,
+                        onClick = { onWordsLanguageChange(WordsLanguage.TA) },
+                        minHeightDp = 54,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LightWordsLanguageButton(
+    lang: WordsLanguage,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    labelOverride: String? = null,
+    minHeightDp: Int = 48,
+) {
+    val palette = ExpressiveTheme.palette
+    val cs = MaterialTheme.colorScheme
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    Surface(
+        onClick = {
+            CaisseHaptics.click(view, hapticsEnabled)
+            onClick()
+        },
+        shape = LightChipShape,
+        color = if (selected) palette.calc.limeFill else cs.surface,
+        contentColor = palette.strongBorder,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (selected) palette.calc.limeBorder else palette.strongBorder,
+        ),
+        modifier = modifier
+            .defaultMinSize(minHeight = minHeightDp.dp)
+            .testTag("settings_words_${lang.name.lowercase()}"),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            Text(
+                text = labelOverride ?: lang.displayName,
+                style = ExpressiveTheme.typography.labelLargeEmphasized.copy(
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -730,52 +999,78 @@ internal fun SettingsPrivacyAndDataSection(
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
+    val isLight = !palette.isDark
 
     LedgerCard(
         modifier = modifier,
-        shape = SectionCardShape,
-        contentPadding = 12.dp,
+        shape = if (isLight) LightSectionCardShape else SectionCardShape,
+        containerColor = if (isLight) cs.surface else cs.surfaceContainerLowest,
+        borderColor = if (isLight) palette.strongBorder else palette.border,
+        contentPadding = if (isLight) 16.dp else 12.dp,
     ) {
         SectionHeader(
             icon = CaisseIcons.Security,
             title = "Privacy, Backup & Exports",
             subtitle = "Screen lock, backup reminders & portable ledger files",
-            badgeContainerColor = cs.tertiaryContainer,
-            badgeContentColor = cs.onTertiaryContainer,
+            badgeContainerColor = if (isLight) cs.surface else cs.tertiaryContainer,
+            badgeContentColor = if (isLight) palette.strongBorder else cs.onTertiaryContainer,
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(if (isLight) 14.dp else 12.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isLight) 10.dp else 8.dp),
         ) {
-            SettingsBentoToggleTile(
-                icon = CaisseIcons.VisibilityOff,
-                title = "Privacy Screen",
-                subtitle = "Hide in Recents",
-                checked = state.settings.privacyScreenEnabled,
-                onCheckedChange = onPrivacyScreenChange,
-                testTag = "settings_privacy_screen_switch",
-                modifier = Modifier.weight(1f),
-            )
-            SettingsBentoToggleTile(
-                icon = CaisseIcons.Fingerprint,
-                title = "App Lock",
-                subtitle = "Biometric / PIN",
-                checked = state.settings.appLockEnabled,
-                onCheckedChange = onAppLockChange,
-                testTag = "settings_app_lock_switch",
-                modifier = Modifier.weight(1f),
-            )
+            if (isLight) {
+                LightPrivacyStatusTile(
+                    icon = CaisseIcons.VisibilityOff,
+                    title = "Privacy Screen",
+                    subtitle = "Hide in Recents",
+                    checked = state.settings.privacyScreenEnabled,
+                    onCheckedChange = onPrivacyScreenChange,
+                    testTag = "settings_privacy_screen_switch",
+                    modifier = Modifier.weight(1f),
+                )
+                LightPrivacyStatusTile(
+                    icon = CaisseIcons.Fingerprint,
+                    title = "App Lock",
+                    subtitle = "Biometric / PIN",
+                    checked = state.settings.appLockEnabled,
+                    onCheckedChange = onAppLockChange,
+                    testTag = "settings_app_lock_switch",
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                SettingsBentoToggleTile(
+                    icon = CaisseIcons.VisibilityOff,
+                    title = "Privacy Screen",
+                    subtitle = "Hide in Recents",
+                    checked = state.settings.privacyScreenEnabled,
+                    onCheckedChange = onPrivacyScreenChange,
+                    testTag = "settings_privacy_screen_switch",
+                    modifier = Modifier.weight(1f),
+                )
+                SettingsBentoToggleTile(
+                    icon = CaisseIcons.Fingerprint,
+                    title = "App Lock",
+                    subtitle = "Biometric / PIN",
+                    checked = state.settings.appLockEnabled,
+                    onCheckedChange = onAppLockChange,
+                    testTag = "settings_app_lock_switch",
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(if (isLight) 14.dp else 12.dp))
         Text(
             text = "AUTO-BACKUP REMINDER",
-            style = ExpressiveTheme.typography.labelSmallEmphasized,
-            color = cs.onSurfaceVariant,
+            style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
+                fontSize = if (isLight) 11.5.sp else 11.sp,
+            ),
+            color = if (isLight) palette.strongBorder else cs.onSurfaceVariant,
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(if (isLight) 8.dp else 6.dp))
         ExpressiveConnectedButtonGroup(
             options = listOf(0, 7, 30),
             selected = state.settings.backupReminderDays,
@@ -787,17 +1082,17 @@ internal fun SettingsPrivacyAndDataSection(
                 }
             },
             onSelect = onBackupReminderDaysChange,
-            selectedContainerColor = cs.primaryContainer,
-            selectedContentColor = cs.onPrimaryContainer,
+            selectedContainerColor = if (isLight) palette.calc.limeFill else cs.primaryContainer,
+            selectedContentColor = if (isLight) palette.strongBorder else cs.onPrimaryContainer,
             itemTestTag = { "settings_backup_reminder_$it" },
         )
 
         if (state.isBackupOverdue) {
             Spacer(modifier = Modifier.height(8.dp))
             Surface(
-                shape = BentoTileShape,
+                shape = if (isLight) LightChipShape else BentoTileShape,
                 color = palette.debitContainer,
-                border = BorderStroke(1.dp, palette.debit.copy(alpha = 0.35f)),
+                border = BorderStroke(1.dp, if (isLight) palette.calc.pinkBorder else palette.debit.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("settings_backup_overdue_banner"),
@@ -841,8 +1136,8 @@ internal fun SettingsPrivacyAndDataSection(
         }
 
         Spacer(modifier = Modifier.height(14.dp))
-        HorizontalDivider(color = palette.border)
-        Spacer(modifier = Modifier.height(12.dp))
+        HorizontalDivider(color = if (isLight) palette.strongBorder else palette.border)
+        Spacer(modifier = Modifier.height(14.dp))
 
         val activeOp = state.activeOperation
         if (activeOp != null) {
@@ -864,8 +1159,10 @@ internal fun SettingsPrivacyAndDataSection(
 
         Text(
             text = "EXPORT LEDGER",
-            style = ExpressiveTheme.typography.labelSmallEmphasized,
-            color = cs.onSurfaceVariant,
+            style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
+                fontSize = if (isLight) 11.5.sp else 11.sp,
+            ),
+            color = if (isLight) palette.strongBorder else cs.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(8.dp))
         ExpressiveConnectedActionBar(
@@ -873,8 +1170,9 @@ internal fun SettingsPrivacyAndDataSection(
                 ConnectedActionItem(
                     label = "Cash PDF",
                     icon = CaisseIcons.PictureAsPdf,
-                    containerColor = cs.primaryContainer,
-                    contentColor = cs.onPrimaryContainer,
+                    containerColor = if (isLight) cs.surface else cs.primaryContainer,
+                    contentColor = if (isLight) palette.strongBorder else cs.onPrimaryContainer,
+                    borderColor = if (isLight) palette.strongBorder else null,
                     testTag = "settings_export_cash_pdf_button",
                     enabled = !state.isBusy,
                     onClick = onExportCashPdf,
@@ -882,8 +1180,9 @@ internal fun SettingsPrivacyAndDataSection(
                 ConnectedActionItem(
                     label = "CSV",
                     icon = CaisseIcons.Download,
-                    containerColor = cs.secondaryContainer,
-                    contentColor = cs.onSecondaryContainer,
+                    containerColor = if (isLight) cs.surface else cs.secondaryContainer,
+                    contentColor = if (isLight) palette.strongBorder else cs.onSecondaryContainer,
+                    borderColor = if (isLight) palette.strongBorder else null,
                     testTag = "settings_export_csv_button",
                     enabled = !state.isBusy,
                     onClick = onExportCsv,
@@ -891,8 +1190,9 @@ internal fun SettingsPrivacyAndDataSection(
                 ConnectedActionItem(
                     label = "Calc PDF",
                     icon = CaisseIcons.PictureAsPdf,
-                    containerColor = cs.tertiaryContainer,
-                    contentColor = cs.onTertiaryContainer,
+                    containerColor = if (isLight) palette.calc.limeFill else cs.tertiaryContainer,
+                    contentColor = if (isLight) palette.strongBorder else cs.onTertiaryContainer,
+                    borderColor = if (isLight) palette.calc.limeBorder else null,
                     testTag = "settings_export_pdf_button",
                     enabled = !state.isBusy,
                     onClick = onExportCalcPdf,
@@ -901,11 +1201,13 @@ internal fun SettingsPrivacyAndDataSection(
             modifier = Modifier.testTag("settings_export_button_group"),
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(14.dp))
         Text(
             text = "BACKUP & RESTORE",
-            style = ExpressiveTheme.typography.labelSmallEmphasized,
-            color = cs.onSurfaceVariant,
+            style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
+                fontSize = if (isLight) 11.5.sp else 11.sp,
+            ),
+            color = if (isLight) palette.strongBorder else cs.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(8.dp))
         ExpressiveConnectedActionBar(
@@ -913,8 +1215,9 @@ internal fun SettingsPrivacyAndDataSection(
                 ConnectedActionItem(
                     label = "Backup (.caisse)",
                     icon = CaisseIcons.SaveAlt,
-                    containerColor = cs.primaryContainer,
-                    contentColor = cs.onPrimaryContainer,
+                    containerColor = if (isLight) palette.calc.limeFill else cs.primaryContainer,
+                    contentColor = if (isLight) palette.strongBorder else cs.onPrimaryContainer,
+                    borderColor = if (isLight) palette.calc.limeBorder else null,
                     testTag = "settings_backup_export_button",
                     enabled = !state.isBusy,
                     onClick = onExportBackup,
@@ -922,8 +1225,9 @@ internal fun SettingsPrivacyAndDataSection(
                 ConnectedActionItem(
                     label = "Restore Backup",
                     icon = CaisseIcons.Restore,
-                    containerColor = cs.secondaryContainer,
-                    contentColor = cs.onSecondaryContainer,
+                    containerColor = if (isLight) cs.surface else cs.secondaryContainer,
+                    contentColor = if (isLight) palette.strongBorder else cs.onSecondaryContainer,
+                    borderColor = if (isLight) palette.strongBorder else null,
                     testTag = "settings_backup_restore_button",
                     enabled = !state.isBusy,
                     onClick = onRestoreBackup,
@@ -931,27 +1235,140 @@ internal fun SettingsPrivacyAndDataSection(
             ),
             modifier = Modifier.testTag("settings_backup_button_group"),
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = "Includes saved slips, calculator tape, drawer templates, portable preferences, and active draft. Supports passphrase-protected and standard .caisse backups.",
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = if (isLight) 13.sp else 12.sp,
+                lineHeight = if (isLight) 18.sp else 16.sp,
+            ),
             color = cs.onSurfaceVariant,
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(if (isLight) 14.dp else 10.dp))
         ExpressiveMorphButton(
             onClick = onRequestWipe,
             enabled = !state.isBusy,
-            containerColor = palette.debitContainer,
-            contentColor = palette.onDebitContainer,
-            border = BorderStroke(1.dp, palette.debit.copy(alpha = 0.45f)),
+            containerColor = if (isLight) palette.calc.pinkFill else palette.debitContainer,
+            contentColor = if (isLight) palette.calc.pinkContent else palette.onDebitContainer,
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (isLight) palette.calc.pinkBorder else palette.debit.copy(alpha = 0.45f),
+            ),
+            shape = if (isLight) LightChipShape else RoundedCornerShape(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
+                .height(if (isLight) 50.dp else 48.dp)
                 .testTag("settings_wipe_data_button"),
         ) {
             Icon(CaisseIcons.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Clear All Saved Data", style = ExpressiveTheme.typography.labelLargeEmphasized)
+            Text(
+                "Clear All Saved Data",
+                style = ExpressiveTheme.typography.labelLargeEmphasized.copy(
+                    fontSize = if (isLight) 15.sp else 14.sp,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LightPrivacyStatusTile(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+) {
+    val palette = ExpressiveTheme.palette
+    val cs = MaterialTheme.colorScheme
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+
+    Surface(
+        onClick = {
+            CaisseHaptics.click(view, hapticsEnabled)
+            onCheckedChange(!checked)
+        },
+        shape = LightBentoTileShape,
+        color = if (checked) palette.calc.limeFill else cs.surface,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (checked) palette.calc.limeBorder else palette.strongBorder,
+        ),
+        modifier = modifier
+            .semantics { role = Role.Switch }
+            .testTag(testTag),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = palette.strongBorder,
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .size(22.dp),
+                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Transparent,
+                        border = BorderStroke(1.5.dp, palette.strongBorder),
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Surface(
+                                shape = CircleShape,
+                                color = palette.strongBorder,
+                                modifier = Modifier.size(18.dp),
+                            ) {}
+                        }
+                    }
+                    Text(
+                        text = if (checked) "ON" else "OFF",
+                        style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = palette.strongBorder,
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = title,
+                    style = ExpressiveTheme.typography.titleSmallEmphasized.copy(
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = palette.strongBorder,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                    color = if (checked) palette.calc.limeContent else cs.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -964,33 +1381,45 @@ internal fun SectionHeader(
     badgeContainerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
     badgeContentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
 ) {
+    val palette = ExpressiveTheme.palette
+    val isLight = !palette.isDark
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Surface(
-            shape = IconTileShape,
+            shape = if (isLight) LightIconTileShape else IconTileShape,
             color = badgeContainerColor,
-            modifier = Modifier.size(36.dp),
+            border = if (isLight) BorderStroke(1.dp, palette.strongBorder) else null,
+            modifier = Modifier.size(if (isLight) 42.dp else 36.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = badgeContentColor,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(if (isLight) 22.dp else 18.dp),
                 )
             }
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = ExpressiveTheme.typography.titleMediumEmphasized,
+                style = if (isLight) {
+                    ExpressiveTheme.typography.titleMediumEmphasized.copy(
+                        fontSize = 18.5.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                } else {
+                    ExpressiveTheme.typography.titleMediumEmphasized
+                },
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = if (isLight) 13.sp else 11.5.sp,
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1007,8 +1436,10 @@ internal fun SettingsBentoToggleTile(
     testTag: String,
     modifier: Modifier = Modifier,
     vibrateOnTap: Boolean = true,
+    pillTrack: Boolean = false,
 ) {
     val palette = ExpressiveTheme.palette
+    val isLight = !palette.isDark
     val cs = MaterialTheme.colorScheme
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
@@ -1018,14 +1449,18 @@ internal fun SettingsBentoToggleTile(
             if (vibrateOnTap) CaisseHaptics.click(view, hapticsEnabled)
             onCheckedChange(!checked)
         },
-        shape = BentoTileShape,
-        color = if (checked) cs.primaryContainer.copy(alpha = 0.25f) else cs.surfaceContainerLow,
+        shape = if (isLight) LightBentoTileShape else BentoTileShape,
+        color = when {
+            isLight -> cs.surface
+            checked -> cs.primaryContainer.copy(alpha = 0.25f)
+            else -> cs.surfaceContainerLow
+        },
         border = BorderStroke(
-            1.dp,
-            if (checked) {
-                (if (palette.isDark) cs.primary else palette.accent).copy(alpha = 0.35f)
-            } else {
-                palette.border
+            width = 1.dp,
+            color = when {
+                isLight -> palette.strongBorder
+                checked -> cs.primary.copy(alpha = 0.35f)
+                else -> palette.border
             },
         ),
         modifier = modifier.testTag(testTag),
@@ -1033,41 +1468,73 @@ internal fun SettingsBentoToggleTile(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(
+                    horizontal = if (isLight) 14.dp else 10.dp,
+                    vertical = if (isLight) 14.dp else 10.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(if (isLight) 12.dp else 8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (checked) {
-                        if (palette.isDark) cs.primary else palette.accent
-                    } else {
-                        cs.onSurfaceVariant
-                    },
-                    modifier = Modifier.size(18.dp),
-                )
+                if (isLight) {
+                    Surface(
+                        shape = LightMiniIconTileShape,
+                        color = cs.surface,
+                        border = BorderStroke(1.dp, palette.strongBorder),
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = palette.strongBorder,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                } else {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (checked) cs.primary else cs.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
                 CaisseToggle(
                     checked = checked,
                     onCheckedChange = onCheckedChange,
                     hapticsOverride = if (vibrateOnTap) hapticsEnabled else false,
+                    pillTrack = pillTrack,
                 )
             }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = title,
-                    style = ExpressiveTheme.typography.labelLargeEmphasized,
+                    style = if (isLight) {
+                        ExpressiveTheme.typography.titleSmallEmphasized.copy(
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    } else {
+                        ExpressiveTheme.typography.labelLargeEmphasized
+                    },
                     color = cs.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = styledNumericText(subtitle),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = if (isLight) {
+                        MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.5.sp,
+                            lineHeight = 16.sp,
+                        )
+                    } else {
+                        MaterialTheme.typography.labelSmall
+                    },
                     color = cs.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

@@ -71,6 +71,24 @@ val GoogleSansFlexNumeric: FontFamily = FontFamily(
     Font(resId = R.font.google_sans_flex, weight = FontWeight.Black, variationSettings = GoogleSansFlexNumericVariation),
 )
 
+// Exact Google Sans Flex variable settings for top screen headers ("Counter", "Calculator", "History", "Settings"):
+// Slant = 0, Width = 64, Weight = 400, Grad = 100, Rond = 0.
+private val GoogleSansFlexHeaderVariation = FontVariation.Settings(
+    FontVariation.slant(0f),
+    FontVariation.width(64f),
+    FontVariation.weight(400),
+    FontVariation.grade(100),
+    FontVariation.Setting("ROND", 0f),
+)
+
+val GoogleSansFlexHeader: FontFamily = FontFamily(
+    Font(resId = R.font.google_sans_flex, weight = FontWeight.Normal, variationSettings = GoogleSansFlexHeaderVariation),
+    Font(resId = R.font.google_sans_flex, weight = FontWeight.Medium, variationSettings = GoogleSansFlexHeaderVariation),
+    Font(resId = R.font.google_sans_flex, weight = FontWeight.SemiBold, variationSettings = GoogleSansFlexHeaderVariation),
+    Font(resId = R.font.google_sans_flex, weight = FontWeight.Bold, variationSettings = GoogleSansFlexHeaderVariation),
+    Font(resId = R.font.google_sans_flex, weight = FontWeight.ExtraBold, variationSettings = GoogleSansFlexHeaderVariation),
+)
+
 val GoogleSansFlexDisplay: FontFamily = GoogleSansFlex
 val GoogleSansFlexBody: FontFamily = GoogleSansFlex
 
@@ -206,6 +224,13 @@ val LedgerTypography = Typography(
 
 @Immutable
 data class ExpressiveTypography(
+    val screenHeader: TextStyle = TextStyle(
+        fontFamily = GoogleSansFlexHeader,
+        fontWeight = FontWeight.Normal,
+        fontSize = 35.sp,
+        lineHeight = 44.sp,
+        letterSpacing = 0.sp,
+    ),
     val editorialBrand: TextStyle = TextStyle(
         fontFamily = GoogleSansFlexDisplay,
         fontWeight = FontWeight.ExtraBold,

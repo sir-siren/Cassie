@@ -27,9 +27,44 @@ val LightSurfaceVariant = Color(0xFFF2EDDE)
 val LightOnSurfaceVariant = Color(0xFF595959)
 val LightInverseSurface = Color(0xFF141414)
 val LightInverseOnSurface = Color(0xFFFFFBEE)
-val LightOutline = Color(0xFF2E2E2E)          // Ink border (Figma strokes)
-val LightOutlineVariant = Color(0xFF2E2E2E)   // Figma hairlines are ink too
+val LightOutline = Color(0xFF141414)          // Ink border (Figma strokes)
+val LightOutlineVariant = Color(0xFF1F1F1F)   // Figma hairlines are crisp ink too
 val LightScrim = Color(0xFF000000)
+
+// Figma Light Theme semantic accents (Counter top actions, step pill, disabled button, What's New)
+val LightUndoContainer = Color(0xFFC9D0FF)
+val LightUndoIcon = Color(0xFF2B3AC0)
+val LightRedoContainer = Color(0xFFEAC8FF)
+val LightRedoIcon = Color(0xFF6E21A8)
+val LightStepPillBg = Color(0xFFAE8CFF)
+val LightStepPillBorder = Color(0xFF290166)
+val LightStepChipUnselectedBorder = Color(0xFFB8B2A4)
+val LightCoinsStepLabel = Color(0xFF855000)
+val LightDisabledButtonBg = Color(0xFFE6E0CE)
+val LightDisabledButtonFg = Color(0xFF5A564D)
+
+val LightChangelogIconBg = Color(0xFFD5EB9A)
+
+val LightChangelogNewCard = Color(0xFFF7F7FF)
+val LightChangelogNewBorder = Color(0xFFE3E6FF)
+val LightChangelogNewBadge = Color(0xFFC9D2FF)
+val LightChangelogNewAccent = Color(0xFF2B3AC0)
+
+val LightChangelogDesignCard = Color(0xFFFDF6FF)
+val LightChangelogDesignBorder = Color(0xFFF1DAFF)
+val LightChangelogDesignBadge = Color(0xFFECC8FF)
+val LightChangelogDesignAccent = Color(0xFF7A28A8)
+
+val LightChangelogSpeedCard = Color(0xFFFFF5F8)
+val LightChangelogSpeedBorder = Color(0xFFFFD8E7)
+val LightChangelogSpeedBadge = Color(0xFFFFC5DE)
+val LightChangelogSpeedAccent = Color(0xFF9E1F58)
+val LightChangelogSpeedBullet = Color(0xFF067A5B)
+
+val LightChangelogChangesCard = Color(0xFFFFF9F2)
+val LightChangelogChangesBorder = Color(0xFFF5E0C7)
+val LightChangelogChangesBadge = Color(0xFFFCE0C0)
+val LightChangelogChangesAccent = Color(0xFF854D0E)
 
 val LightPrimary = Color(0xFFC6E86B)          // Figma lime fill
 val LightOnPrimary = Color(0xFF141414)
@@ -283,33 +318,33 @@ fun buildLightLedgerPalette(): LedgerPalette = LedgerPalette(
     heroCardBg = Color(0xFFCAED6F),
     heroCardFg = Color(0xFF141414),
     heroAmountColor = Color(0xFF141414),
-    heroPillBg = Color(0xFFFFFBEE),
-    heroPillFg = Color(0xFF141414),
+    heroPillBg = Color(0xFF141414),
+    heroPillFg = Color(0xFFFFFBEE),
     heroBadgeBg = Color(0xFF141414),
     heroBadgeFg = Color(0xFFFFFBEE),
     notesContainerBg = Color(0xFFFFFBEE),
-    notesContainerBorder = Color(0xFF2E2E2E),
+    notesContainerBorder = Color(0xFF141414),
     notesAccent = Color(0xFF141414),
     notesBadgeBg = Color(0xFF141414),
     notesBadgeFg = Color(0xFFFFFBEE),
     notesTotalBg = Color(0xFF141414),
     notesTotalFg = Color(0xFFFFFBEE),
     coinsContainerBg = Color(0xFFFFFBEE),
-    coinsContainerBorder = Color(0xFF2E2E2E),
+    coinsContainerBorder = Color(0xFF141414),
     coinsAccent = Color(0xFF141414),
     coinsBadgeBg = Color(0xFF141414),
     coinsBadgeFg = Color(0xFFFFFBEE),
     coinsTotalBg = Color(0xFF141414),
     coinsTotalFg = Color(0xFFFFFBEE),
     registerContainerBg = Color(0xFFFFFBEE),
-    registerContainerBorder = Color(0xFF2E2E2E),
-    border = Color(0xFF2E2E2E),
+    registerContainerBorder = Color(0xFF141414),
+    border = Color(0xFF1F1F1F),
     strongBorder = Color(0xFF141414),
     navBarBg = Color(0xFFFFFBEE),
-    navBarDivider = Color(0xFF262626).copy(alpha = 0.25f),
+    navBarDivider = Color(0xFF141414).copy(alpha = 0.12f),
     navPillBg = Color(0xFFC6E86B),
     navActiveIcon = Color(0xFF141414),
-    navInactiveIcon = Color(0xFF141414).copy(alpha = 0.55f),
+    navInactiveIcon = Color(0xFF222222),
     navLabelActive = Color(0xFF141414),
     navLabelInactive = Color(0xFF595959),
     calc = CalculatorPalette(
@@ -324,8 +359,8 @@ fun buildLightLedgerPalette(): LedgerPalette = LedgerPalette(
         pinkFill = Color(0xFFFF9A98),
         pinkBorder = Color(0xFF57090F),
         pinkContent = Color(0xFF57090F),
-        zeroKeyFill = Color(0xFF171717),
-        zeroKeyBorder = Color(0xFF2E2E2E),
+        zeroKeyFill = Color(0xFF141414),
+        zeroKeyBorder = Color(0xFF141414),
         zeroKeyContent = Color(0xFFFFFBEE),
         equalsFill = Color(0xFFBA9AFF),
         equalsBorder = Color(0xFF290166),
@@ -333,7 +368,7 @@ fun buildLightLedgerPalette(): LedgerPalette = LedgerPalette(
         digitFill = Color(0xFFFFFBEE),
         digitBorder = Color(0xFF141414),
         digitContent = Color(0xFF141414),
-        chipDisabledBorder = Color(0xFF141414).copy(alpha = 0.5f),
+        chipDisabledBorder = Color(0xFF8C8C8C),
         chipDisabledContent = Color(0xFF8A8A8A),
     ),
 )

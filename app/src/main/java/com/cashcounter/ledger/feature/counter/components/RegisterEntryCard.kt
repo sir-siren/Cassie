@@ -52,6 +52,8 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedButtonGroup
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.HapticStyle
+import com.cashcounter.ledger.core.designsystem.LightDisabledButtonBg
+import com.cashcounter.ledger.core.designsystem.LightDisabledButtonFg
 import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.ShiftTag
@@ -64,7 +66,10 @@ import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
 
 private val RegisterCardShape = RoundedCornerShape(16.dp)
 private val FieldShape = RoundedCornerShape(8.dp)
+private val LightFieldShape = RoundedCornerShape(10.dp)
 private val TagChipShape = RoundedCornerShape(4.dp)
+private val LightTagChipShape = RoundedCornerShape(10.dp)
+private val LightSaveButtonShape = RoundedCornerShape(12.dp)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -118,22 +123,31 @@ fun RegisterEntryCard(
         onValueChange = onRemarkChange,
     )
 
+    val isLight = !palette.isDark
+    val effectiveFieldShape = if (isLight) LightFieldShape else FieldShape
+    val effectiveChipShape = if (isLight) LightTagChipShape else TagChipShape
+
     LedgerCard(
         containerColor = palette.registerContainerBg,
-        borderColor = palette.registerContainerBorder,
+        borderColor = if (isLight) palette.strongBorder else palette.registerContainerBorder,
         shape = RegisterCardShape,
-        contentPadding = 12.dp,
+        contentPadding = if (isLight) 14.dp else 12.dp,
         modifier = Modifier.testTag("register_entry_card"),
     ) {
         Text(
             text = "REGISTER ENTRY",
             style = ExpressiveTheme.typography.labelMediumEmphasized,
-            color = cs.tertiary,
+            color = if (isLight) palette.strongBorder else cs.tertiary,
         )
+        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = "Tag shift, party, digital channels & save to history",
-            style = ExpressiveTheme.typography.editorialSubtitleItalic,
-            color = cs.onSurfaceVariant,
+            style = if (isLight) {
+                MaterialTheme.typography.bodySmall
+            } else {
+                ExpressiveTheme.typography.editorialSubtitleItalic
+            },
+            color = if (isLight) cs.onSurface.copy(alpha = 0.80f) else cs.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -142,8 +156,11 @@ fun RegisterEntryCard(
             selected = flowType,
             labelOf = { it.label },
             onSelect = onFlowTypeChange,
-            selectedContainerColor = cs.tertiaryContainer,
-            selectedContentColor = cs.onTertiaryContainer,
+            selectedContainerColor = if (isLight) palette.calc.limeFill else cs.tertiaryContainer,
+            selectedContentColor = if (isLight) palette.strongBorder else cs.onTertiaryContainer,
+            selectedBorderColor = if (isLight) palette.calc.limeBorder else null,
+            unselectedContainerColor = if (isLight) cs.surface else cs.surfaceContainerLow,
+            unselectedContentColor = if (isLight) palette.strongBorder else cs.onSurfaceVariant,
             itemTestTag = { "flow_type_${it.name.lowercase()}" },
         )
 
@@ -151,7 +168,7 @@ fun RegisterEntryCard(
         Text(
             text = "SHIFT / REGISTER TAG (OPTIONAL)",
             style = ExpressiveTheme.typography.labelSmallEmphasized,
-            color = cs.onSurfaceVariant,
+            color = if (isLight) palette.strongBorder else cs.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(6.dp))
         FlowRow(
@@ -166,19 +183,33 @@ fun RegisterEntryCard(
                         CaisseHaptics.tick(view, hapticsEnabled)
                         onShiftTagChange(tag)
                     },
-                    shape = TagChipShape,
-                    color = if (selected) cs.primaryContainer else cs.surfaceContainerHigh,
-                    contentColor = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                    shape = effectiveChipShape,
+                    color = when {
+                        selected && isLight -> palette.calc.limeFill
+                        selected -> cs.primaryContainer
+                        else -> cs.surfaceContainerHigh
+                    },
+                    contentColor = when {
+                        selected && isLight -> palette.strongBorder
+                        selected -> cs.onPrimaryContainer
+                        isLight -> palette.strongBorder
+                        else -> cs.onSurfaceVariant
+                    },
                     border = BorderStroke(
                         width = 1.dp,
-                        color = if (selected) cs.primary.copy(alpha = 0.35f) else palette.border,
+                        color = when {
+                            selected && isLight -> palette.calc.limeBorder
+                            selected -> cs.primary.copy(alpha = 0.35f)
+                            isLight -> palette.strongBorder
+                            else -> palette.border
+                        },
                     ),
                     modifier = Modifier
-                        .defaultMinSize(minHeight = 36.dp)
+                        .defaultMinSize(minHeight = if (isLight) 40.dp else 36.dp)
                         .testTag("shift_tag_${tag.name.lowercase()}"),
                 ) {
                     Box(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -215,12 +246,25 @@ fun RegisterEntryCard(
                             CaisseHaptics.tick(view, hapticsEnabled)
                             onPartyChange(party)
                         },
-                        shape = TagChipShape,
-                        color = if (selected) cs.primaryContainer else cs.surfaceContainerHigh,
-                        contentColor = if (selected) cs.onPrimaryContainer else cs.onSurface,
+                        shape = effectiveChipShape,
+                        color = if (selected) {
+                            if (isLight) palette.calc.limeFill else cs.primaryContainer
+                        } else {
+                            cs.surfaceContainerHigh
+                        },
+                        contentColor = if (selected) {
+                            if (isLight) palette.strongBorder else cs.onPrimaryContainer
+                        } else {
+                            cs.onSurface
+                        },
                         border = BorderStroke(
                             width = 1.dp,
-                            color = if (selected) cs.primary.copy(alpha = 0.38f) else palette.border,
+                            color = when {
+                                selected && isLight -> palette.calc.limeBorder
+                                selected -> cs.primary.copy(alpha = 0.38f)
+                                isLight -> palette.strongBorder
+                                else -> palette.border
+                            },
                         ),
                         modifier = Modifier
                             .defaultMinSize(minHeight = 32.dp)
@@ -263,7 +307,7 @@ fun RegisterEntryCard(
             keyboardActions = KeyboardActions(
                 onNext = { runCatching { remarkFocusRequester.requestFocus() } },
             ),
-            shape = FieldShape,
+            shape = effectiveFieldShape,
             colors = fieldColors,
             modifier = Modifier
                 .fillMaxWidth()
@@ -295,7 +339,7 @@ fun RegisterEntryCard(
             keyboardActions = KeyboardActions(
                 onDone = { focusManager.clearFocus() },
             ),
-            shape = FieldShape,
+            shape = effectiveFieldShape,
             colors = fieldColors,
             modifier = Modifier
                 .fillMaxWidth()
@@ -310,9 +354,22 @@ fun RegisterEntryCard(
                 CaisseHaptics.tick(view, hapticsEnabled)
                 showDigitalPanel = !showDigitalPanel
             },
-            shape = FieldShape,
-            color = if (hasDigitalSettlement) cs.primaryContainer.copy(alpha = 0.55f) else cs.surfaceContainerHigh,
-            border = BorderStroke(1.dp, if (hasDigitalSettlement) cs.primary.copy(alpha = 0.35f) else palette.border),
+            shape = effectiveFieldShape,
+            color = when {
+                hasDigitalSettlement && isLight -> palette.calc.limeFill.copy(alpha = 0.45f)
+                hasDigitalSettlement -> cs.primaryContainer.copy(alpha = 0.55f)
+                isLight -> cs.surfaceContainerHigh
+                else -> cs.surfaceContainerHigh
+            },
+            border = BorderStroke(
+                width = 1.dp,
+                color = when {
+                    hasDigitalSettlement && isLight -> palette.calc.limeBorder
+                    hasDigitalSettlement -> cs.primary.copy(alpha = 0.35f)
+                    isLight -> palette.strongBorder
+                    else -> palette.border
+                },
+            ),
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 42.dp)
@@ -335,14 +392,14 @@ fun RegisterEntryCard(
                         Text(
                             text = styledNumericText("Digital $formattedDigitalTotal • Shift Grand Total $formattedShiftGrandTotal"),
                             style = MaterialTheme.typography.labelSmall,
-                            color = cs.primary,
+                            color = if (isLight) palette.accent else cs.primary,
                         )
                     }
                 }
                 Text(
                     text = if (showDigitalPanel) "Hide" else if (hasDigitalSettlement) "Edit" else "+ Add",
                     style = ExpressiveTheme.typography.labelMediumEmphasized,
-                    color = cs.primary,
+                    color = if (isLight) palette.accent else cs.primary,
                 )
             }
         }
@@ -439,19 +496,27 @@ fun RegisterEntryCard(
                         Text(
                             text = styledNumericText("Shift Total: $formattedShiftGrandTotal"),
                             style = ExpressiveTheme.typography.labelMediumEmphasized.copy(fontWeight = FontWeight.ExtraBold),
-                            color = cs.primary,
+                            color = if (isLight) palette.accent else cs.primary,
                         )
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
         ExpressiveMorphButton(
             onClick = onSave,
             enabled = hasData,
-            containerColor = cs.primary,
-            contentColor = cs.onPrimary,
+            containerColor = if (isLight) palette.calc.limeFill else cs.primary,
+            contentColor = if (isLight) palette.strongBorder else cs.onPrimary,
+            disabledContainerColor = if (isLight) LightDisabledButtonBg else cs.surfaceContainerHighest,
+            disabledContentColor = if (isLight) LightDisabledButtonFg else cs.onSurfaceVariant.copy(alpha = 0.55f),
+            border = if (isLight) {
+                BorderStroke(1.dp, if (hasData) palette.calc.limeBorder else palette.strongBorder)
+            } else {
+                null
+            },
+            shape = if (isLight) LightSaveButtonShape else RoundedCornerShape(8.dp),
             hapticStyle = HapticStyle.CONFIRM,
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
             modifier = Modifier
@@ -472,8 +537,8 @@ fun RegisterEntryCard(
                 ConnectedActionItem(
                     label = "Copy",
                     icon = CaisseIcons.ContentCopy,
-                    containerColor = cs.secondaryContainer,
-                    contentColor = cs.onSecondaryContainer,
+                    containerColor = if (isLight) cs.surface else cs.secondaryContainer,
+                    contentColor = if (isLight) palette.strongBorder else cs.onSecondaryContainer,
                     testTag = "counter_copy_button",
                     enabled = hasData,
                     onClick = onCopy,
@@ -481,8 +546,8 @@ fun RegisterEntryCard(
                 ConnectedActionItem(
                     label = "Share",
                     icon = Icons.Filled.Share,
-                    containerColor = cs.tertiaryContainer,
-                    contentColor = cs.onTertiaryContainer,
+                    containerColor = if (isLight) cs.surface else cs.tertiaryContainer,
+                    contentColor = if (isLight) palette.strongBorder else cs.onTertiaryContainer,
                     testTag = "counter_share_button",
                     enabled = hasData,
                     onClick = onShare,
@@ -490,8 +555,8 @@ fun RegisterEntryCard(
                 ConnectedActionItem(
                     label = "Card",
                     icon = CaisseIcons.Image,
-                    containerColor = palette.notesBadgeBg,
-                    contentColor = palette.notesBadgeFg,
+                    containerColor = if (isLight) cs.surface else palette.notesBadgeBg,
+                    contentColor = if (isLight) palette.strongBorder else palette.notesBadgeFg,
                     testTag = "counter_share_image_button",
                     enabled = hasData,
                     onClick = onShareImage,
@@ -499,8 +564,8 @@ fun RegisterEntryCard(
                 ConnectedActionItem(
                     label = "PDF",
                     icon = CaisseIcons.PictureAsPdf,
-                    containerColor = cs.primaryContainer,
-                    contentColor = cs.onPrimaryContainer,
+                    containerColor = if (isLight) cs.surface else cs.primaryContainer,
+                    contentColor = if (isLight) palette.strongBorder else cs.onPrimaryContainer,
                     testTag = "counter_export_pdf_button",
                     enabled = hasData,
                     onClick = onExportPdf,

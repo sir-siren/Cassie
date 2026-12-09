@@ -45,12 +45,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cashcounter.ledger.R
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveSegmentedListSurface
@@ -76,7 +78,10 @@ import com.cashcounter.ledger.feature.history.components.SlipCompareSheet
 private val DetailCardShape = RoundedCornerShape(10.dp)
 private val FlowIconShape = RoundedCornerShape(6.dp)
 private val FilterChipShape = RoundedCornerShape(8.dp)
+private val LightFilterChipShape = RoundedCornerShape(14.dp)
+private val LightModeSwitcherShape = RoundedCornerShape(14.dp)
 private val SearchBoxShape = RoundedCornerShape(8.dp)
+private val LightSearchBoxShape = RoundedCornerShape(16.dp)
 private val ChipShape4 = RoundedCornerShape(4.dp)
 
 @Composable
@@ -213,6 +218,7 @@ fun HistoryScreen(
                 }
             }
         } else {
+            val isLight = !ExpressiveTheme.palette.isDark
             HistoryFeedList(
                 state = state,
                 listState = listState,
@@ -227,7 +233,7 @@ fun HistoryScreen(
                 onLoadMore = onLoadMore,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = if (isLight) 0.dp else 8.dp),
             )
         }
     }
@@ -268,38 +274,51 @@ private fun HistoryTopHeader(
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
+    val isLight = !palette.isDark
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 4.dp),
+            .padding(
+                start = if (isLight) 16.dp else 8.dp,
+                end = if (isLight) 16.dp else 8.dp,
+                top = if (isLight) 10.dp else 6.dp,
+                bottom = if (isLight) 8.dp else 4.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "History",
-                style = ExpressiveTheme.typography.editorialHeadline,
+                text = stringResource(R.string.tab_history),
+                style = ExpressiveTheme.typography.screenHeader,
                 color = cs.onBackground,
             )
             Text(
                 text = styledNumericText("$totalCount saved ${if (totalCount == 1) "slip" else "slips"}"),
-                style = MaterialTheme.typography.labelSmall,
+                style = if (isLight) {
+                    MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                } else {
+                    MaterialTheme.typography.labelMedium
+                },
                 color = cs.onSurfaceVariant,
             )
         }
 
         // Ledger | Analytics compact pill switcher
         Surface(
-            shape = FilterChipShape,
-            color = cs.surfaceContainerLow,
-            border = BorderStroke(1.dp, palette.border),
+            shape = if (isLight) LightModeSwitcherShape else FilterChipShape,
+            color = if (isLight) cs.surface else cs.surfaceContainerLow,
+            border = BorderStroke(1.dp, if (isLight) palette.strongBorder else palette.border),
         ) {
             Row(
-                modifier = Modifier.padding(2.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.padding(if (isLight) 4.dp else 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (isLight) 4.dp else 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 HistoryViewMode.entries.forEach { mode ->
@@ -309,31 +328,53 @@ private fun HistoryTopHeader(
                             CaisseHaptics.tick(view, hapticsEnabled)
                             onSelectViewMode(mode)
                         },
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (selected) cs.primaryContainer else Color.Transparent,
-                        contentColor = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                        shape = RoundedCornerShape(if (isLight) 10.dp else 6.dp),
+                        color = when {
+                            selected && isLight -> palette.calc.limeFill
+                            selected -> cs.primaryContainer
+                            else -> Color.Transparent
+                        },
+                        contentColor = when {
+                            selected && isLight -> palette.strongBorder
+                            selected -> cs.onPrimaryContainer
+                            isLight -> palette.strongBorder
+                            else -> cs.onSurfaceVariant
+                        },
+                        border = if (selected && isLight) {
+                            BorderStroke(1.dp, palette.calc.limeBorder)
+                        } else {
+                            null
+                        },
                         modifier = Modifier
-                            .defaultMinSize(minHeight = 32.dp)
+                            .defaultMinSize(minHeight = if (isLight) 42.dp else 32.dp)
                             .testTag("history_mode_${mode.name.lowercase()}"),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(
+                                horizontal = if (isLight) 16.dp else 10.dp,
+                                vertical = if (isLight) 10.dp else 6.dp,
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (mode == HistoryViewMode.ANALYTICS) {
                                 Icon(
                                     imageVector = CaisseIcons.BarChart,
                                     contentDescription = null,
-                                    modifier = Modifier.size(14.dp),
+                                    modifier = Modifier.size(if (isLight) 17.dp else 15.dp),
                                 )
                             }
                             Text(
                                 text = mode.label,
-                                style = if (selected) {
-                                    ExpressiveTheme.typography.labelSmallEmphasized
+                                style = if (isLight) {
+                                    ExpressiveTheme.typography.labelLargeEmphasized.copy(
+                                        fontSize = 15.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    )
+                                } else if (selected) {
+                                    ExpressiveTheme.typography.labelMediumEmphasized
                                 } else {
-                                    MaterialTheme.typography.labelSmall
+                                    MaterialTheme.typography.labelMedium
                                 },
                             )
                         }
@@ -421,6 +462,7 @@ private fun HistoryFilterControls(
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
+    val isLight = !palette.isDark
     val motion = ExpressiveTheme.motion
     val focusManager = LocalFocusManager.current
     val view = LocalView.current
@@ -436,35 +478,42 @@ private fun HistoryFilterControls(
         modifier = modifier
             .fillMaxWidth()
             .testTag("history_filter_controls"),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isLight) 12.dp else 6.dp),
     ) {
         Surface(
-            shape = SearchBoxShape,
-            color = cs.surfaceContainerLow,
-            border = BorderStroke(1.dp, palette.border),
+            shape = if (isLight) LightSearchBoxShape else SearchBoxShape,
+            color = if (isLight) cs.surface else cs.surfaceContainerLow,
+            border = BorderStroke(1.dp, if (isLight) palette.strongBorder else palette.border),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp),
+                .height(if (isLight) 54.dp else 40.dp),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = if (isLight) 16.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Icon(
                     imageVector = Icons.Filled.Search,
                     contentDescription = null,
-                    tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(17.dp),
+                    tint = if (isLight) palette.strongBorder else cs.onSurfaceVariant,
+                    modifier = Modifier.size(if (isLight) 22.dp else 17.dp),
                 )
                 BasicTextField(
                     value = searchField.value,
                     onValueChange = searchField.onValueChange,
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurface),
-                    cursorBrush = SolidColor(if (palette.isDark) cs.primary else palette.accent),
+                    textStyle = if (isLight) {
+                        MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 15.5.sp,
+                            color = cs.onSurface,
+                        )
+                    } else {
+                        MaterialTheme.typography.bodyMedium.copy(color = cs.onSurface)
+                    },
+                    cursorBrush = SolidColor(if (palette.isDark) cs.primary else palette.strongBorder),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                     modifier = Modifier
@@ -474,9 +523,13 @@ private fun HistoryFilterControls(
                         Box(contentAlignment = Alignment.CenterStart) {
                             if (searchField.value.text.isEmpty()) {
                                 Text(
-                                    text = "Search party, shift, drawer, or note…",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = cs.onSurfaceVariant.copy(alpha = 0.72f),
+                                    text = "Search party, shift, drawer, or note...",
+                                    style = if (isLight) {
+                                        MaterialTheme.typography.bodyLarge.copy(fontSize = 15.5.sp)
+                                    } else {
+                                        MaterialTheme.typography.bodyMedium
+                                    },
+                                    color = cs.onSurfaceVariant.copy(alpha = 0.85f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -510,13 +563,16 @@ private fun HistoryFilterControls(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isLight) 10.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             options.forEach { option ->
                 val selected = filterState.flowFilter == option
                 val bg by animateColorAsState(
                     targetValue = when {
+                        isLight && selected && option == CashFlowType.CASH_OUT -> palette.calc.pinkFill
+                        isLight && selected -> palette.calc.limeFill
+                        isLight -> cs.surface
                         selected && option == CashFlowType.CASH_IN -> palette.creditContainer
                         selected && option == CashFlowType.CASH_OUT -> palette.debitContainer
                         selected -> cs.primaryContainer
@@ -527,6 +583,8 @@ private fun HistoryFilterControls(
                 )
                 val fg by animateColorAsState(
                     targetValue = when {
+                        isLight && selected && option == CashFlowType.CASH_OUT -> palette.calc.pinkContent
+                        isLight -> palette.strongBorder
                         selected && option == CashFlowType.CASH_IN -> palette.onCreditContainer
                         selected && option == CashFlowType.CASH_OUT -> palette.onDebitContainer
                         selected -> cs.onPrimaryContainer
@@ -535,30 +593,45 @@ private fun HistoryFilterControls(
                     animationSpec = motion.fastEffectsSpec(),
                     label = "hist_flow_fg_${option?.name ?: "ALL"}",
                 )
+                val chipBorderColor = when {
+                    isLight && selected && option == CashFlowType.CASH_OUT -> palette.calc.pinkBorder
+                    isLight && selected -> palette.calc.limeBorder
+                    isLight -> palette.strongBorder
+                    selected -> fg.copy(alpha = 0.55f)
+                    else -> palette.border
+                }
                 Surface(
                     onClick = {
                         CaisseHaptics.tick(view, hapticsEnabled)
                         onFlowFilterChange(option)
                     },
-                    shape = FilterChipShape,
+                    shape = if (isLight) LightFilterChipShape else FilterChipShape,
                     color = bg,
                     contentColor = fg,
                     border = BorderStroke(
-                        width = if (selected) 1.25.dp else 1.dp,
-                        color = if (selected) fg.copy(alpha = 0.55f) else palette.border,
+                        width = if (selected && !isLight) 1.25.dp else 1.dp,
+                        color = chipBorderColor,
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .defaultMinSize(minHeight = 34.dp)
+                        .defaultMinSize(minHeight = if (isLight) 48.dp else 34.dp)
                         .testTag("history_filter_${option?.name?.lowercase() ?: "all"}"),
                 ) {
                     Box(
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(
+                            horizontal = 4.dp,
+                            vertical = if (isLight) 12.dp else 6.dp,
+                        ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = option?.label ?: "All",
-                            style = if (selected) {
+                            style = if (isLight) {
+                                ExpressiveTheme.typography.labelLargeEmphasized.copy(
+                                    fontSize = 15.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            } else if (selected) {
                                 ExpressiveTheme.typography.labelMediumEmphasized
                             } else {
                                 MaterialTheme.typography.labelMedium
@@ -590,6 +663,8 @@ private fun HistoryFeedList(
 ) {
     val bottomClearance = LocalBottomBarClearance.current
     val motion = ExpressiveTheme.motion
+    val isLight = !ExpressiveTheme.palette.isDark
+    val itemHorizontalPadding = if (isLight && includeInlineSummary) 16.dp else 0.dp
 
     LazyColumn(
         state = listState,
@@ -598,7 +673,7 @@ private fun HistoryFeedList(
             top = if (isSearchingWithIme) 6.dp else 2.dp,
             bottom = bottomClearance + 14.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isLight) 10.dp else 6.dp),
     ) {
         if (includeInlineSummary) {
             item(key = "history_summary_bento", contentType = "summary_bento") {
@@ -606,7 +681,8 @@ private fun HistoryFeedList(
                     state = state,
                     onSelectWindow = onSelectWindow,
                     onExportPeriodAuditPdf = onExportPeriodAuditPdf,
-                    modifier = Modifier.padding(bottom = 2.dp),
+                    horizontalInset = itemHorizontalPadding,
+                    modifier = Modifier.padding(bottom = if (isLight) 4.dp else 2.dp),
                 )
             }
         }
@@ -617,6 +693,7 @@ private fun HistoryFeedList(
                     window = state.filterState.summaryWindow,
                     snapshot = state.analytics,
                     wordsLanguage = state.wordsLanguage,
+                    modifier = Modifier.padding(horizontal = itemHorizontalPadding),
                 )
             }
             return@LazyColumn
@@ -628,7 +705,11 @@ private fun HistoryFeedList(
                     filterState = state.filterState,
                     onSearchChange = onSearchChange,
                     onFlowFilterChange = onFlowFilterChange,
-                    modifier = Modifier.padding(bottom = 2.dp),
+                    modifier = Modifier.padding(
+                        start = itemHorizontalPadding,
+                        end = itemHorizontalPadding,
+                        bottom = 2.dp,
+                    ),
                 )
             }
         }
@@ -649,7 +730,10 @@ private fun HistoryFeedList(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 24.dp),
+                        .padding(
+                            horizontal = itemHorizontalPadding,
+                            vertical = if (isLight) 12.dp else 24.dp,
+                        ),
                 )
             }
         } else {
@@ -658,7 +742,12 @@ private fun HistoryFeedList(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp, bottom = 2.dp, start = 4.dp, end = 4.dp),
+                            .padding(
+                                top = 6.dp,
+                                bottom = 2.dp,
+                                start = itemHorizontalPadding + 4.dp,
+                                end = itemHorizontalPadding + 4.dp,
+                            ),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -686,11 +775,13 @@ private fun HistoryFeedList(
                         groupSize = group.items.size,
                         isSelected = state.filterState.selectedRecordId == item.record.id || isCompareBase,
                         onClick = { onSelectRecord(item.record) },
-                        modifier = Modifier.animateItem(
-                            fadeInSpec = motion.fastEffectsSpec(),
-                            placementSpec = motion.defaultSpatialSpec(),
-                            fadeOutSpec = motion.fastEffectsSpec(),
-                        ),
+                        modifier = Modifier
+                            .padding(horizontal = itemHorizontalPadding)
+                            .animateItem(
+                                fadeInSpec = motion.fastEffectsSpec(),
+                                placementSpec = motion.defaultSpatialSpec(),
+                                fadeOutSpec = motion.fastEffectsSpec(),
+                            ),
                     )
                 }
             }
@@ -703,7 +794,11 @@ private fun HistoryFeedList(
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp)
+                            .padding(
+                                start = itemHorizontalPadding,
+                                end = itemHorizontalPadding,
+                                top = 8.dp,
+                            )
                             .testTag("history_load_more_button"),
                     ) {
                         Icon(CaisseIcons.ExpandMore, contentDescription = null, modifier = Modifier.size(18.dp))

@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Caisse</string>
+    <string name="caisse">Counter</string>
+    <string name="tab_calculator">Calculator</string>
+    <string name="tab_history">History</string>
+    <string name="tab_settings">Settings</string>
 </resources>

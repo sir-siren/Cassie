@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -73,11 +74,12 @@ fun CaisseNavigationBar(
                 thickness = 1.dp,
                 color = palette.navBarDivider,
             )
+            val isLight = !palette.isDark
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .height(72.dp)
+                    .height(if (isLight) 62.dp else 72.dp)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -138,18 +140,21 @@ fun CaisseNavigationBar(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
+                        val pillWidth = if (isLight) 70.dp else 64.dp
+                        val pillHeight = if (isLight) 40.dp else 32.dp
+                        val pillShape = if (isLight) RoundedCornerShape(10.dp) else CircleShape
                         Box(
-                            modifier = Modifier.size(width = 64.dp, height = 32.dp),
+                            modifier = Modifier.size(width = pillWidth, height = pillHeight),
                             contentAlignment = Alignment.Center,
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(width = 64.dp, height = 32.dp)
+                                    .size(width = pillWidth, height = pillHeight)
                                     .graphicsLayer {
                                         scaleX = pressScale * pillScaleX
                                         scaleY = pressScale
                                     }
-                                    .clip(CircleShape)
+                                    .clip(pillShape)
                                     .background(pillBg),
                             )
                             Icon(
@@ -164,16 +169,18 @@ fun CaisseNavigationBar(
                                     },
                             )
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = dest.label,
-                            color = labelColor,
-                            fontSize = 12.sp,
-                            lineHeight = 14.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (!isLight) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = dest.label,
+                                color = labelColor,
+                                fontSize = 12.sp,
+                                lineHeight = 14.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }

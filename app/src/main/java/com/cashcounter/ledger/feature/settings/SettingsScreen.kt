@@ -24,8 +24,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.BuildConfig
+import com.cashcounter.ledger.R
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.model.WordsLanguage
@@ -87,22 +89,29 @@ fun SettingsScreen(
 
     var activeChangelog by remember { mutableStateOf<Pair<ChangelogRelease, ReleaseInfo?>?>(null) }
 
+    val isLight = !palette.isDark
+
     Column(modifier = modifier.fillMaxSize()) {
         Text(
-            text = "Settings",
-            style = ExpressiveTheme.typography.editorialHeadline,
+            text = stringResource(R.string.tab_settings),
+            style = ExpressiveTheme.typography.screenHeader,
             color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 4.dp),
+            modifier = Modifier.padding(
+                start = if (isLight) 16.dp else 8.dp,
+                end = if (isLight) 16.dp else 8.dp,
+                top = if (isLight) 10.dp else 6.dp,
+                bottom = if (isLight) 8.dp else 4.dp,
+            ),
         )
 
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = if (windowTier.isDualPane) 16.dp else 8.dp)
+                .padding(horizontal = if (windowTier.isDualPane || isLight) 16.dp else 8.dp)
                 .testTag("settings_list"),
             contentPadding = PaddingValues(top = 2.dp, bottom = bottomClearance + 18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isLight) 16.dp else 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item(key = "settings_brand_hero", contentType = "settings_hero") {

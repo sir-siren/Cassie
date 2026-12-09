@@ -71,6 +71,11 @@ import kotlinx.coroutines.launch
 private val PrimaryRadius8Shape = RoundedCornerShape(8.dp)
 private val CompactRadius4Shape = RoundedCornerShape(4.dp)
 private val StepperSquircleShape = RoundedCornerShape(8.dp)
+private val LightRounded10Shape = RoundedCornerShape(10.dp)
+private val LightRounded12Shape = RoundedCornerShape(12.dp)
+private val LightRounded14Shape = RoundedCornerShape(14.dp)
+private val LightToggleThumbShape = RoundedCornerShape(6.dp)
+private val LightTogglePillThumbShape = RoundedCornerShape(11.dp)
 private val ConnectedStartShape = RoundedCornerShape(
     topStart = 8.dp,
     bottomStart = 8.dp,
@@ -96,6 +101,8 @@ fun ExpressiveMorphButton(
     enabled: Boolean = true,
     containerColor: Color = MaterialTheme.colorScheme.primary,
     contentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    disabledContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    disabledContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
     border: BorderStroke? = null,
     shape: Shape = PrimaryRadius8Shape,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -120,18 +127,22 @@ fun ExpressiveMorphButton(
         label = "btn_scale_spring",
     )
     val morphCorner by animateDpAsState(
-        targetValue = if (isPressed && enabled) 4.dp else 8.dp,
+        targetValue = if (!palette.isDark) {
+            if (isPressed && enabled) 8.dp else 12.dp
+        } else {
+            if (isPressed && enabled) 4.dp else 8.dp
+        },
         animationSpec = motion.fastSpatialSpec(),
         label = "btn_corner_morph",
     )
     val effectiveShape = if (shape === PrimaryRadius8Shape) RoundedCornerShape(morphCorner) else shape
     val animatedBg by animateColorAsState(
-        targetValue = if (enabled) containerColor else MaterialTheme.colorScheme.surfaceContainerHighest,
+        targetValue = if (enabled) containerColor else disabledContainerColor,
         animationSpec = motion.fastEffectsSpec(),
         label = "btn_bg_color",
     )
     val animatedFg by animateColorAsState(
-        targetValue = if (enabled) contentColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+        targetValue = if (enabled) contentColor else disabledContentColor,
         animationSpec = motion.fastEffectsSpec(),
         label = "btn_fg_color",
     )
@@ -201,9 +212,11 @@ fun CaisseToggle(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     hapticsOverride: Boolean? = null,
+    pillTrack: Boolean = false,
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
+    val isLight = !palette.isDark
     val motion = ExpressiveTheme.motion
     val view = LocalView.current
     val hapticsEnabled = hapticsOverride ?: LocalHapticsEnabled.current
@@ -211,7 +224,9 @@ fun CaisseToggle(
     val trackColor by animateColorAsState(
         targetValue = when {
             !enabled -> cs.surfaceContainerHighest
+            checked && isLight -> palette.calc.limeFill
             checked -> cs.primary
+            isLight -> cs.surface
             else -> cs.surfaceContainerHighest
         },
         animationSpec = motion.fastEffectsSpec(),
@@ -220,18 +235,56 @@ fun CaisseToggle(
     val thumbColor by animateColorAsState(
         targetValue = when {
             !enabled -> cs.onSurfaceVariant.copy(alpha = 0.45f)
+            isLight -> palette.strongBorder
             checked -> cs.onPrimary
-            !palette.isDark -> Color(0xFFFFFBEE)
             else -> cs.onSurfaceVariant
         },
         animationSpec = motion.fastEffectsSpec(),
         label = "caisse_toggle_thumb",
     )
     val thumbOffsetState = animateDpAsState(
-        targetValue = if (checked) 24.dp else 4.dp,
+        targetValue = if (isLight) {
+            if (checked) 26.dp else 4.dp
+        } else {
+            if (checked) 24.dp else 4.dp
+        },
         animationSpec = motion.fastSpatialSpec(),
         label = "caisse_toggle_offset",
     )
+
+    if (isLight) {
+        val trackShape = if (pillTrack) RoundedCornerShape(15.dp) else PrimaryRadius8Shape
+        val thumbShape = if (pillTrack) LightTogglePillThumbShape else LightToggleThumbShape
+        Surface(
+            modifier = modifier
+                .minimumInteractiveComponentSize()
+                .width(52.dp)
+                .height(30.dp)
+                .toggleable(
+                    value = checked,
+                    enabled = enabled,
+                    role = Role.Switch,
+                    onValueChange = { next ->
+                        CaisseHaptics.click(view, hapticsEnabled)
+                        onCheckedChange(next)
+                    },
+                ),
+            shape = trackShape,
+            color = trackColor,
+            border = if (!checked) BorderStroke(1.dp, palette.strongBorder) else null,
+        ) {
+            Box(contentAlignment = Alignment.CenterStart) {
+                Surface(
+                    shape = thumbShape,
+                    color = thumbColor,
+                    modifier = Modifier
+                        .offset { IntOffset(thumbOffsetState.value.roundToPx(), 0) }
+                        .size(22.dp),
+                ) {}
+            }
+        }
+        return
+    }
 
     Box(
         modifier = modifier
@@ -258,7 +311,6 @@ fun CaisseToggle(
         Surface(
             shape = CompactRadius4Shape,
             color = thumbColor,
-            border = if (!checked && !palette.isDark) BorderStroke(0.5.dp, palette.border) else null,
             modifier = Modifier
                 .offset { IntOffset(thumbOffsetState.value.roundToPx(), 0) }
                 .size(24.dp),
@@ -278,6 +330,7 @@ fun <T> ExpressiveConnectedButtonGroup(
     modifier: Modifier = Modifier,
     selectedContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     selectedContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    selectedBorderColor: Color? = null,
     unselectedContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     unselectedContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     itemTestTag: ((T) -> String)? = null,
@@ -286,12 +339,34 @@ fun <T> ExpressiveConnectedButtonGroup(
     val palette = ExpressiveTheme.palette
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
+    val isLight = !palette.isDark
+
+    val effectiveOuterColor = if (isLight && unselectedContainerColor == MaterialTheme.colorScheme.surfaceContainerLow) {
+        MaterialTheme.colorScheme.surface
+    } else {
+        unselectedContainerColor
+    }
+    val effectiveSelectedBg = if (isLight && selectedContainerColor == MaterialTheme.colorScheme.primaryContainer) {
+        palette.calc.limeFill
+    } else {
+        selectedContainerColor
+    }
+    val effectiveSelectedFg = if (isLight && selectedContentColor == MaterialTheme.colorScheme.onPrimaryContainer) {
+        palette.strongBorder
+    } else {
+        selectedContentColor
+    }
+    val effectiveUnselectedFg = if (isLight && unselectedContentColor == MaterialTheme.colorScheme.onSurfaceVariant) {
+        palette.strongBorder
+    } else {
+        unselectedContentColor
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = PrimaryRadius8Shape,
-        color = unselectedContainerColor,
-        border = BorderStroke(1.dp, palette.border),
+        shape = if (isLight) LightRounded14Shape else PrimaryRadius8Shape,
+        color = effectiveOuterColor,
+        border = BorderStroke(1.dp, if (isLight) palette.strongBorder else palette.border),
     ) {
         Row(
             modifier = Modifier
@@ -303,19 +378,19 @@ fun <T> ExpressiveConnectedButtonGroup(
             options.forEachIndexed { idx, option ->
                 val isSelected = option == selected
                 val bgColor by animateColorAsState(
-                    targetValue = if (isSelected) selectedContainerColor else Color.Transparent,
+                    targetValue = if (isSelected) effectiveSelectedBg else Color.Transparent,
                     animationSpec = motion.fastEffectsSpec(),
                     label = "seg_bg_$idx",
                 )
                 val fgColor by animateColorAsState(
-                    targetValue = if (isSelected) selectedContentColor else unselectedContentColor,
+                    targetValue = if (isSelected) effectiveSelectedFg else effectiveUnselectedFg,
                     animationSpec = motion.fastEffectsSpec(),
                     label = "seg_fg_$idx",
                 )
 
                 val baseMod = Modifier
                     .weight(1f)
-                    .defaultMinSize(minHeight = 40.dp)
+                    .defaultMinSize(minHeight = if (isLight) 42.dp else 40.dp)
                     .semantics { set(SemanticsProperties.Selected, isSelected) }
 
                 Surface(
@@ -328,17 +403,28 @@ fun <T> ExpressiveConnectedButtonGroup(
                     } else {
                         baseMod
                     },
-                    shape = CompactRadius4Shape,
+                    shape = if (isLight) LightRounded10Shape else CompactRadius4Shape,
                     color = bgColor,
                     contentColor = fgColor,
+                    border = if (isSelected && isLight) {
+                        BorderStroke(1.dp, selectedBorderColor ?: palette.calc.limeBorder)
+                    } else {
+                        null
+                    },
                 ) {
                     Box(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = if (isLight) 10.dp else 9.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = styledNumericText(labelOf(option)),
-                            style = if (isSelected) {
+                            style = if (isLight) {
+                                if (isSelected) {
+                                    ExpressiveTheme.typography.labelLargeEmphasized
+                                } else {
+                                    MaterialTheme.typography.bodyMedium
+                                }
+                            } else if (isSelected) {
                                 ExpressiveTheme.typography.labelMediumEmphasized
                             } else {
                                 MaterialTheme.typography.labelMedium
@@ -376,25 +462,31 @@ fun ExpressiveSegmentedListSurface(
 ) {
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
-    val shape = remember(index, count, isEmphasized) {
-        val (topRadius, bottomRadius) = segmentedItemCorners(
-            index = index,
-            count = count,
-            isEmphasized = isEmphasized,
-            outerRadius = 8.dp,
-            innerRadius = 4.dp,
-            activeRadius = 8.dp,
-        )
-        RoundedCornerShape(
-            topStart = topRadius,
-            topEnd = topRadius,
-            bottomStart = bottomRadius,
-            bottomEnd = bottomRadius,
-        )
+    val palette = ExpressiveTheme.palette
+    val shape = remember(index, count, isEmphasized, palette.isDark) {
+        if (!palette.isDark) {
+            LightRounded10Shape
+        } else {
+            val (topRadius, bottomRadius) = segmentedItemCorners(
+                index = index,
+                count = count,
+                isEmphasized = isEmphasized,
+                outerRadius = 8.dp,
+                innerRadius = 4.dp,
+                activeRadius = 8.dp,
+            )
+            RoundedCornerShape(
+                topStart = topRadius,
+                topEnd = topRadius,
+                bottomStart = bottomRadius,
+                bottomEnd = bottomRadius,
+            )
+        }
     }
 
     val containerColor = if (isEmphasized) emphasizedColor else defaultColor
-    val border = BorderStroke(if (isEmphasized) 1.5.dp else 1.dp, borderColor)
+    val borderWidth = if (isEmphasized && palette.isDark) 1.5.dp else 1.dp
+    val border = BorderStroke(borderWidth, borderColor)
 
     if (onClick != null) {
         Surface(
@@ -433,8 +525,11 @@ fun ExpressiveRepeatStepperButton(
     onStep: (Int) -> Unit,
     modifier: Modifier = Modifier,
     stepMagnitude: Int = 1,
+    borderColor: Color? = null,
 ) {
     val view = LocalView.current
+    val palette = ExpressiveTheme.palette
+    val isLight = !palette.isDark
     val hapticsEnabled = LocalHapticsEnabled.current
     val currentOnStep by rememberUpdatedState(onStep)
     val currentEnabled by rememberUpdatedState(enabled)
@@ -448,19 +543,28 @@ fun ExpressiveRepeatStepperButton(
         label = "repeat_stepper_scale",
     )
 
-    val effectiveBg = if (enabled) containerColor else MaterialTheme.colorScheme.surfaceContainerHigh
-    val effectiveFg = if (enabled) contentColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+    val effectiveBg = when {
+        enabled -> containerColor
+        isLight -> containerColor
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val effectiveFg = when {
+        enabled -> contentColor
+        isLight -> contentColor.copy(alpha = 0.55f)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+    }
+    val buttonShape = if (isLight) LightRounded10Shape else StepperSquircleShape
 
     Surface(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .size(46.dp)
+            .size(if (isLight) 42.dp else 46.dp)
             .graphicsLayer {
                 val s = scaleState.value
                 scaleX = s
                 scaleY = s
             }
-            .clip(StepperSquircleShape)
+            .clip(buttonShape)
             .semantics(mergeDescendants = true) {
                 this.contentDescription = contentDescription
                 this.role = Role.Button
@@ -522,14 +626,14 @@ fun ExpressiveRepeatStepperButton(
                     }
                 }
             },
-        shape = StepperSquircleShape,
+        shape = buttonShape,
         color = effectiveBg,
         border = BorderStroke(
             width = 1.dp,
-            color = if (enabled) {
-                ExpressiveTheme.palette.border
-            } else {
-                ExpressiveTheme.palette.border.copy(alpha = 0.55f)
+            color = when {
+                borderColor != null -> if (enabled || isLight) borderColor else borderColor.copy(alpha = 0.55f)
+                enabled || isLight -> palette.border
+                else -> palette.border.copy(alpha = 0.55f)
             },
         ),
     ) {
@@ -662,6 +766,7 @@ data class ConnectedActionItem(
     val contentColor: Color,
     val testTag: String? = null,
     val enabled: Boolean = true,
+    val borderColor: Color? = null,
     val onClick: () -> Unit,
 )
 
@@ -680,9 +785,11 @@ fun ExpressiveConnectedActionBar(
     val hapticsEnabled = LocalHapticsEnabled.current
     val lastIdx = items.lastIndex
 
+    val isLight = !palette.isDark
+
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (isLight) 8.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { idx, item ->
@@ -695,17 +802,26 @@ fun ExpressiveConnectedActionBar(
                 label = "conn_action_scale_$idx",
             )
             val bgColor by animateColorAsState(
-                targetValue = if (item.enabled) item.containerColor else MaterialTheme.colorScheme.surfaceContainerHighest,
+                targetValue = when {
+                    item.enabled -> item.containerColor
+                    isLight -> item.containerColor
+                    else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                },
                 animationSpec = motion.fastEffectsSpec(),
                 label = "conn_action_bg_$idx",
             )
             val fgColor by animateColorAsState(
-                targetValue = if (item.enabled) item.contentColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.52f),
+                targetValue = when {
+                    item.enabled -> item.contentColor
+                    isLight -> item.contentColor.copy(alpha = 0.65f)
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.52f)
+                },
                 animationSpec = motion.fastEffectsSpec(),
                 label = "conn_action_fg_$idx",
             )
 
             val itemShape = when {
+                isLight -> LightRounded12Shape
                 items.size <= 1 -> PrimaryRadius8Shape
                 idx == 0 -> ConnectedStartShape
                 idx == lastIdx -> ConnectedEndShape
@@ -714,7 +830,7 @@ fun ExpressiveConnectedActionBar(
 
             val baseMod = Modifier
                 .weight(1f)
-                .defaultMinSize(minHeight = 48.dp)
+                .defaultMinSize(minHeight = if (isLight) 50.dp else 48.dp)
                 .graphicsLayer {
                     val s = scaleState.value
                     scaleX = s
@@ -731,23 +847,30 @@ fun ExpressiveConnectedActionBar(
                 shape = itemShape,
                 color = bgColor,
                 contentColor = fgColor,
-                border = BorderStroke(1.dp, palette.border),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = item.borderColor ?: if (isLight) palette.strongBorder else palette.border,
+                ),
                 modifier = if (item.testTag != null) baseMod.testTag(item.testTag) else baseMod,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
                     Icon(
                         imageVector = item.icon,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(if (isLight) 17.dp else 16.dp),
                     )
-                    Spacer(modifier = Modifier.width(5.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = item.label,
-                        style = ExpressiveTheme.typography.labelMediumEmphasized,
+                        style = if (isLight) {
+                            ExpressiveTheme.typography.labelLargeEmphasized
+                        } else {
+                            ExpressiveTheme.typography.labelMediumEmphasized
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

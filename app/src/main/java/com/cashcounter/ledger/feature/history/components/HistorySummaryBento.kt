@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,9 +40,12 @@ import com.cashcounter.ledger.feature.history.HistoryViewMode
 import com.cashcounter.ledger.feature.history.SummaryWindow
 
 private val HeroCardShape = RoundedCornerShape(10.dp)
+private val LightHeroCardShape = RoundedCornerShape(22.dp)
 private val MetricTileShape = RoundedCornerShape(8.dp)
+private val LightMetricTileShape = RoundedCornerShape(16.dp)
 private val SlipsBadgeShape = RoundedCornerShape(6.dp)
 private val WindowChipShape = RoundedCornerShape(8.dp)
+private val LightWindowChipShape = RoundedCornerShape(14.dp)
 
 /**
  * Caisse v3 History Summary:
@@ -56,9 +60,11 @@ fun HistorySummaryBento(
     onSelectWindow: (SummaryWindow) -> Unit,
     onExportPeriodAuditPdf: () -> Unit,
     modifier: Modifier = Modifier,
+    horizontalInset: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val palette = ExpressiveTheme.palette
     val cs = MaterialTheme.colorScheme
+    val isLight = !palette.isDark
     val motion = ExpressiveTheme.motion
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
@@ -68,14 +74,15 @@ fun HistorySummaryBento(
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize(animationSpec = motion.defaultSpatialSpec()),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isLight) 14.dp else 8.dp),
     ) {
         // 5-window horizontally scrollable period selector
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = horizontalInset),
+            horizontalArrangement = Arrangement.spacedBy(if (isLight) 10.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SummaryWindow.entries.forEach { option ->
@@ -85,30 +92,49 @@ fun HistorySummaryBento(
                         CaisseHaptics.tick(view, hapticsEnabled)
                         onSelectWindow(option)
                     },
-                    shape = WindowChipShape,
-                    color = if (selected) cs.primaryContainer else cs.surfaceContainerLowest,
-                    contentColor = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                    shape = if (isLight) LightWindowChipShape else WindowChipShape,
+                    color = when {
+                        selected && isLight -> palette.calc.limeFill
+                        selected -> cs.primaryContainer
+                        isLight -> cs.surface
+                        else -> cs.surfaceContainerLowest
+                    },
+                    contentColor = when {
+                        selected && isLight -> palette.strongBorder
+                        selected -> cs.onPrimaryContainer
+                        isLight -> palette.strongBorder
+                        else -> cs.onSurfaceVariant
+                    },
                     border = BorderStroke(
-                        width = if (selected) 1.25.dp else 1.dp,
-                        color = if (selected) {
-                            (if (palette.isDark) cs.primary else palette.accent).copy(alpha = 0.55f)
-                        } else {
-                            palette.border
+                        width = if (selected && !isLight) 1.25.dp else 1.dp,
+                        color = when {
+                            selected && isLight -> palette.calc.limeBorder
+                            selected -> cs.primary.copy(alpha = 0.55f)
+                            isLight -> palette.strongBorder
+                            else -> palette.border
                         },
                     ),
                     modifier = Modifier
-                        .defaultMinSize(minHeight = 36.dp)
+                        .defaultMinSize(minHeight = if (isLight) 48.dp else 36.dp)
                         .testTag("history_window_${option.name.lowercase()}"),
                 ) {
                     Text(
                         text = styledNumericText(option.label),
-                        style = if (selected) {
+                        style = if (isLight) {
+                            ExpressiveTheme.typography.labelLargeEmphasized.copy(
+                                fontSize = 15.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            )
+                        } else if (selected) {
                             ExpressiveTheme.typography.labelMediumEmphasized
                         } else {
                             MaterialTheme.typography.labelMedium
                         },
                         maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(
+                            horizontal = if (isLight) 18.dp else 12.dp,
+                            vertical = if (isLight) 12.dp else 8.dp,
+                        ),
                     )
                 }
             }
@@ -116,85 +142,169 @@ fun HistorySummaryBento(
 
         // Calm Cash Flow Hero Card
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = HeroCardShape,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalInset),
+            shape = if (isLight) LightHeroCardShape else HeroCardShape,
             color = palette.heroCardBg,
-            border = BorderStroke(1.dp, palette.border),
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (isLight) palette.strongBorder else palette.border,
+            ),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(
+                        horizontal = if (isLight) 18.dp else 12.dp,
+                        vertical = if (isLight) 18.dp else 10.dp,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(if (isLight) 14.dp else 8.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                if (isLight) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
                         Text(
                             text = window.bannerTitle,
-                            style = ExpressiveTheme.typography.labelSmallEmphasized,
-                            color = palette.heroCardFg.copy(alpha = 0.72f),
+                            style = ExpressiveTheme.typography.labelMediumEmphasized.copy(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.2.sp,
+                            ),
+                            color = palette.heroCardFg,
+                            modifier = Modifier.weight(1f),
                         )
-                        Spacer(modifier = Modifier.height(1.dp))
-                        AutoSizeAmountText(
-                            text = state.todayNetFormatted,
-                            color = palette.heroAmountColor,
-                            maxFontSize = 22.sp,
-                            minFontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            style = ExpressiveTheme.typography.numericHeadline,
-                        )
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Surface(
-                            shape = SlipsBadgeShape,
-                            color = palette.heroPillBg,
-                            border = BorderStroke(1.dp, palette.border),
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = palette.heroBadgeBg,
+                            ) {
+                                Text(
+                                    text = styledNumericText("${state.todaySlipsCount} SLIPS"),
+                                    style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    ),
+                                    color = palette.heroBadgeFg,
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                                )
+                            }
+                            Surface(
+                                onClick = {
+                                    CaisseHaptics.click(view, hapticsEnabled)
+                                    onExportPeriodAuditPdf()
+                                },
+                                shape = CircleShape,
+                                color = palette.heroBadgeBg,
+                                contentColor = palette.heroBadgeFg,
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 34.dp)
+                                    .testTag("history_audit_pdf_button"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = CaisseIcons.PictureAsPdf,
+                                        contentDescription = "Export period audit PDF",
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Text(
+                                        text = "Audit PDF",
+                                        style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    AutoSizeAmountText(
+                        text = state.todayNetFormatted,
+                        color = palette.heroAmountColor,
+                        maxFontSize = 36.sp,
+                        minFontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        style = ExpressiveTheme.typography.numericHero,
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = styledNumericText("${state.todaySlipsCount} SLIPS"),
+                                text = window.bannerTitle,
                                 style = ExpressiveTheme.typography.labelSmallEmphasized,
-                                color = palette.heroPillFg,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                color = palette.heroCardFg.copy(alpha = 0.72f),
+                            )
+                            Spacer(modifier = Modifier.height(1.dp))
+                            AutoSizeAmountText(
+                                text = state.todayNetFormatted,
+                                color = palette.heroAmountColor,
+                                maxFontSize = 22.sp,
+                                minFontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                style = ExpressiveTheme.typography.numericHeadline,
                             )
                         }
-                        Surface(
-                            onClick = {
-                                CaisseHaptics.click(view, hapticsEnabled)
-                                onExportPeriodAuditPdf()
-                            },
-                            shape = SlipsBadgeShape,
-                            color = if (palette.isDark) cs.primaryContainer else palette.heroPillBg,
-                            contentColor = if (palette.isDark) cs.onPrimaryContainer else palette.heroPillFg,
-                            border = BorderStroke(
-                                1.dp,
-                                if (palette.isDark) cs.primary.copy(alpha = 0.35f) else palette.border,
-                            ),
-                            modifier = Modifier
-                                .defaultMinSize(minHeight = 32.dp)
-                                .testTag("history_audit_pdf_button"),
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                            Surface(
+                                shape = SlipsBadgeShape,
+                                color = palette.heroPillBg,
+                                border = BorderStroke(1.dp, palette.border),
                             ) {
-                                Icon(
-                                    imageVector = CaisseIcons.PictureAsPdf,
-                                    contentDescription = "Export period audit PDF",
-                                    modifier = Modifier.size(14.dp),
-                                )
                                 Text(
-                                    text = "Audit PDF",
+                                    text = styledNumericText("${state.todaySlipsCount} SLIPS"),
                                     style = ExpressiveTheme.typography.labelSmallEmphasized,
+                                    color = palette.heroPillFg,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                                 )
+                            }
+                            Surface(
+                                onClick = {
+                                    CaisseHaptics.click(view, hapticsEnabled)
+                                    onExportPeriodAuditPdf()
+                                },
+                                shape = SlipsBadgeShape,
+                                color = cs.primaryContainer,
+                                contentColor = cs.onPrimaryContainer,
+                                border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 32.dp)
+                                    .testTag("history_audit_pdf_button"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = CaisseIcons.PictureAsPdf,
+                                        contentDescription = "Export period audit PDF",
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        text = "Audit PDF",
+                                        style = ExpressiveTheme.typography.labelSmallEmphasized,
+                                    )
+                                }
                             }
                         }
                     }
@@ -209,7 +319,7 @@ fun HistorySummaryBento(
                         Text(
                             text = "Digital Settlements (UPI / Card / Bank)",
                             style = MaterialTheme.typography.labelSmall,
-                            color = palette.heroCardFg.copy(alpha = 0.72f),
+                            color = palette.heroCardFg.copy(alpha = if (isLight) 0.85f else 0.72f),
                         )
                         Text(
                             text = state.periodDigitalFormatted,
@@ -219,28 +329,33 @@ fun HistorySummaryBento(
                     }
                 }
 
-                HorizontalDivider(color = palette.border)
+                HorizontalDivider(
+                    thickness = 1.dp,
+                    color = if (isLight) palette.calc.limeBorder.copy(alpha = 0.85f) else palette.border,
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (isLight) 14.dp else 8.dp),
                 ) {
                     FlowMetricTile(
                         label = "CASH IN",
                         amount = state.todayCashInFormatted,
                         icon = CaisseIcons.CallReceived,
-                        containerColor = if (palette.isDark) palette.creditContainer else cs.surfaceContainerLowest,
-                        contentColor = if (palette.isDark) palette.onCreditContainer else palette.credit,
-                        borderColor = if (palette.isDark) palette.credit.copy(alpha = 0.22f) else palette.border,
+                        containerColor = if (isLight) cs.surface else palette.creditContainer,
+                        contentColor = if (isLight) palette.strongBorder else palette.onCreditContainer,
+                        borderColor = if (isLight) palette.strongBorder else palette.credit.copy(alpha = 0.22f),
+                        stackedLayout = isLight,
                         modifier = Modifier.weight(1f),
                     )
                     FlowMetricTile(
                         label = "CASH OUT",
                         amount = state.todayCashOutFormatted,
                         icon = CaisseIcons.CallMade,
-                        containerColor = palette.debitContainer,
-                        contentColor = palette.onDebitContainer,
-                        borderColor = palette.debit.copy(alpha = 0.22f),
+                        containerColor = if (isLight) palette.calc.pinkFill else palette.debitContainer,
+                        contentColor = if (isLight) palette.calc.pinkContent else palette.onDebitContainer,
+                        borderColor = if (isLight) palette.calc.pinkBorder else palette.debit.copy(alpha = 0.22f),
+                        stackedLayout = isLight,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -255,6 +370,7 @@ fun HistorySummaryBento(
             HistoryFlowChart(
                 window = window,
                 points = state.dailyFlowPoints,
+                modifier = Modifier.padding(horizontal = horizontalInset),
             )
         }
     }
@@ -268,43 +384,82 @@ private fun FlowMetricTile(
     containerColor: Color,
     contentColor: Color,
     borderColor: Color,
+    stackedLayout: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         modifier = modifier,
-        shape = MetricTileShape,
+        shape = if (stackedLayout) LightMetricTileShape else MetricTileShape,
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = contentColor.copy(alpha = 0.85f),
-                modifier = Modifier.size(16.dp),
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = label,
-                    style = ExpressiveTheme.typography.labelSmallEmphasized,
-                    fontSize = 9.5.sp,
-                    color = contentColor.copy(alpha = 0.82f),
-                )
+        if (stackedLayout) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Text(
+                        text = label,
+                        style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        ),
+                        color = contentColor,
+                    )
+                }
                 AutoSizeAmountText(
                     text = amount,
                     color = contentColor,
-                    maxFontSize = 15.sp,
-                    minFontSize = 10.sp,
+                    maxFontSize = 24.sp,
+                    minFontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
-                    style = ExpressiveTheme.typography.numericTitle,
+                    style = ExpressiveTheme.typography.numericHeadline,
                 )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor.copy(alpha = 0.85f),
+                    modifier = Modifier.size(16.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = label,
+                        style = ExpressiveTheme.typography.labelSmallEmphasized,
+                        fontSize = 9.5.sp,
+                        color = contentColor.copy(alpha = 0.82f),
+                    )
+                    AutoSizeAmountText(
+                        text = amount,
+                        color = contentColor,
+                        maxFontSize = 15.sp,
+                        minFontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        style = ExpressiveTheme.typography.numericTitle,
+                    )
+                }
             }
         }
     }

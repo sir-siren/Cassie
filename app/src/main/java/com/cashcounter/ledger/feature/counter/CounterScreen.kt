@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -49,6 +50,10 @@ import com.cashcounter.ledger.core.designsystem.CaisseBrandMint
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.designsystem.LightRedoContainer
+import com.cashcounter.ledger.core.designsystem.LightRedoIcon
+import com.cashcounter.ledger.core.designsystem.LightUndoContainer
+import com.cashcounter.ledger.core.designsystem.LightUndoIcon
 import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.ShiftTag
@@ -281,37 +286,26 @@ private fun CounterTopBar(
 ) {
     val palette = ExpressiveTheme.palette
     val cs = MaterialTheme.colorScheme
+    val isLight = !palette.isDark
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (isLight) 8.dp else 6.dp),
     ) {
-        ExpressiveCookieBadge(
-            containerColor = CaisseBrandMint,
-            shape = ExpressiveTheme.shapes.cookie12,
-            modifier = Modifier.size(40.dp),
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_caisse_logo),
-                contentDescription = "Caisse logo",
-                modifier = Modifier.size(23.dp),
+        if (isLight) {
+            Text(
+                text = stringResource(R.string.caisse),
+                style = ExpressiveTheme.typography.screenHeader,
+                color = cs.onBackground,
+                modifier = Modifier.weight(1f),
             )
-        }
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = "Caisse",
-            style = ExpressiveTheme.typography.editorialBrand,
-            color = cs.onBackground,
-            modifier = Modifier.weight(1f),
-        )
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = cs.surfaceContainerHigh,
-            border = BorderStroke(1.dp, palette.border),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = LightUndoContainer,
+            ) {
                 IconButton(
                     onClick = onUndo,
                     enabled = canUndo,
@@ -322,10 +316,15 @@ private fun CounterTopBar(
                     Icon(
                         imageVector = CaisseIcons.Undo,
                         contentDescription = "Undo last count change",
-                        modifier = Modifier.size(18.dp),
-                        tint = if (canUndo) cs.onSurface else cs.onSurfaceVariant.copy(alpha = 0.35f),
+                        modifier = Modifier.size(19.dp),
+                        tint = if (canUndo) LightUndoIcon else LightUndoIcon.copy(alpha = 0.72f),
                     )
                 }
+            }
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = LightRedoContainer,
+            ) {
                 IconButton(
                     onClick = onRedo,
                     enabled = canRedo,
@@ -336,37 +335,115 @@ private fun CounterTopBar(
                     Icon(
                         imageVector = CaisseIcons.Redo,
                         contentDescription = "Redo count change",
-                        modifier = Modifier.size(18.dp),
-                        tint = if (canRedo) cs.onSurface else cs.onSurfaceVariant.copy(alpha = 0.35f),
+                        modifier = Modifier.size(19.dp),
+                        tint = if (canRedo) LightRedoIcon else LightRedoIcon.copy(alpha = 0.72f),
                     )
                 }
             }
-        }
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = if (hasValues) palette.debitContainer else cs.surfaceContainerHigh,
-            border = BorderStroke(
-                width = 1.dp,
-                color = if (hasValues) palette.debit.copy(alpha = 0.55f) else palette.border,
-            ),
-        ) {
-            IconButton(
-                onClick = onClearAll,
-                enabled = hasValues,
-                modifier = Modifier
-                    .size(40.dp)
-                    .testTag("counter_clear_button"),
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = if (hasValues) palette.debitContainer else cs.surface,
+                border = BorderStroke(
+                    width = 1.25.dp,
+                    color = if (hasValues) palette.calc.pinkBorder else palette.strongBorder,
+                ),
             ) {
-                Icon(
-                    imageVector = CaisseIcons.DeleteSweep,
-                    contentDescription = "Clear all counts",
-                    modifier = Modifier.size(19.dp),
-                    tint = if (hasValues) {
-                        palette.onDebitContainer
-                    } else {
-                        cs.onSurfaceVariant.copy(alpha = 0.45f)
-                    },
+                IconButton(
+                    onClick = onClearAll,
+                    enabled = hasValues,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .testTag("counter_clear_button"),
+                ) {
+                    Icon(
+                        imageVector = CaisseIcons.DeleteSweep,
+                        contentDescription = "Clear all counts",
+                        modifier = Modifier.size(19.dp),
+                        tint = if (hasValues) palette.onDebitContainer else palette.strongBorder,
+                    )
+                }
+            }
+        } else {
+            ExpressiveCookieBadge(
+                containerColor = CaisseBrandMint,
+                shape = ExpressiveTheme.shapes.cookie12,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_caisse_logo),
+                    contentDescription = "Caisse logo",
+                    modifier = Modifier.size(23.dp),
                 )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "Caisse",
+                style = ExpressiveTheme.typography.screenHeader,
+                color = cs.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = cs.surfaceContainerHigh,
+                border = BorderStroke(1.dp, palette.border),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onUndo,
+                        enabled = canUndo,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("counter_undo_button"),
+                    ) {
+                        Icon(
+                            imageVector = CaisseIcons.Undo,
+                            contentDescription = "Undo last count change",
+                            modifier = Modifier.size(18.dp),
+                            tint = if (canUndo) cs.onSurface else cs.onSurfaceVariant.copy(alpha = 0.35f),
+                        )
+                    }
+                    IconButton(
+                        onClick = onRedo,
+                        enabled = canRedo,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("counter_redo_button"),
+                    ) {
+                        Icon(
+                            imageVector = CaisseIcons.Redo,
+                            contentDescription = "Redo count change",
+                            modifier = Modifier.size(18.dp),
+                            tint = if (canRedo) cs.onSurface else cs.onSurfaceVariant.copy(alpha = 0.35f),
+                        )
+                    }
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = if (hasValues) palette.debitContainer else cs.surfaceContainerHigh,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (hasValues) palette.debit.copy(alpha = 0.55f) else palette.border,
+                ),
+            ) {
+                IconButton(
+                    onClick = onClearAll,
+                    enabled = hasValues,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .testTag("counter_clear_button"),
+                ) {
+                    Icon(
+                        imageVector = CaisseIcons.DeleteSweep,
+                        contentDescription = "Clear all counts",
+                        modifier = Modifier.size(19.dp),
+                        tint = if (hasValues) {
+                            palette.onDebitContainer
+                        } else {
+                            cs.onSurfaceVariant.copy(alpha = 0.45f)
+                        },
+                    )
+                }
             }
         }
     }
@@ -416,14 +493,18 @@ private fun DenominationList(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                val toolShape = RoundedCornerShape(if (!palette.isDark) 10.dp else 8.dp)
+                val toolBg = if (!palette.isDark) cs.surface else cs.surfaceContainerLow
+                val toolBorder = if (!palette.isDark) palette.strongBorder else palette.border
+                val toolIconTint = if (!palette.isDark) palette.accent else cs.primary
                 Surface(
                     onClick = {
                         CaisseHaptics.tick(view, hapticsEnabled)
                         onOpenFloatsSheet()
                     },
-                    shape = RoundedCornerShape(8.dp),
-                    color = cs.surfaceContainerLow,
-                    border = BorderStroke(1.dp, palette.border),
+                    shape = toolShape,
+                    color = toolBg,
+                    border = BorderStroke(1.dp, toolBorder),
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = 38.dp)
@@ -437,7 +518,7 @@ private fun DenominationList(
                         Icon(
                             imageVector = CaisseIcons.Layers,
                             contentDescription = null,
-                            tint = cs.primary,
+                            tint = toolIconTint,
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
@@ -454,9 +535,9 @@ private fun DenominationList(
                         CaisseHaptics.tick(view, hapticsEnabled)
                         onOpenNoteSplitter()
                     },
-                    shape = RoundedCornerShape(8.dp),
-                    color = cs.surfaceContainerLow,
-                    border = BorderStroke(1.dp, palette.border),
+                    shape = toolShape,
+                    color = toolBg,
+                    border = BorderStroke(1.dp, toolBorder),
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = 38.dp)
@@ -470,7 +551,7 @@ private fun DenominationList(
                         Icon(
                             imageVector = CaisseIcons.CallSplit,
                             contentDescription = null,
-                            tint = cs.primary,
+                            tint = toolIconTint,
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
