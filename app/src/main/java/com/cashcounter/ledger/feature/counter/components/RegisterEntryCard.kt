@@ -1,11 +1,14 @@
 package com.cashcounter.ledger.feature.counter.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,7 +29,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -34,7 +41,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ConnectedActionItem
@@ -49,6 +58,7 @@ import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LedgerCard
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.caisseTextFieldColors
+import com.cashcounter.ledger.core.ui.filterAsciiDigits
 import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
 
 private val RegisterCardShape = RoundedCornerShape(8.dp)
@@ -62,12 +72,23 @@ fun RegisterEntryCard(
     shiftTag: ShiftTag,
     partyName: String,
     remark: String,
+    frequentParties: List<String>,
+    upiAmountText: String,
+    cardAmountText: String,
+    bankAmountText: String,
+    formattedDigitalTotal: String,
+    formattedShiftGrandTotal: String,
+    hasDigitalSettlement: Boolean,
     editingRecordId: Long,
     hasData: Boolean,
     onFlowTypeChange: (CashFlowType) -> Unit,
     onShiftTagChange: (ShiftTag) -> Unit,
     onPartyChange: (String) -> Unit,
     onRemarkChange: (String) -> Unit,
+    onUpiChange: (String) -> Unit,
+    onCardChange: (String) -> Unit,
+    onBankChange: (String) -> Unit,
+    onClearDigital: () -> Unit,
     onSave: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
@@ -78,8 +99,10 @@ fun RegisterEntryCard(
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val palette = ExpressiveTheme.palette
+    val cs = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
     val remarkFocusRequester = remember { FocusRequester() }
+    var showDigitalPanel by rememberSaveable { mutableStateOf(hasDigitalSettlement) }
 
     val partyField = rememberCursorSafeTextFieldState(
         externalValue = partyName,
@@ -104,12 +127,12 @@ fun RegisterEntryCard(
         Text(
             text = "REGISTER ENTRY",
             style = ExpressiveTheme.typography.labelMediumEmphasized,
-            color = MaterialTheme.colorScheme.tertiary,
+            color = cs.tertiary,
         )
         Text(
-            text = "Tag shift, party & save to history",
+            text = "Tag shift, party, digital channels & save to history",
             style = ExpressiveTheme.typography.editorialSubtitleItalic,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = cs.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -118,8 +141,8 @@ fun RegisterEntryCard(
             selected = flowType,
             labelOf = { it.label },
             onSelect = onFlowTypeChange,
-            selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            selectedContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            selectedContainerColor = cs.tertiaryContainer,
+            selectedContentColor = cs.onTertiaryContainer,
             itemTestTag = { "flow_type_${it.name.lowercase()}" },
         )
 
@@ -127,7 +150,7 @@ fun RegisterEntryCard(
         Text(
             text = "SHIFT / REGISTER TAG (OPTIONAL)",
             style = ExpressiveTheme.typography.labelSmallEmphasized,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = cs.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(6.dp))
         FlowRow(
@@ -143,23 +166,11 @@ fun RegisterEntryCard(
                         onShiftTagChange(tag)
                     },
                     shape = TagChipShape,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                    contentColor = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    color = if (selected) cs.primaryContainer else cs.surfaceContainerHigh,
+                    contentColor = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
                     border = BorderStroke(
                         width = 1.dp,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                        } else {
-                            palette.border.copy(alpha = 0.6f)
-                        },
+                        color = if (selected) cs.primary.copy(alpha = 0.35f) else palette.border,
                     ),
                     modifier = Modifier
                         .defaultMinSize(minHeight = 36.dp)
@@ -176,6 +187,48 @@ fun RegisterEntryCard(
                             } else {
                                 MaterialTheme.typography.labelMedium
                             },
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (frequentParties.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "FREQUENT PARTIES",
+                style = ExpressiveTheme.typography.labelSmallEmphasized,
+                color = cs.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                frequentParties.forEach { party ->
+                    val selected = partyName.equals(party, ignoreCase = true)
+                    Surface(
+                        onClick = {
+                            CaisseHaptics.tick(view, hapticsEnabled)
+                            onPartyChange(party)
+                        },
+                        shape = TagChipShape,
+                        color = if (selected) cs.primaryContainer else cs.surfaceContainerHigh,
+                        contentColor = if (selected) cs.onPrimaryContainer else cs.onSurface,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (selected) cs.primary.copy(alpha = 0.38f) else palette.border,
+                        ),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 32.dp)
+                            .testTag("frequent_party_chip_${party.lowercase().replace(' ', '_')}"),
+                    ) {
+                        Text(
+                            text = party,
+                            style = ExpressiveTheme.typography.labelSmallEmphasized,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             maxLines = 1,
                         )
                     }
@@ -249,12 +302,152 @@ fun RegisterEntryCard(
                 .testTag("counter_remark_input"),
         )
 
+        // Collapsible Shift Closing Z-Report (UPI / Card / Bank Transfer)
+        Spacer(modifier = Modifier.height(10.dp))
+        Surface(
+            onClick = {
+                CaisseHaptics.tick(view, hapticsEnabled)
+                showDigitalPanel = !showDigitalPanel
+            },
+            shape = FieldShape,
+            color = if (hasDigitalSettlement) cs.primaryContainer.copy(alpha = 0.55f) else cs.surfaceContainerHigh,
+            border = BorderStroke(1.dp, if (hasDigitalSettlement) cs.primary.copy(alpha = 0.35f) else palette.border),
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 42.dp)
+                .testTag("counter_digital_toggle"),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Digital Settlement (UPI / Card / Bank)",
+                        style = ExpressiveTheme.typography.labelMediumEmphasized,
+                        color = cs.onSurface,
+                    )
+                    if (hasDigitalSettlement) {
+                        Text(
+                            text = "Digital $formattedDigitalTotal • Shift Grand Total $formattedShiftGrandTotal",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = cs.primary,
+                        )
+                    }
+                }
+                Text(
+                    text = if (showDigitalPanel) "Hide" else if (hasDigitalSettlement) "Edit" else "+ Add",
+                    style = ExpressiveTheme.typography.labelMediumEmphasized,
+                    color = cs.primary,
+                )
+            }
+        }
+
+        AnimatedVisibility(visible = showDigitalPanel || hasDigitalSettlement) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = upiAmountText,
+                        onValueChange = { onUpiChange(filterAsciiDigits(it).take(15)) },
+                        label = { Text("UPI ₹") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                        shape = FieldShape,
+                        colors = fieldColors,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("counter_upi_input"),
+                    )
+                    OutlinedTextField(
+                        value = cardAmountText,
+                        onValueChange = { onCardChange(filterAsciiDigits(it).take(15)) },
+                        label = { Text("Card ₹") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                        shape = FieldShape,
+                        colors = fieldColors,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("counter_card_input"),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = bankAmountText,
+                        onValueChange = { onBankChange(filterAsciiDigits(it).take(15)) },
+                        label = { Text("Bank Transfer ₹") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                        shape = FieldShape,
+                        colors = fieldColors,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("counter_bank_input"),
+                    )
+                    if (hasDigitalSettlement) {
+                        Surface(
+                            onClick = {
+                                CaisseHaptics.click(view, hapticsEnabled)
+                                onClearDigital()
+                            },
+                            shape = FieldShape,
+                            color = palette.debitContainer,
+                            contentColor = palette.onDebitContainer,
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 52.dp)
+                                .testTag("counter_digital_clear"),
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("Clear", style = ExpressiveTheme.typography.labelMediumEmphasized)
+                            }
+                        }
+                    }
+                }
+                if (hasDigitalSettlement) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Digital Total: $formattedDigitalTotal",
+                            style = ExpressiveTheme.typography.labelSmallEmphasized,
+                            color = cs.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "Shift Total: $formattedShiftGrandTotal",
+                            style = ExpressiveTheme.typography.labelMediumEmphasized.copy(fontWeight = FontWeight.ExtraBold),
+                            color = cs.primary,
+                        )
+                    }
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
         ExpressiveMorphButton(
             onClick = onSave,
             enabled = hasData,
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = cs.primary,
+            contentColor = cs.onPrimary,
             hapticStyle = HapticStyle.CONFIRM,
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
             modifier = Modifier
@@ -275,8 +468,8 @@ fun RegisterEntryCard(
                 ConnectedActionItem(
                     label = "Copy",
                     icon = CaisseIcons.ContentCopy,
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    containerColor = cs.secondaryContainer,
+                    contentColor = cs.onSecondaryContainer,
                     testTag = "counter_copy_button",
                     enabled = hasData,
                     onClick = onCopy,
@@ -284,8 +477,8 @@ fun RegisterEntryCard(
                 ConnectedActionItem(
                     label = "Share",
                     icon = Icons.Filled.Share,
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    containerColor = cs.tertiaryContainer,
+                    contentColor = cs.onTertiaryContainer,
                     testTag = "counter_share_button",
                     enabled = hasData,
                     onClick = onShare,
@@ -302,8 +495,8 @@ fun RegisterEntryCard(
                 ConnectedActionItem(
                     label = "PDF",
                     icon = CaisseIcons.PictureAsPdf,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor = cs.primaryContainer,
+                    contentColor = cs.onPrimaryContainer,
                     testTag = "counter_export_pdf_button",
                     enabled = hasData,
                     onClick = onExportPdf,

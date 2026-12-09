@@ -38,7 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
@@ -53,6 +55,7 @@ import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveSegmentedListSurface
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.designsystem.LocalCompactDensity
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.ui.AutoSizeAmountText
@@ -63,12 +66,14 @@ import com.cashcounter.ledger.core.ui.LocalBottomBarClearance
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.WindowSizeTier
 import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
+import com.cashcounter.ledger.feature.history.components.HistoryAnalyticsPanel
 import com.cashcounter.ledger.feature.history.components.HistoryDetailContent
 import com.cashcounter.ledger.feature.history.components.HistoryDetailSheet
 import com.cashcounter.ledger.feature.history.components.HistorySummaryBento
+import com.cashcounter.ledger.feature.history.components.SlipCompareSheet
 
-private val DetailCardShape = RoundedCornerShape(8.dp)
-private val FlowIconShape = RoundedCornerShape(4.dp)
+private val DetailCardShape = RoundedCornerShape(10.dp)
+private val FlowIconShape = RoundedCornerShape(6.dp)
 private val FilterChipShape = RoundedCornerShape(8.dp)
 private val SearchBoxShape = RoundedCornerShape(8.dp)
 private val ChipShape4 = RoundedCornerShape(4.dp)
@@ -79,10 +84,14 @@ fun HistoryScreen(
     windowTier: WindowSizeTier,
     listState: LazyListState,
     onSelectWindow: (SummaryWindow) -> Unit,
+    onSelectViewMode: (HistoryViewMode) -> Unit,
+    onExportPeriodAuditPdf: () -> Unit,
     onSearchChange: (String) -> Unit,
     onFlowFilterChange: (CashFlowType?) -> Unit,
     onSelectRecord: (CashCountRecord) -> Unit,
     onDismissDetail: () -> Unit,
+    onStartCompare: (CashCountRecord) -> Unit,
+    onClearCompare: () -> Unit,
     onLoadMore: () -> Unit,
     onReloadRecord: (CashCountRecord) -> Unit,
     onCopyRecord: (CashCountRecord) -> Unit,
@@ -97,85 +106,120 @@ fun HistoryScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         if (windowTier.isDualPane || !isImeVisible) {
-            HistoryTopHeader(totalCount = state.totalCount)
+            HistoryTopHeader(
+                totalCount = state.totalCount,
+                viewMode = state.filterState.viewMode,
+                onSelectViewMode = onSelectViewMode,
+            )
+        }
+
+        // Compare Mode selection banner
+        val compareBase = state.compareBaseRecord
+        if (compareBase != null && state.compareTargetRecord == null) {
+            CompareModeBanner(
+                baseRecord = compareBase,
+                onCancel = onClearCompare,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
         }
 
         if (windowTier.isDualPane) {
             HistorySummaryBento(
                 state = state,
                 onSelectWindow = onSelectWindow,
+                onExportPeriodAuditPdf = onExportPeriodAuditPdf,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Column(
+            if (state.filterState.viewMode == HistoryViewMode.ANALYTICS) {
+                LazyColumn(
                     modifier = Modifier
-                        .weight(1.05f)
-                        .fillMaxHeight(),
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp),
+                    contentPadding = PaddingValues(top = 6.dp, bottom = LocalBottomBarClearance.current + 14.dp),
                 ) {
-                    HistoryFilterControls(
-                        filterState = state.filterState,
-                        onSearchChange = onSearchChange,
-                        onFlowFilterChange = onFlowFilterChange,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
-                    HistoryFeedList(
-                        state = state,
-                        listState = listState,
-                        includeInlineSummary = false,
-                        includeInlineFilters = false,
-                        isSearchingWithIme = false,
-                        onSelectWindow = onSelectWindow,
-                        onSearchChange = onSearchChange,
-                        onFlowFilterChange = onFlowFilterChange,
-                        onSelectRecord = onSelectRecord,
-                        onLoadMore = onLoadMore,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-
-                LedgerCard(
-                    modifier = Modifier
-                        .weight(0.95f)
-                        .fillMaxHeight(),
-                    shape = DetailCardShape,
-                    contentPadding = 12.dp,
-                ) {
-                    val selected = state.selectedRecord
-                    if (selected != null) {
-                        HistoryDetailContent(
-                            record = selected,
+                    item(key = "analytics_panel") {
+                        HistoryAnalyticsPanel(
+                            window = state.filterState.summaryWindow,
+                            snapshot = state.analytics,
                             wordsLanguage = state.wordsLanguage,
-                            onReload = { onReloadRecord(selected) },
-                            onCopy = { onCopyRecord(selected) },
-                            onShare = { onShareRecord(selected) },
-                            onShareImage = { onShareSlipImage(selected) },
-                            onExportPdf = { onExportSlipPdf(selected) },
-                            onDelete = { onDeleteRecord(selected) },
                         )
-                    } else {
-                        EmptyStateBox(
-                            icon = CaisseIcons.History,
-                            title = "Select a Saved Slip",
-                            subtitle = "Tap any slip to inspect its breakdown, export PDF, or reload into Counter.",
-                            modifier = Modifier.fillMaxSize(),
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1.05f)
+                            .fillMaxHeight(),
+                    ) {
+                        HistoryFilterControls(
+                            filterState = state.filterState,
+                            onSearchChange = onSearchChange,
+                            onFlowFilterChange = onFlowFilterChange,
+                            modifier = Modifier.padding(bottom = 8.dp),
                         )
+                        HistoryFeedList(
+                            state = state,
+                            listState = listState,
+                            includeInlineSummary = false,
+                            includeInlineFilters = false,
+                            isSearchingWithIme = false,
+                            onSelectWindow = onSelectWindow,
+                            onExportPeriodAuditPdf = onExportPeriodAuditPdf,
+                            onSearchChange = onSearchChange,
+                            onFlowFilterChange = onFlowFilterChange,
+                            onSelectRecord = onSelectRecord,
+                            onLoadMore = onLoadMore,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    LedgerCard(
+                        modifier = Modifier
+                            .weight(0.95f)
+                            .fillMaxHeight(),
+                        shape = DetailCardShape,
+                        contentPadding = 12.dp,
+                    ) {
+                        val selected = state.selectedRecord
+                        if (selected != null) {
+                            HistoryDetailContent(
+                                record = selected,
+                                wordsLanguage = state.wordsLanguage,
+                                onReload = { onReloadRecord(selected) },
+                                onCompare = { onStartCompare(selected) },
+                                onCopy = { onCopyRecord(selected) },
+                                onShare = { onShareRecord(selected) },
+                                onShareImage = { onShareSlipImage(selected) },
+                                onExportPdf = { onExportSlipPdf(selected) },
+                                onDelete = { onDeleteRecord(selected) },
+                            )
+                        } else {
+                            EmptyStateBox(
+                                icon = CaisseIcons.History,
+                                title = "Select a Saved Slip",
+                                subtitle = "Tap any slip to inspect its breakdown, compare slips, export PDF, or reload into Counter.",
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
             }
         } else {
-            // Full-height, unobstructed scrollable History feed with inline summary + search/filters
             HistoryFeedList(
                 state = state,
                 listState = listState,
                 includeInlineSummary = !isImeVisible,
-                includeInlineFilters = true,
+                includeInlineFilters = state.filterState.viewMode == HistoryViewMode.LEDGER,
                 isSearchingWithIme = isImeVisible,
                 onSelectWindow = onSelectWindow,
+                onExportPeriodAuditPdf = onExportPeriodAuditPdf,
                 onSearchChange = onSearchChange,
                 onFlowFilterChange = onFlowFilterChange,
                 onSelectRecord = onSelectRecord,
@@ -194,6 +238,7 @@ fun HistoryScreen(
             wordsLanguage = state.wordsLanguage,
             onDismiss = onDismissDetail,
             onReload = { onReloadRecord(activeSelected) },
+            onCompare = { onStartCompare(activeSelected) },
             onCopy = { onCopyRecord(activeSelected) },
             onShare = { onShareRecord(activeSelected) },
             onShareImage = { onShareSlipImage(activeSelected) },
@@ -201,10 +246,30 @@ fun HistoryScreen(
             onDelete = { onDeleteRecord(activeSelected) },
         )
     }
+
+    val cmpBase = state.compareBaseRecord
+    val cmpTarget = state.compareTargetRecord
+    if (cmpBase != null && cmpTarget != null) {
+        SlipCompareSheet(
+            base = cmpBase,
+            target = cmpTarget,
+            wordsLanguage = state.wordsLanguage,
+            onDismiss = onClearCompare,
+        )
+    }
 }
 
 @Composable
-private fun HistoryTopHeader(totalCount: Int) {
+private fun HistoryTopHeader(
+    totalCount: Int,
+    viewMode: HistoryViewMode,
+    onSelectViewMode: (HistoryViewMode) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val palette = ExpressiveTheme.palette
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -212,23 +277,132 @@ private fun HistoryTopHeader(totalCount: Int) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = "History",
-            style = ExpressiveTheme.typography.editorialHeadline,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f),
-        )
-        Surface(
-            shape = ChipShape4,
-            color = MaterialTheme.colorScheme.tertiaryContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.58f)),
-        ) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "$totalCount TOTAL",
-                style = ExpressiveTheme.typography.labelSmallEmphasized,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                text = "History",
+                style = ExpressiveTheme.typography.editorialHeadline,
+                color = cs.onBackground,
             )
+            Text(
+                text = "$totalCount saved ${if (totalCount == 1) "slip" else "slips"}",
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant,
+            )
+        }
+
+        // Ledger | Analytics compact pill switcher
+        Surface(
+            shape = FilterChipShape,
+            color = cs.surfaceContainerLow,
+            border = BorderStroke(1.dp, palette.border),
+        ) {
+            Row(
+                modifier = Modifier.padding(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HistoryViewMode.entries.forEach { mode ->
+                    val selected = mode == viewMode
+                    Surface(
+                        onClick = {
+                            CaisseHaptics.tick(view, hapticsEnabled)
+                            onSelectViewMode(mode)
+                        },
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (selected) cs.primaryContainer else Color.Transparent,
+                        contentColor = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 32.dp)
+                            .testTag("history_mode_${mode.name.lowercase()}"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (mode == HistoryViewMode.ANALYTICS) {
+                                Icon(
+                                    imageVector = CaisseIcons.BarChart,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                            Text(
+                                text = mode.label,
+                                style = if (selected) {
+                                    ExpressiveTheme.typography.labelSmallEmphasized
+                                } else {
+                                    MaterialTheme.typography.labelSmall
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompareModeBanner(
+    baseRecord: CashCountRecord,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    val baseTitle = baseRecord.partyName.ifBlank { baseRecord.shiftTag.ifBlank { baseRecord.flowType.label } }
+
+    Surface(
+        shape = FilterChipShape,
+        color = cs.primaryContainer,
+        contentColor = cs.onPrimaryContainer,
+        border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.40f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("history_compare_banner"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = CaisseIcons.CompareArrows,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Comparing with $baseTitle",
+                    style = ExpressiveTheme.typography.labelMediumEmphasized,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "Tap any other slip below to view exact denomination diffs",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.onPrimaryContainer.copy(alpha = 0.80f),
+                )
+            }
+            Surface(
+                onClick = {
+                    CaisseHaptics.click(view, hapticsEnabled)
+                    onCancel()
+                },
+                shape = ChipShape4,
+                color = cs.surfaceContainerLowest.copy(alpha = 0.25f),
+                modifier = Modifier.testTag("history_compare_cancel"),
+            ) {
+                Text(
+                    text = "Cancel",
+                    style = ExpressiveTheme.typography.labelSmallEmphasized,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
         }
     }
 }
@@ -259,7 +433,6 @@ private fun HistoryFilterControls(
             .testTag("history_filter_controls"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        // Sleek 8dp inline Search Bar
         Surface(
             shape = SearchBoxShape,
             color = cs.surfaceContainerLow,
@@ -296,7 +469,7 @@ private fun HistoryFilterControls(
                         Box(contentAlignment = Alignment.CenterStart) {
                             if (searchField.value.text.isEmpty()) {
                                 Text(
-                                    text = "Search party, shift, or remark…",
+                                    text = "Search party, shift, drawer, or note…",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = cs.onSurfaceVariant.copy(alpha = 0.72f),
                                     maxLines = 1,
@@ -330,7 +503,6 @@ private fun HistoryFilterControls(
             }
         }
 
-        // Crisp 4-way Cash Flow Filter Chips
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -368,7 +540,7 @@ private fun HistoryFilterControls(
                     contentColor = fg,
                     border = BorderStroke(
                         width = if (selected) 1.25.dp else 1.dp,
-                        color = if (selected) fg.copy(alpha = 0.65f) else palette.border,
+                        color = if (selected) fg.copy(alpha = 0.55f) else palette.border,
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -404,6 +576,7 @@ private fun HistoryFeedList(
     includeInlineFilters: Boolean,
     isSearchingWithIme: Boolean,
     onSelectWindow: (SummaryWindow) -> Unit,
+    onExportPeriodAuditPdf: () -> Unit,
     onSearchChange: (String) -> Unit,
     onFlowFilterChange: (CashFlowType?) -> Unit,
     onSelectRecord: (CashCountRecord) -> Unit,
@@ -427,9 +600,21 @@ private fun HistoryFeedList(
                 HistorySummaryBento(
                     state = state,
                     onSelectWindow = onSelectWindow,
+                    onExportPeriodAuditPdf = onExportPeriodAuditPdf,
                     modifier = Modifier.padding(bottom = 2.dp),
                 )
             }
+        }
+
+        if (state.filterState.viewMode == HistoryViewMode.ANALYTICS) {
+            item(key = "history_analytics_inline", contentType = "analytics") {
+                HistoryAnalyticsPanel(
+                    window = state.filterState.summaryWindow,
+                    snapshot = state.analytics,
+                    wordsLanguage = state.wordsLanguage,
+                )
+            }
+            return@LazyColumn
         }
 
         if (includeInlineFilters) {
@@ -489,11 +674,12 @@ private fun HistoryFeedList(
                     key = { _, item -> item.record.id },
                     contentType = { _, _ -> "history_card" },
                 ) { index, item ->
+                    val isCompareBase = state.filterState.compareBaseRecordId == item.record.id
                     HistorySlipRow(
                         item = item,
                         index = index,
                         groupSize = group.items.size,
-                        isSelected = state.filterState.selectedRecordId == item.record.id,
+                        isSelected = state.filterState.selectedRecordId == item.record.id || isCompareBase,
                         onClick = { onSelectRecord(item.record) },
                         modifier = Modifier.animateItem(
                             fadeInSpec = motion.fastEffectsSpec(),
@@ -540,6 +726,7 @@ private fun HistorySlipRow(
     val record = item.record
     val palette = ExpressiveTheme.palette
     val cs = MaterialTheme.colorScheme
+    val compact = LocalCompactDensity.current
 
     val (iconBg, iconFg, accentBar, flowIcon) = when (record.flowType) {
         CashFlowType.CASH_IN -> QuadFlow(
@@ -576,7 +763,7 @@ private fun HistorySlipRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = if (compact) 8.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -587,7 +774,7 @@ private fun HistorySlipRow(
                 Box(
                     modifier = Modifier
                         .width(3.dp)
-                        .height(34.dp)
+                        .height(if (compact) 28.dp else 34.dp)
                         .drawWithCache {
                             val corner = CornerRadius(4.dp.toPx())
                             onDrawBehind {
@@ -598,7 +785,7 @@ private fun HistorySlipRow(
                 Surface(
                     shape = FlowIconShape,
                     color = iconBg,
-                    modifier = Modifier.size(38.dp),
+                    modifier = Modifier.size(if (compact) 34.dp else 38.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -686,8 +873,8 @@ private fun HistorySlipRow(
 }
 
 private data class QuadFlow(
-    val bg: androidx.compose.ui.graphics.Color,
-    val fg: androidx.compose.ui.graphics.Color,
-    val bar: androidx.compose.ui.graphics.Color,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val bg: Color,
+    val fg: Color,
+    val bar: Color,
+    val icon: ImageVector,
 )

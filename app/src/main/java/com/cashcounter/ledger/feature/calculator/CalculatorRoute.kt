@@ -15,7 +15,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cashcounter.ledger.core.common.runSuspendCatching
 import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
-import com.cashcounter.ledger.core.designsystem.LocalAutoClearClipboard
 import com.cashcounter.ledger.core.export.CalculationHistoryPdfExporter
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalExternalPickerGuard
@@ -23,27 +22,24 @@ import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.SafePlatformActions
 import com.cashcounter.ledger.core.ui.ShareUtils
 import com.cashcounter.ledger.core.ui.WindowSizeTier
+import com.cashcounter.ledger.feature.counter.components.NoteSplitterSheet
 import kotlinx.coroutines.launch
 import java.math.BigInteger
 import java.math.RoundingMode
 
-/**
- * Stateful Calculator feature entry point binding [CalculatorViewModel] and crash-proof platform
- * launchers (SAF PDF export with FileProvider fallback, Clipboard, Toast) to [CalculatorScreen].
- */
 @Composable
 fun CalculatorRoute(
     viewModel: CalculatorViewModel,
     windowTier: WindowSizeTier,
     onResetCounterCounts: () -> Unit,
     onApplyToCounterTarget: (BigInteger) -> Unit,
+    onLoadSplitToCounter: ((Map<String, BigInteger>) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
-    val autoClearClipboard = LocalAutoClearClipboard.current
     val pickerGuard = LocalExternalPickerGuard.current
     val scope = rememberCoroutineScope()
     val safeHandler = remember(context) {
@@ -52,6 +48,8 @@ fun CalculatorRoute(
         }
     }
     var showTapeSheet by remember { mutableStateOf(false) }
+    var showMarginSheet by remember { mutableStateOf(false) }
+    var showSplitterSheet by remember { mutableStateOf(false) }
 
     val pdfExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf"),
@@ -63,8 +61,9 @@ fun CalculatorRoute(
                 SafePlatformActions.safeToast(context, "Could not load calculations for PDF")
                 return@launch
             }
+            val shopName = state.settings.shopName
             val exportedCount = SafePlatformActions.safeWriteStagedToUri(context, uri, ".pdf") { stream ->
-                CalculationHistoryPdfExporter.exportToPdf(allHistory, stream)
+                CalculationHistoryPdfExporter.exportToPdf(allHistory, stream, shopName = shopName)
             }.getOrDefault(-1)
             if (exportedCount >= 0) {
                 CaisseHaptics.confirm(view, hapticsEnabled)
@@ -77,6 +76,7 @@ fun CalculatorRoute(
 
     val onExportPdf: () -> Unit = remember(
         state.history.size,
+        state.settings.shopName,
         context,
         view,
         hapticsEnabled,
@@ -99,7 +99,8 @@ fun CalculatorRoute(
                 if (!launched) {
                     scope.launch(safeHandler) {
                         val allHistory = runSuspendCatching { viewModel.getAllHistoryForPdf() }.getOrNull()
-                        val bytes = allHistory?.let { CalculationHistoryPdfExporter.renderToPdfBytes(it) }
+                        val shopName = state.settings.shopName
+                        val bytes = allHistory?.let { CalculationHistoryPdfExporter.renderToPdfBytes(it, shopName = shopName) }
                         val shared = bytes != null && SafePlatformActions.shareCacheExportFile(
                             context = context,
                             fileName = fileName,
@@ -119,14 +120,13 @@ fun CalculatorRoute(
         }
     }
 
-    val onCopyResult: () -> Unit = remember(state.displayResult, context, autoClearClipboard) {
+    val onCopyResult: () -> Unit = remember(state.displayResult, context) {
         {
             ShareUtils.copyToClipboard(
                 context = context,
                 label = "Caisse Calculation",
                 text = state.displayResult,
                 toastMessage = "Result copied",
-                autoClearClipboard = autoClearClipboard,
             )
         }
     }
@@ -153,6 +153,8 @@ fun CalculatorRoute(
         }
     }
 
+    val defaultGstRate = state.settings.defaultGstPercent
+
     CalculatorScreen(
         state = state,
         windowTier = windowTier,
@@ -161,6 +163,7 @@ fun CalculatorRoute(
         onDismissTape = { showTapeSheet = false },
         onCopyResult = onCopyResult,
         onApplyToTarget = onSendToCounterTarget,
+        onOpenSplitter = { showSplitterSheet = true },
         onResetCounts = onResetCountsAction,
         onDigit = viewModel::onDigit,
         onDecimal = viewModel::onDecimal,
@@ -169,7 +172,10 @@ fun CalculatorRoute(
         onBackspace = viewModel::onBackspace,
         onClearAll = viewModel::onClearAll,
         onEquals = viewModel::onEquals,
-        onQuickGst = { viewModel.onQuickAddGst(18) },
+        onQuickGst = { viewModel.onQuickAddGst(defaultGstRate) },
+        onReverseGst = { viewModel.onReverseGst(defaultGstRate) },
+        onQuickDiscount = { viewModel.onQuickDiscount(10) },
+        onOpenMargin = { showMarginSheet = true },
         onQuickRound = viewModel::onQuickRoundWhole,
         onSelectHistory = {
             viewModel.reuseHistoryItem(it)
@@ -180,4 +186,41 @@ fun CalculatorRoute(
         onExportPdf = onExportPdf,
         modifier = modifier,
     )
+
+    if (showMarginSheet) {
+        CalculatorMarginSheet(
+            initialSellValue = state.numericValue,
+            useIndianGrouping = state.settings.wordsLanguage.usesIndianGrouping,
+            onApplyValue = viewModel::applyMarginValue,
+            onDismiss = { showMarginSheet = false },
+        )
+    }
+
+    if (showSplitterSheet) {
+        val roundedAmount = remember(state.numericValue) {
+            state.numericValue?.let {
+                runCatching { it.setScale(0, RoundingMode.HALF_UP).toBigInteger().abs() }.getOrDefault(BigInteger.ZERO)
+            } ?: BigInteger.ZERO
+        }
+        NoteSplitterSheet(
+            initialAmount = roundedAmount,
+            availableDrawerCounts = emptyMap(),
+            useIndianGrouping = state.settings.wordsLanguage.usesIndianGrouping,
+            onLoadToCounter = onLoadSplitToCounter?.let { callback ->
+                { counts ->
+                    callback(counts)
+                    SafePlatformActions.safeToast(context, "Loaded split into Counter")
+                }
+            },
+            onCopyText = { text ->
+                ShareUtils.copyToClipboard(
+                    context = context,
+                    label = "Caisse Note Split",
+                    text = text,
+                    toastMessage = "Note split copied",
+                )
+            },
+            onDismiss = { showSplitterSheet = false },
+        )
+    }
 }

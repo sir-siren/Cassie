@@ -175,7 +175,7 @@ class CalculatorViewModel(
         return (CalculatorEngine.evaluate(evalInput) as? CalculatorEngine.EvalResult.Value)?.number
     }
 
-    fun onQuickAddGst(gstPercent: Int = 18) {
+    fun onQuickAddGst(gstPercent: Int = uiState.value.settings.defaultGstPercent) {
         val currentVal = currentNumericValue() ?: return
         val basePlain = CalculatorEngine.formatPlainForReuse(currentVal)
         val gstExpr = "$basePlain+$gstPercent%"
@@ -185,6 +185,86 @@ class CalculatorViewModel(
             errorText = null,
         )
         onEquals()
+    }
+
+    fun onReverseGst(gstPercent: Int = uiState.value.settings.defaultGstPercent) {
+        val gross = currentNumericValue() ?: return
+        val result = CalculatorEngine.computeReverseGst(gross, gstPercent) ?: return
+        val useIndian = uiState.value.settings.wordsLanguage.usesIndianGrouping
+        val formattedBase = CalculatorEngine.formatResult(result.baseAmount, useIndian)
+        val formattedTax = CalculatorEngine.formatResult(result.taxAmount, useIndian)
+        val formattedGross = CalculatorEngine.formatResult(gross, useIndian)
+        val plainBase = CalculatorEngine.formatPlainForReuse(result.baseAmount)
+        val label = "$formattedGross − $gstPercent% GST (Tax ₹$formattedTax)"
+
+        draftFlow.value = CalculatorDraft(
+            expression = plainBase,
+            lastEvaluatedExpression = label,
+            justEvaluated = true,
+            errorText = null,
+        )
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching {
+                historyRepository.save(
+                    CalculationRecord(
+                        expression = label,
+                        result = formattedBase,
+                        timestamp = System.currentTimeMillis(),
+                    ),
+                )
+            }
+        }
+    }
+
+    fun onQuickDiscount(discountPercent: Int = 10) {
+        val currentVal = currentNumericValue() ?: return
+        val discounted = CalculatorEngine.computeDiscount(currentVal, discountPercent)
+        val useIndian = uiState.value.settings.wordsLanguage.usesIndianGrouping
+        val formattedOrig = CalculatorEngine.formatResult(currentVal, useIndian)
+        val formattedAfter = CalculatorEngine.formatResult(discounted, useIndian)
+        val plain = CalculatorEngine.formatPlainForReuse(discounted)
+        val label = "$formattedOrig − $discountPercent% Disc"
+
+        draftFlow.value = CalculatorDraft(
+            expression = plain,
+            lastEvaluatedExpression = "$label =",
+            justEvaluated = true,
+            errorText = null,
+        )
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching {
+                historyRepository.save(
+                    CalculationRecord(
+                        expression = label,
+                        result = formattedAfter,
+                        timestamp = System.currentTimeMillis(),
+                    ),
+                )
+            }
+        }
+    }
+
+    fun applyMarginValue(value: BigDecimal, label: String) {
+        val useIndian = uiState.value.settings.wordsLanguage.usesIndianGrouping
+        val plain = CalculatorEngine.formatPlainForReuse(value)
+        val formatted = CalculatorEngine.formatResult(value, useIndian)
+        draftFlow.value = CalculatorDraft(
+            expression = plain,
+            lastEvaluatedExpression = label,
+            justEvaluated = true,
+            errorText = null,
+        )
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching {
+                historyRepository.save(
+                    CalculationRecord(
+                        expression = label,
+                        result = formatted,
+                        timestamp = System.currentTimeMillis(),
+                    ),
+                )
+            }
+        }
     }
 
     fun onQuickRoundWhole() {

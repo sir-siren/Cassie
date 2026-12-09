@@ -22,6 +22,7 @@ import com.cashcounter.ledger.core.common.runSuspendCatching
 import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
 import com.cashcounter.ledger.core.export.CalculationHistoryPdfExporter
 import com.cashcounter.ledger.core.export.CashSlipPdfExporter
+import com.cashcounter.ledger.core.security.SensitiveBuffer
 import com.cashcounter.ledger.core.ui.BiometricLockController
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalExternalPickerGuard
@@ -37,12 +38,6 @@ import kotlinx.coroutines.launch
 
 private const val SETTINGS_ROUTE_TAG = "CaisseSettingsRoute"
 
-/**
- * Stateful Settings route binding [SettingsViewModel] and SAF / Share-Sheet launchers to
- * [SettingsScreen]. Guards against duplicate concurrent operations, treats picker dismissal as
- * normal cancellation, stages PDF writes via temp files, supports AES-256-GCM encrypted v3
- * backups with passphrase memory wiping, and previews backups before committing.
- */
 @Composable
 fun SettingsRoute(
     viewModel: SettingsViewModel,
@@ -79,7 +74,7 @@ fun SettingsRoute(
     }
 
     fun clearPendingExportPassphrase() {
-        pendingExportPassphraseRef[0]?.fill('\u0000')
+        SensitiveBuffer.wipe(pendingExportPassphraseRef[0])
         pendingExportPassphraseRef[0] = null
     }
 
@@ -200,8 +195,9 @@ fun SettingsRoute(
                     SafePlatformActions.safeToast(context, "Could not load calculations for PDF")
                     return@launch
                 }
+                val shopName = state.settings.shopName
                 val exportedCount = SafePlatformActions.safeWriteStagedToUri(context, uri, "caisse_calcpdf") { stream ->
-                    CalculationHistoryPdfExporter.exportToPdf(records, stream)
+                    CalculationHistoryPdfExporter.exportToPdf(records, stream, shopName = shopName)
                 }.getOrDefault(-1)
                 if (exportedCount >= 0) {
                     CaisseHaptics.confirm(view, hapticsEnabled)
@@ -231,8 +227,14 @@ fun SettingsRoute(
                     SafePlatformActions.safeToast(context, "Could not load cash slips for PDF")
                     return@launch
                 }
+                val shopName = state.settings.shopName
                 val exportedCount = SafePlatformActions.safeWriteStagedToUri(context, uri, "caisse_cashpdf") { stream ->
-                    CashSlipPdfExporter.exportRegisterReportToPdf(records, stream)
+                    CashSlipPdfExporter.exportRegisterReportToPdf(
+                        records = records,
+                        outputStream = stream,
+                        shopName = shopName,
+                        periodLabel = "All Time",
+                    )
                 }.getOrDefault(-1)
                 if (exportedCount >= 0) {
                     CaisseHaptics.confirm(view, hapticsEnabled)
@@ -246,13 +248,12 @@ fun SettingsRoute(
         }
     }
 
-    // Use "*/*" MIME for .caisse creation so OEM document providers never reject custom extensions.
     val backupExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("*/*"),
     ) { uri: Uri? ->
         val passphrase = consumePendingExportPassphrase()
         if (uri == null) {
-            passphrase?.fill('\u0000')
+            SensitiveBuffer.wipe(passphrase)
             viewModel.endOperation()
             return@rememberLauncherForActivityResult
         }
@@ -269,8 +270,9 @@ fun SettingsRoute(
                     true
                 }.getOrDefault(false)
                 if (written) {
+                    viewModel.markBackupCompleted()
                     CaisseHaptics.confirm(view, hapticsEnabled)
-                    val prefix = if (payload.isEncrypted) "Saved encrypted backup" else "Saved backup"
+                    val prefix = if (payload.isEncrypted) "Saved protected backup" else "Saved backup"
                     SafePlatformActions.safeToast(
                         context = context,
                         message = "$prefix (${payload.cashSlipCount} slips, ${payload.calcCount} calcs)",
@@ -279,7 +281,7 @@ fun SettingsRoute(
                     SafePlatformActions.safeToast(context, "Could not write backup file")
                 }
             } finally {
-                passphrase?.fill('\u0000')
+                SensitiveBuffer.wipe(passphrase)
                 viewModel.endOperation()
             }
         }
@@ -316,18 +318,19 @@ fun SettingsRoute(
                             onBeforeLaunch = pickerGuard,
                         )
                         if (shared) {
+                            viewModel.markBackupCompleted()
                             CaisseHaptics.confirm(view, hapticsEnabled)
                         } else {
                             SafePlatformActions.safeToast(context, "Could not export backup on this device")
                         }
                     } finally {
-                        fallbackPass?.fill('\u0000')
+                        SensitiveBuffer.wipe(fallbackPass)
                         viewModel.endOperation()
                     }
                 }
             }
         } else {
-            passphrase?.fill('\u0000')
+            SensitiveBuffer.wipe(passphrase)
         }
     }
 
@@ -348,6 +351,16 @@ fun SettingsRoute(
         showWipeConfirm = showWipeConfirm,
         showBackupPassphraseDialog = showBackupPassphraseDialog,
         onThemeModeChange = viewModel::setThemeMode,
+        onAccentColorChange = viewModel::setAccentColor,
+        onCompactDensityChange = {
+            CaisseHaptics.click(view, hapticsEnabled)
+            viewModel.setCompactDensity(it)
+        },
+        onStartupTabChange = {
+            CaisseHaptics.click(view, hapticsEnabled)
+            viewModel.setDefaultStartupTab(it)
+        },
+        onShopNameChange = viewModel::setShopName,
         onShowCoinsChange = {
             CaisseHaptics.click(view, hapticsEnabled)
             viewModel.setShowCoins(it)
@@ -356,7 +369,23 @@ fun SettingsRoute(
             if (enabled) CaisseHaptics.confirm(view, true)
             viewModel.setHapticsEnabled(enabled)
         },
-        onHapticIntensityChange = viewModel::setHapticIntensity,
+        onKeepScreenAwakeChange = {
+            CaisseHaptics.click(view, hapticsEnabled)
+            viewModel.setKeepScreenAwake(it)
+        },
+        onConfirmBeforeClearChange = {
+            CaisseHaptics.click(view, hapticsEnabled)
+            viewModel.setConfirmBeforeClear(it)
+        },
+        onAutoDetectShiftChange = {
+            CaisseHaptics.click(view, hapticsEnabled)
+            viewModel.setAutoDetectShift(it)
+        },
+        onDefaultGstChange = {
+            CaisseHaptics.click(view, hapticsEnabled)
+            viewModel.setDefaultGstPercent(it)
+        },
+        onToggleHiddenDenomination = viewModel::toggleHiddenDenomination,
         onWordsLanguageChange = { lang ->
             CaisseHaptics.click(view, hapticsEnabled)
             viewModel.setWordsLanguage(lang)
@@ -378,9 +407,9 @@ fun SettingsRoute(
                 viewModel.setAppLockEnabled(enabled)
             }
         },
-        onAutoClearClipboardChange = { enabled ->
+        onBackupReminderDaysChange = {
             CaisseHaptics.click(view, hapticsEnabled)
-            viewModel.setAutoClearClipboard(enabled)
+            viewModel.setBackupReminderDays(it)
         },
         onExportCashPdf = {
             if (state.savedCountsTotal == 0) {
@@ -396,7 +425,13 @@ fun SettingsRoute(
                     scope.launch(safeHandler) {
                         try {
                             val records = runSuspendCatching { viewModel.getAllCashCountsForPdf() }.getOrNull()
-                            val bytes = records?.let { CashSlipPdfExporter.renderRegisterReportPdfBytes(it) }
+                            val bytes = records?.let {
+                                CashSlipPdfExporter.renderRegisterReportPdfBytes(
+                                    records = it,
+                                    shopName = state.settings.shopName,
+                                    periodLabel = "All Time",
+                                )
+                            }
                             val shared = bytes != null && SafePlatformActions.shareCacheExportFile(
                                 context = context,
                                 fileName = fileName,
@@ -465,7 +500,9 @@ fun SettingsRoute(
                     scope.launch(safeHandler) {
                         try {
                             val records = runSuspendCatching { viewModel.getAllCalculationsForPdf() }.getOrNull()
-                            val bytes = records?.let { CalculationHistoryPdfExporter.renderToPdfBytes(it) }
+                            val bytes = records?.let {
+                                CalculationHistoryPdfExporter.renderToPdfBytes(it, shopName = state.settings.shopName)
+                            }
                             val shared = bytes != null && SafePlatformActions.shareCacheExportFile(
                                 context = context,
                                 fileName = fileName,
@@ -487,7 +524,7 @@ fun SettingsRoute(
             }
         },
         onExportBackup = {
-            if (state.savedCountsTotal == 0 && state.savedCalculationsTotal == 0) {
+            if (state.savedCountsTotal == 0 && state.savedCalculationsTotal == 0 && state.savedTemplatesTotal == 0) {
                 SafePlatformActions.safeToast(context, "No saved records to back up")
             } else {
                 CaisseHaptics.click(view, hapticsEnabled)
@@ -524,7 +561,7 @@ fun SettingsRoute(
                     }
                 }
             } else {
-                passphrase.fill('\u0000')
+                SensitiveBuffer.wipe(passphrase)
             }
         },
         onDismissEncryptedRestore = viewModel::dismissPendingEncryptedRestore,
@@ -536,7 +573,7 @@ fun SettingsRoute(
                             is BackupRestoreSummary.Restored -> {
                                 CaisseHaptics.confirm(view, hapticsEnabled)
                                 val msg = if (summary.cashSlipsAdded == 0 && summary.calculationsAdded == 0 &&
-                                    !summary.settingsRestored && !summary.draftRestored
+                                    summary.templatesAdded == 0 && !summary.settingsRestored && !summary.draftRestored
                                 ) {
                                     "All records in this backup are already present"
                                 } else {

@@ -13,6 +13,8 @@ class DataStorePreferencesRepository(
 ) : PreferencesRepository {
     override val settings: Flow<UserSettings> = store.settingsFlow
 
+    override fun readCachedSnapshot(): UserSettings? = store.readCachedSnapshot()
+
     override suspend fun loadDraft(): DraftSnapshot = store.loadDraft()
 
     override suspend fun saveDraft(counts: Map<String, BigInteger>) {

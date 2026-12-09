@@ -8,6 +8,7 @@ import java.math.BigInteger
 /** Domain contract for persisted user preferences and active counter draft. */
 interface PreferencesRepository {
     val settings: Flow<UserSettings>
+    fun readCachedSnapshot(): UserSettings? = null
     suspend fun loadDraft(): DraftSnapshot
     suspend fun saveDraft(counts: Map<String, BigInteger>)
     suspend fun clearDraft()

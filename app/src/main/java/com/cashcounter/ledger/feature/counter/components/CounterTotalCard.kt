@@ -65,11 +65,6 @@ private val PiecesBadgeShape = RoundedCornerShape(8.dp)
 private val InputBoxShape = RoundedCornerShape(8.dp)
 private val CompactChipShape = RoundedCornerShape(4.dp)
 
-/**
- * Material 3 Expressive Live Register Hero Banner:
- * - Vibrant mint-emerald color-blocked hero card (28dp) with deep high-contrast numerals.
- * - Full-pill Expected Cash reconciliation chip, squircle PCS counter, and smooth variance banner.
- */
 @Composable
 fun CounterTotalCard(
     state: CashCounterUiState,
@@ -87,7 +82,7 @@ fun CounterTotalCard(
     val cs = MaterialTheme.colorScheme
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
-    val heroBorder = BorderStroke(1.dp, if (palette.isDark) palette.border else cs.primary.copy(alpha = 0.20f))
+    val heroBorder = BorderStroke(1.dp, if (palette.isDark) palette.border else cs.primary.copy(alpha = 0.18f))
 
     if (isCompactTypingMode) {
         Surface(
@@ -142,6 +137,7 @@ fun CounterTotalCard(
                     shape = CompactChipShape,
                     color = palette.heroBadgeBg,
                     contentColor = palette.heroBadgeFg,
+                    border = if (palette.isDark) BorderStroke(1.dp, palette.strongBorder) else null,
                     modifier = Modifier
                         .defaultMinSize(minHeight = 34.dp)
                         .testTag("counter_hide_keyboard_button"),
@@ -182,18 +178,41 @@ fun CounterTotalCard(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = if (isExpanded) 12.dp else 8.dp),
         ) {
-            // Compact Top bar: LIVE REGISTER eyebrow + Expected Cash pill (zero phantom top spacer)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = "LIVE REGISTER",
-                    style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 10.sp),
-                    color = palette.heroCardFg.copy(alpha = 0.84f),
-                    maxLines = 1,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = if (state.drawerName.isNotBlank() && state.drawerName != "Main Till") {
+                            state.drawerName.uppercase()
+                        } else {
+                            "LIVE REGISTER"
+                        },
+                        style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 10.sp),
+                        color = palette.heroCardFg.copy(alpha = 0.84f),
+                        maxLines = 1,
+                    )
+                    if (state.totalBankBundles.signum() > 0) {
+                        Surface(
+                            shape = CompactChipShape,
+                            color = palette.heroPillBg,
+                            border = BorderStroke(1.dp, palette.border),
+                            modifier = Modifier.testTag("counter_bundles_badge"),
+                        ) {
+                            Text(
+                                text = "${state.totalBankBundles}B",
+                                style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 9.5.sp),
+                                color = palette.heroPillFg,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
 
                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                     Surface(
@@ -201,7 +220,11 @@ fun CounterTotalCard(
                         shape = CompactChipShape,
                         color = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeBg else palette.heroPillBg,
                         contentColor = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeFg else palette.heroPillFg,
-                        border = if (showTargetInput || state.expectedAmount != null) null else BorderStroke(1.dp, palette.border),
+                        border = if (showTargetInput || state.expectedAmount != null) {
+                            if (palette.isDark) BorderStroke(1.dp, palette.strongBorder) else null
+                        } else {
+                            BorderStroke(1.dp, palette.border)
+                        },
                         modifier = Modifier.testTag("counter_reconcile_toggle"),
                     ) {
                         Row(
@@ -231,7 +254,6 @@ fun CounterTotalCard(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Slim Hero Row: Single-Line Auto-Sizing Grand Total + Inline Pieces Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -253,6 +275,7 @@ fun CounterTotalCard(
                 Surface(
                     shape = PiecesBadgeShape,
                     color = palette.heroBadgeBg,
+                    border = if (palette.isDark) BorderStroke(1.dp, palette.strongBorder) else null,
                     modifier = Modifier
                         .widthIn(min = 58.dp, max = 132.dp)
                         .testTag("counter_notes_badge"),
@@ -298,7 +321,37 @@ fun CounterTotalCard(
                     .testTag("counter_amount_words"),
             )
 
-            // Expandable Expected Cash Input + Live Variance Banner with M3 Expressive Spring Motion
+            if (state.hasDigitalSettlement) {
+                Spacer(modifier = Modifier.height(5.dp))
+                Surface(
+                    shape = CompactChipShape,
+                    color = palette.heroPillBg,
+                    border = BorderStroke(1.dp, palette.border),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("counter_shift_grand_total_bar"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "+ Digital ${state.formattedDigitalTotal}",
+                            style = ExpressiveTheme.typography.labelSmallEmphasized,
+                            color = palette.heroPillFg.copy(alpha = 0.82f),
+                        )
+                        Text(
+                            text = "Shift Total ${state.formattedShiftGrandTotal}",
+                            style = ExpressiveTheme.typography.labelMediumEmphasized.copy(fontWeight = FontWeight.ExtraBold),
+                            color = palette.heroAmountColor,
+                        )
+                    }
+                }
+            }
+
             AnimatedVisibility(
                 visible = showTargetInput,
                 enter = expandVertically(animationSpec = motion.defaultSpatialSpec()) + fadeIn(animationSpec = motion.fastEffectsSpec()),

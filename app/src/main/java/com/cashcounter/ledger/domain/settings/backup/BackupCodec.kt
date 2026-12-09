@@ -1,12 +1,16 @@
 package com.cashcounter.ledger.domain.settings.backup
 
+import com.cashcounter.ledger.core.database.EntityMappers
+import com.cashcounter.ledger.core.model.AccentColor
 import com.cashcounter.ledger.core.model.CalculationRecord
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
-import com.cashcounter.ledger.core.model.HapticIntensity
+import com.cashcounter.ledger.core.model.DrawerTemplate
+import com.cashcounter.ledger.core.model.StartupTab
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.model.WordsLanguage
+import com.cashcounter.ledger.core.security.SensitiveBuffer
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigInteger
@@ -30,16 +34,34 @@ data class PortableSettings(
     val showCoins: Boolean = true,
     val wordsLanguage: WordsLanguage = WordsLanguage.EN_IN,
     val themeMode: String = "SYSTEM",
+    val accentColor: AccentColor = AccentColor.EMERALD,
+    val compactDensity: Boolean = false,
+    val defaultStartupTab: StartupTab = StartupTab.COUNTER,
     val hapticsEnabled: Boolean = true,
-    val hapticIntensity: HapticIntensity = HapticIntensity.MEDIUM,
+    val keepScreenAwake: Boolean = false,
+    val confirmBeforeClear: Boolean = true,
+    val autoDetectShift: Boolean = true,
+    val defaultGstPercent: Int = 18,
+    val hiddenDenominationIds: Set<String> = emptySet(),
+    val shopName: String = "",
+    val backupReminderDays: Int = 0,
 ) {
     companion object {
         fun fromUserSettings(settings: UserSettings): PortableSettings = PortableSettings(
             showCoins = settings.showCoins,
             wordsLanguage = settings.wordsLanguage,
             themeMode = settings.themeMode,
+            accentColor = settings.accentColor,
+            compactDensity = settings.compactDensity,
+            defaultStartupTab = settings.defaultStartupTab,
             hapticsEnabled = settings.hapticsEnabled,
-            hapticIntensity = settings.hapticIntensity,
+            keepScreenAwake = settings.keepScreenAwake,
+            confirmBeforeClear = settings.confirmBeforeClear,
+            autoDetectShift = settings.autoDetectShift,
+            defaultGstPercent = settings.defaultGstPercent,
+            hiddenDenominationIds = settings.hiddenDenominationIds,
+            shopName = settings.shopName,
+            backupReminderDays = settings.backupReminderDays,
         )
     }
 }
@@ -47,6 +69,7 @@ data class PortableSettings(
 data class BackupBundle(
     val cashCounts: List<CashCountRecord>,
     val calculations: List<CalculationRecord>,
+    val drawerTemplates: List<DrawerTemplate> = emptyList(),
     val schemaVersion: Int = BackupCodec.SCHEMA_VERSION,
     val exportedAtMillis: Long = 0L,
     val portableSettings: PortableSettings? = null,
@@ -71,29 +94,23 @@ sealed interface BackupImportResult {
 }
 
 /**
- * Versioned `.caisse` backup codec with symmetric encode/decode limits, SHA-256 integrity
- * verification (v1/v2), and post-quantum-resistant AES-256-GCM + PBKDF2-HMAC-SHA512
- * passphrase-encrypted backups (v3).
- *
- * Compatibility & safety invariants:
- * - Schema v3 encrypts the entire backup payload with AES-256-GCM (128-bit AEAD tag,
- *   fresh 96-bit SecureRandom IV, authenticated AAD) using a 256-bit key derived from the user's
- *   passphrase via RFC 2898 PBKDF2-HMAC-SHA512 (120,000 iterations, 256-bit random salt).
- * - Schema v2 writes plain JSON with SHA-256 integrity check (slips, calculator history,
- *   portable preferences, and active draft).
- * - Schema v1 files (slips + calculator history only) remain 100% importable.
- * - Both encode and decode enforce the exact same 10 MB file size cap and 10,000-row per-table
- *   limit so Caisse never creates a backup file that its own importer would refuse.
- * - Totals are always recomputed from validated denomination counts on import.
+ * Versioned `.caisse` backup codec (Caisse v3.0.0):
+ * - Schema v3: Passphrase-protected AES-256-GCM + PBKDF2-HMAC-SHA512 (120,000 iterations, AAD).
+ * - Schema v2: Plain JSON with SHA-256 integrity check (slips + digital settlements, calculator history,
+ *   drawer templates, portable preferences, and active draft).
+ * - Legacy schema v1 backups are cleanly retired in Caisse v3.0.0 (`MIN_SUPPORTED_SCHEMA_VERSION = 2`).
+ * - All sensitive buffers (derived keys, salts, IVs, plaintext bytes) are zeroized in `finally` blocks
+ *   via [SensitiveBuffer].
  */
 object BackupCodec {
 
     const val FORMAT_ID = "caisse-backup"
-    const val MIN_SUPPORTED_SCHEMA_VERSION = 1
+    const val MIN_SUPPORTED_SCHEMA_VERSION = 2
     const val SCHEMA_VERSION = 2
     const val ENCRYPTED_SCHEMA_VERSION = 3
     const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
     const val MAX_RECORDS_PER_TABLE = 10_000
+    const val MAX_DRAWER_TEMPLATES = 200
     const val PBKDF2_ITERATIONS = 120_000
     const val MIN_PASSPHRASE_LENGTH = 6
     private const val MIN_DECODE_ITERATIONS = 10_000
@@ -124,17 +141,18 @@ object BackupCodec {
         return "caisse_backup_${stamp}${suffix}.caisse"
     }
 
-    /**
-     * Encodes a backup into schema v2 (plain SHA-256 verified JSON).
-     */
     fun encodeChecked(
         cashCounts: List<CashCountRecord>,
         calculations: List<CalculationRecord>,
         exportedAtMillis: Long = System.currentTimeMillis(),
         portableSettings: PortableSettings? = null,
         draftCounts: Map<String, BigInteger>? = null,
+        drawerTemplates: List<DrawerTemplate> = emptyList(),
     ): BackupEncodeResult {
-        if (cashCounts.size > MAX_RECORDS_PER_TABLE || calculations.size > MAX_RECORDS_PER_TABLE) {
+        if (cashCounts.size > MAX_RECORDS_PER_TABLE ||
+            calculations.size > MAX_RECORDS_PER_TABLE ||
+            drawerTemplates.size > MAX_DRAWER_TEMPLATES
+        ) {
             return BackupEncodeResult.Error(
                 "Backup exceeds maximum record limit ($MAX_RECORDS_PER_TABLE per table).",
             )
@@ -143,6 +161,7 @@ object BackupCodec {
         val payloadJson = buildPayloadJson(
             cashCounts = cashCounts,
             calculations = calculations,
+            drawerTemplates = drawerTemplates,
             portableSettings = portableSettings,
             draftCounts = draftCounts,
         )
@@ -167,12 +186,6 @@ object BackupCodec {
         )
     }
 
-    /**
-     * Encodes a schema v3 passphrase-encrypted `.caisse` backup using AES-256-GCM +
-     * PBKDF2-HMAC-SHA512 (256-bit key, 256-bit salt, 96-bit IV, authenticated AAD).
-     *
-     * Note: The caller should wipe [passphrase] (`fill('\u0000')`) after this call returns.
-     */
     fun encodeEncryptedChecked(
         cashCounts: List<CashCountRecord>,
         calculations: List<CalculationRecord>,
@@ -180,6 +193,7 @@ object BackupCodec {
         exportedAtMillis: Long = System.currentTimeMillis(),
         portableSettings: PortableSettings? = null,
         draftCounts: Map<String, BigInteger>? = null,
+        drawerTemplates: List<DrawerTemplate> = emptyList(),
         iterations: Int = PBKDF2_ITERATIONS,
     ): BackupEncodeResult {
         if (passphrase.size < MIN_PASSPHRASE_LENGTH) {
@@ -187,7 +201,10 @@ object BackupCodec {
                 "Passphrase must be at least $MIN_PASSPHRASE_LENGTH characters.",
             )
         }
-        if (cashCounts.size > MAX_RECORDS_PER_TABLE || calculations.size > MAX_RECORDS_PER_TABLE) {
+        if (cashCounts.size > MAX_RECORDS_PER_TABLE ||
+            calculations.size > MAX_RECORDS_PER_TABLE ||
+            drawerTemplates.size > MAX_DRAWER_TEMPLATES
+        ) {
             return BackupEncodeResult.Error(
                 "Backup exceeds maximum record limit ($MAX_RECORDS_PER_TABLE per table).",
             )
@@ -196,6 +213,7 @@ object BackupCodec {
         val payloadJson = buildPayloadJson(
             cashCounts = cashCounts,
             calculations = calculations,
+            drawerTemplates = drawerTemplates,
             portableSettings = portableSettings,
             draftCounts = draftCounts,
         )
@@ -215,27 +233,29 @@ object BackupCodec {
             cipher.updateAAD(buildV3Aad(safeIterations))
             cipher.doFinal(plainBytes)
         } catch (_: Exception) {
-            return BackupEncodeResult.Error("Could not encrypt backup payload safely.")
+            return BackupEncodeResult.Error("Could not protect backup payload safely.")
         } finally {
-            derivedKey.fill(0)
-            plainBytes.fill(0)
+            SensitiveBuffer.wipe(derivedKey)
+            SensitiveBuffer.wipe(plainBytes)
         }
 
-        val envelope = JSONObject()
-            .put("format", FORMAT_ID)
-            .put("schemaVersion", ENCRYPTED_SCHEMA_VERSION)
-            .put("exportedAt", exportedAtMillis)
-            .put("cipher", CIPHER_NAME)
-            .put("kdf", KDF_NAME)
-            .put("iterations", safeIterations)
-            .put("salt", bytesToBase64(salt))
-            .put("iv", bytesToBase64(iv))
-            .put("ciphertext", bytesToBase64(ciphertext))
-            .toString(2)
-
-        salt.fill(0)
-        iv.fill(0)
-        ciphertext.fill(0)
+        val envelope = try {
+            JSONObject()
+                .put("format", FORMAT_ID)
+                .put("schemaVersion", ENCRYPTED_SCHEMA_VERSION)
+                .put("exportedAt", exportedAtMillis)
+                .put("cipher", CIPHER_NAME)
+                .put("kdf", KDF_NAME)
+                .put("iterations", safeIterations)
+                .put("salt", bytesToBase64(salt))
+                .put("iv", bytesToBase64(iv))
+                .put("ciphertext", bytesToBase64(ciphertext))
+                .toString(2)
+        } finally {
+            SensitiveBuffer.wipe(salt)
+            SensitiveBuffer.wipe(iv)
+            SensitiveBuffer.wipe(ciphertext)
+        }
 
         val byteSize = envelope.toByteArray(Charsets.UTF_8).size
         if (byteSize > MAX_BACKUP_BYTES) {
@@ -254,6 +274,7 @@ object BackupCodec {
         exportedAtMillis: Long = System.currentTimeMillis(),
         portableSettings: PortableSettings? = null,
         draftCounts: Map<String, BigInteger>? = null,
+        drawerTemplates: List<DrawerTemplate> = emptyList(),
     ): String = when (
         val res = encodeChecked(
             cashCounts = cashCounts,
@@ -261,17 +282,13 @@ object BackupCodec {
             exportedAtMillis = exportedAtMillis,
             portableSettings = portableSettings,
             draftCounts = draftCounts,
+            drawerTemplates = drawerTemplates,
         )
     ) {
         is BackupEncodeResult.Success -> res.jsonContent
         is BackupEncodeResult.Error -> throw IllegalArgumentException(res.message)
     }
 
-    /**
-     * Decodes a `.caisse` v1, v2, or encrypted v3 backup.
-     * For encrypted v3 files, returns [BackupImportResult.PassphraseRequired] when [passphrase]
-     * is null or empty.
-     */
     fun decode(rawBytes: ByteArray, passphrase: CharArray? = null): BackupImportResult {
         if (rawBytes.isEmpty()) {
             return BackupImportResult.Error("Backup file is empty.")
@@ -289,6 +306,11 @@ object BackupCodec {
             return BackupImportResult.Error("Unsupported backup format.")
         }
         val schemaVersion = root.optInt("schemaVersion", -1)
+        if (schemaVersion == 1) {
+            return BackupImportResult.Error(
+                "Legacy v1 backup files were retired in Caisse v3.0.0. Re-export using v2 or passphrase-protected v3 backup.",
+            )
+        }
         if (schemaVersion !in MIN_SUPPORTED_SCHEMA_VERSION..ENCRYPTED_SCHEMA_VERSION) {
             return BackupImportResult.Error("Unsupported backup version ($schemaVersion).")
         }
@@ -333,13 +355,13 @@ object BackupCodec {
         val ctB64 = root.optString("ciphertext", "")
 
         if (cipherName != CIPHER_NAME || kdfName != KDF_NAME) {
-            return BackupImportResult.Error("Unsupported backup encryption algorithm.")
+            return BackupImportResult.Error("Unsupported backup protection algorithm.")
         }
         if (iterations !in MIN_DECODE_ITERATIONS..MAX_DECODE_ITERATIONS) {
-            return BackupImportResult.Error("Backup key-derivation parameters are invalid.")
+            return BackupImportResult.Error("Backup key parameters are invalid.")
         }
         if (saltB64.isEmpty() || ivB64.isEmpty() || ctB64.isEmpty()) {
-            return BackupImportResult.Error("Encrypted backup is missing required cryptographic fields.")
+            return BackupImportResult.Error("Protected backup is missing required fields.")
         }
 
         if (passphrase == null || passphrase.isEmpty()) {
@@ -347,17 +369,17 @@ object BackupCodec {
         }
 
         val salt = base64ToBytesOrNull(saltB64)
-            ?: return BackupImportResult.Error("Encrypted backup salt is malformed.")
+            ?: return BackupImportResult.Error("Protected backup salt is malformed.")
         val iv = base64ToBytesOrNull(ivB64)
-            ?: return BackupImportResult.Error("Encrypted backup IV is malformed.")
+            ?: return BackupImportResult.Error("Protected backup header is malformed.")
         val ciphertext = base64ToBytesOrNull(ctB64)
-            ?: return BackupImportResult.Error("Encrypted backup ciphertext is malformed.")
+            ?: return BackupImportResult.Error("Protected backup payload is malformed.")
 
         if (salt.size != SALT_BYTES || iv.size != GCM_IV_BYTES || ciphertext.size <= (GCM_TAG_BITS / 8)) {
-            salt.fill(0)
-            iv.fill(0)
-            ciphertext.fill(0)
-            return BackupImportResult.Error("Encrypted backup metadata lengths are invalid.")
+            SensitiveBuffer.wipe(salt)
+            SensitiveBuffer.wipe(iv)
+            SensitiveBuffer.wipe(ciphertext)
+            return BackupImportResult.Error("Protected backup metadata lengths are invalid.")
         }
 
         val derivedKey = deriveAes256Key(passphrase, salt, iterations)
@@ -371,12 +393,12 @@ object BackupCodec {
             cipher.updateAAD(buildV3Aad(iterations))
             cipher.doFinal(ciphertext)
         } catch (_: Exception) {
-            return BackupImportResult.Error("Incorrect passphrase or tampered encrypted backup.")
+            return BackupImportResult.Error("Incorrect passphrase or tampered backup file.")
         } finally {
-            derivedKey.fill(0)
-            salt.fill(0)
-            iv.fill(0)
-            ciphertext.fill(0)
+            SensitiveBuffer.wipe(derivedKey)
+            SensitiveBuffer.wipe(salt)
+            SensitiveBuffer.wipe(iv)
+            SensitiveBuffer.wipe(ciphertext)
         }
 
         return try {
@@ -388,13 +410,14 @@ object BackupCodec {
                 isEncrypted = true,
             )
         } finally {
-            plainBytes.fill(0)
+            SensitiveBuffer.wipe(plainBytes)
         }
     }
 
     private fun buildPayloadJson(
         cashCounts: List<CashCountRecord>,
         calculations: List<CalculationRecord>,
+        drawerTemplates: List<DrawerTemplate>,
         portableSettings: PortableSettings?,
         draftCounts: Map<String, BigInteger>?,
     ): String {
@@ -414,7 +437,11 @@ object BackupCodec {
                     .put("shiftTag", rec.shiftTag.take(40))
                     .put("partyName", rec.partyName.take(60))
                     .put("remark", rec.remark.take(120))
-                    .put("timestamp", rec.timestamp),
+                    .put("timestamp", rec.timestamp)
+                    .put("upiAmount", rec.upiAmount.coerceAtLeast(BigInteger.ZERO).toString())
+                    .put("cardAmount", rec.cardAmount.coerceAtLeast(BigInteger.ZERO).toString())
+                    .put("bankAmount", rec.bankAmount.coerceAtLeast(BigInteger.ZERO).toString())
+                    .put("drawerName", rec.drawerName.take(48).ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME }),
             )
         }
 
@@ -428,9 +455,27 @@ object BackupCodec {
             )
         }
 
+        val templatesArray = JSONArray()
+        for (tpl in drawerTemplates) {
+            val countsObj = JSONObject()
+            tpl.counts.entries.sortedBy { it.key }.forEach { (denomId, qty) ->
+                if (qty.signum() > 0) {
+                    countsObj.put(denomId, qty.toString())
+                }
+            }
+            templatesArray.put(
+                JSONObject()
+                    .put("name", tpl.name.take(64))
+                    .put("drawerName", tpl.drawerName.take(48).ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME })
+                    .put("counts", countsObj)
+                    .put("updatedAtMillis", tpl.updatedAtMillis),
+            )
+        }
+
         val payloadObj = JSONObject()
             .put("cashCounts", countsArray)
             .put("calculations", calcsArray)
+            .put("drawerTemplates", templatesArray)
 
         if (portableSettings != null) {
             val normalizedTheme = if (portableSettings.themeMode in VALID_THEME_MODES) {
@@ -438,14 +483,25 @@ object BackupCodec {
             } else {
                 "SYSTEM"
             }
+            val hiddenArray = JSONArray()
+            portableSettings.hiddenDenominationIds.sorted().forEach { hiddenArray.put(it) }
             payloadObj.put(
                 "settings",
                 JSONObject()
                     .put("showCoins", portableSettings.showCoins)
                     .put("wordsLanguage", portableSettings.wordsLanguage.name)
                     .put("themeMode", normalizedTheme)
+                    .put("accentColor", portableSettings.accentColor.name)
+                    .put("compactDensity", portableSettings.compactDensity)
+                    .put("defaultStartupTab", portableSettings.defaultStartupTab.name)
                     .put("hapticsEnabled", portableSettings.hapticsEnabled)
-                    .put("hapticIntensity", portableSettings.hapticIntensity.name),
+                    .put("keepScreenAwake", portableSettings.keepScreenAwake)
+                    .put("confirmBeforeClear", portableSettings.confirmBeforeClear)
+                    .put("autoDetectShift", portableSettings.autoDetectShift)
+                    .put("defaultGstPercent", portableSettings.defaultGstPercent)
+                    .put("hiddenDenominationIds", hiddenArray)
+                    .put("shopName", portableSettings.shopName.take(60))
+                    .put("backupReminderDays", portableSettings.backupReminderDays),
             )
         }
 
@@ -476,7 +532,11 @@ object BackupCodec {
 
         val countsJson = payloadObj.optJSONArray("cashCounts") ?: JSONArray()
         val calcsJson = payloadObj.optJSONArray("calculations") ?: JSONArray()
-        if (countsJson.length() > MAX_RECORDS_PER_TABLE || calcsJson.length() > MAX_RECORDS_PER_TABLE) {
+        val templatesJson = payloadObj.optJSONArray("drawerTemplates") ?: JSONArray()
+        if (countsJson.length() > MAX_RECORDS_PER_TABLE ||
+            calcsJson.length() > MAX_RECORDS_PER_TABLE ||
+            templatesJson.length() > MAX_DRAWER_TEMPLATES
+        ) {
             return BackupImportResult.Error("Backup exceeds maximum record limit ($MAX_RECORDS_PER_TABLE).")
         }
 
@@ -486,35 +546,41 @@ object BackupCodec {
             val item = countsJson.optJSONObject(i) ?: continue
             val countsObj = item.optJSONObject("counts") ?: continue
             val countsMap = parseDenominationCounts(countsObj, currency)
-            if (countsMap.isEmpty()) continue
+            val upi = EntityMappers.parseNonNegativeBigInt(item.optString("upiAmount", "0"))
+            val card = EntityMappers.parseNonNegativeBigInt(item.optString("cardAmount", "0"))
+            val bank = EntityMappers.parseNonNegativeBigInt(item.optString("bankAmount", "0"))
+            if (countsMap.isEmpty() && upi.signum() == 0 && card.signum() == 0 && bank.signum() == 0) continue
 
-            var totalValue = BigInteger.ZERO
-            var totalPieces = BigInteger.ZERO
-            for ((denomId, qty) in countsMap) {
-                val spec = currency.specById(denomId) ?: continue
-                totalValue = totalValue.add(BigInteger.valueOf(spec.value).multiply(qty))
-                totalPieces = totalPieces.add(qty)
-            }
+            val (cashTotal, totalPieces) = EntityMappers.computeTotals(countsMap)
+            val shiftTotal = cashTotal.add(upi).add(card).add(bank)
 
             val flowType = runCatching {
                 CashFlowType.valueOf(item.optString("flowType", CashFlowType.CASH_IN.name))
             }.getOrDefault(CashFlowType.CASH_IN)
             val timestamp = item.optLong("timestamp", System.currentTimeMillis())
                 .takeIf { it > 0L } ?: System.currentTimeMillis()
+            val drawerName = sanitizeSingleLine(
+                item.optString("drawerName", CashCountRecord.DEFAULT_DRAWER_NAME),
+                48,
+            ).ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME }
 
             parsedCounts.add(
                 CashCountRecord(
                     id = 0L,
                     currencyCode = Currencies.INR.code,
                     counts = countsMap,
-                    cashTotal = totalValue,
-                    grandTotal = totalValue,
+                    cashTotal = cashTotal,
+                    grandTotal = shiftTotal,
                     totalPieces = totalPieces,
                     flowType = flowType,
                     shiftTag = sanitizeSingleLine(item.optString("shiftTag", ""), 40),
                     partyName = sanitizeSingleLine(item.optString("partyName", ""), 60),
                     remark = sanitizeSingleLine(item.optString("remark", ""), 120),
                     timestamp = timestamp,
+                    upiAmount = upi,
+                    cardAmount = card,
+                    bankAmount = bank,
+                    drawerName = drawerName,
                 ),
             )
         }
@@ -537,20 +603,67 @@ object BackupCodec {
             )
         }
 
+        val parsedTemplates = ArrayList<DrawerTemplate>(templatesJson.length())
+        for (i in 0 until templatesJson.length()) {
+            val item = templatesJson.optJSONObject(i) ?: continue
+            val name = sanitizeSingleLine(item.optString("name", ""), 64)
+            val countsObj = item.optJSONObject("counts") ?: continue
+            val countsMap = parseDenominationCounts(countsObj, currency)
+            if (name.isEmpty() || countsMap.isEmpty()) continue
+            val (total, pieces) = EntityMappers.computeTotals(countsMap)
+            val drawerName = sanitizeSingleLine(
+                item.optString("drawerName", CashCountRecord.DEFAULT_DRAWER_NAME),
+                48,
+            ).ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME }
+            val updatedAt = item.optLong("updatedAtMillis", System.currentTimeMillis())
+                .takeIf { it > 0L } ?: System.currentTimeMillis()
+            parsedTemplates.add(
+                DrawerTemplate(
+                    id = 0L,
+                    name = name,
+                    drawerName = drawerName,
+                    counts = countsMap,
+                    totalAmount = total,
+                    totalPieces = pieces,
+                    updatedAtMillis = updatedAt,
+                ),
+            )
+        }
+
         val parsedSettings = payloadObj.optJSONObject("settings")?.let { s ->
             val rawLang = s.optString("wordsLanguage", WordsLanguage.EN_IN.name)
             val lang = runCatching { WordsLanguage.valueOf(rawLang) }.getOrDefault(WordsLanguage.EN_IN)
             val rawTheme = s.optString("themeMode", "SYSTEM")
             val theme = if (rawTheme in VALID_THEME_MODES) rawTheme else "SYSTEM"
-            val rawIntensity = s.optString("hapticIntensity", HapticIntensity.MEDIUM.name)
-            val intensity = runCatching { HapticIntensity.valueOf(rawIntensity) }
-                .getOrDefault(HapticIntensity.MEDIUM)
+            val accent = AccentColor.fromNameOrDefault(s.optString("accentColor", AccentColor.EMERALD.name))
+            val startupTab = StartupTab.fromNameOrDefault(s.optString("defaultStartupTab", StartupTab.COUNTER.name))
+            val rawGst = s.optInt("defaultGstPercent", 18)
+            val gst = if (rawGst in UserSettings.SUPPORTED_GST_RATES) rawGst else 18
+            val rawReminder = s.optInt("backupReminderDays", 0)
+            val reminder = if (rawReminder in UserSettings.SUPPORTED_REMINDER_DAYS) rawReminder else 0
+            val hiddenIds = LinkedHashSet<String>()
+            val hiddenArr = s.optJSONArray("hiddenDenominationIds")
+            if (hiddenArr != null) {
+                for (j in 0 until hiddenArr.length()) {
+                    val id = Currencies.resolveDenominationId(hiddenArr.optString(j, ""))
+                    if (id != null) hiddenIds.add(id)
+                }
+            }
             PortableSettings(
                 showCoins = s.optBoolean("showCoins", true),
                 wordsLanguage = lang,
                 themeMode = theme,
+                accentColor = accent,
+                compactDensity = s.optBoolean("compactDensity", false),
+                defaultStartupTab = startupTab,
                 hapticsEnabled = s.optBoolean("hapticsEnabled", true),
-                hapticIntensity = intensity,
+                keepScreenAwake = s.optBoolean("keepScreenAwake", false),
+                confirmBeforeClear = s.optBoolean("confirmBeforeClear", true),
+                autoDetectShift = s.optBoolean("autoDetectShift", true),
+                defaultGstPercent = gst,
+                hiddenDenominationIds = hiddenIds,
+                shopName = sanitizeSingleLine(s.optString("shopName", ""), 60),
+                backupReminderDays = reminder,
             )
         }
 
@@ -562,6 +675,7 @@ object BackupCodec {
             BackupBundle(
                 cashCounts = parsedCounts,
                 calculations = parsedCalcs,
+                drawerTemplates = parsedTemplates,
                 schemaVersion = schemaVersion,
                 exportedAtMillis = exportedAt,
                 portableSettings = parsedSettings,
@@ -571,11 +685,6 @@ object BackupCodec {
         )
     }
 
-    /**
-     * Standard RFC 2898 PBKDF2-HMAC-SHA512 deriving a 256-bit (32-byte) AES key.
-     * Built on standard JCA `HmacSHA512` (available on API 1 through Android 18 & JVM)
-     * so Android 7.0/7.1 devices get identical 512-bit HMAC key stretching without API 26 limits.
-     */
     internal fun deriveAes256Key(
         passphrase: CharArray,
         salt: ByteArray,
@@ -586,7 +695,6 @@ object BackupCodec {
         val keySpec = SecretKeySpec(passwordBytes, "HmacSHA512")
         val saltPlusIndex = ByteArray(salt.size + 4)
         System.arraycopy(salt, 0, saltPlusIndex, 0, salt.size)
-        // Block index = 1 (big-endian): HmacSHA512 outputs 64 bytes >= 32 bytes needed.
         saltPlusIndex[salt.size + 3] = 1
         return try {
             mac.init(keySpec)
@@ -599,12 +707,12 @@ object BackupCodec {
                 }
             }
             val derived = t.copyOfRange(0, DERIVED_KEY_BYTES)
-            u.fill(0)
-            t.fill(0)
+            SensitiveBuffer.wipe(u)
+            SensitiveBuffer.wipe(t)
             derived
         } finally {
-            passwordBytes.fill(0)
-            saltPlusIndex.fill(0)
+            SensitiveBuffer.wipe(passwordBytes)
+            SensitiveBuffer.wipe(saltPlusIndex)
         }
     }
 

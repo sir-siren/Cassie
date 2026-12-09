@@ -56,26 +56,44 @@ class RoomCashCountRepository(
         )
     }.flowOn(ioDispatcher)
 
+    override fun observeFrequentParties(limit: Int): Flow<List<String>> = flow {
+        val dao = databaseProvider().cashCountDao()
+        emitAll(
+            dao.observeFrequentParties(limit)
+                .distinctUntilChanged()
+                .map { names -> names.map { it.trim() }.filter { it.isNotEmpty() }.distinct() },
+        )
+    }.flowOn(ioDispatcher)
+
     override fun observeFlowSummarySince(sinceMillis: Long): Flow<FlowPeriodSummary> = flow {
         val dao = databaseProvider().cashCountDao()
         emitAll(
-            dao.observeFlowTotalsSince(sinceMillis)
+            dao.observeSince(sinceMillis)
                 .distinctUntilChanged()
-                .map { rows ->
-                    var cashIn = 0L
-                    var cashOut = 0L
-                    var slips = 0
-                    for (row in rows) {
-                        slips += row.slipCount
-                        when (row.flowType) {
-                            CashFlowType.CASH_IN.name -> cashIn += row.totalAmount
-                            CashFlowType.CASH_OUT.name -> cashOut += row.totalAmount
+                .map { entities ->
+                    var cashIn = BigInteger.ZERO
+                    var cashOut = BigInteger.ZERO
+                    var upiTotal = BigInteger.ZERO
+                    var cardTotal = BigInteger.ZERO
+                    var bankTotal = BigInteger.ZERO
+                    for (entity in entities) {
+                        val domain = entity.toDomain()
+                        when (domain.flowType) {
+                            CashFlowType.CASH_IN -> cashIn = cashIn.add(domain.cashTotal)
+                            CashFlowType.CASH_OUT -> cashOut = cashOut.add(domain.cashTotal)
+                            CashFlowType.COUNT_ONLY -> Unit
                         }
+                        upiTotal = upiTotal.add(domain.upiAmount)
+                        cardTotal = cardTotal.add(domain.cardAmount)
+                        bankTotal = bankTotal.add(domain.bankAmount)
                     }
                     FlowPeriodSummary(
-                        cashIn = BigInteger.valueOf(cashIn),
-                        cashOut = BigInteger.valueOf(cashOut),
-                        slipCount = slips,
+                        cashIn = cashIn,
+                        cashOut = cashOut,
+                        slipCount = entities.size,
+                        upiTotal = upiTotal,
+                        cardTotal = cardTotal,
+                        bankTotal = bankTotal,
                     )
                 },
         )

@@ -4,6 +4,7 @@ import com.cashcounter.ledger.core.model.CalculationRecord
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
+import com.cashcounter.ledger.core.model.DrawerTemplate
 import java.math.BigInteger
 
 object EntityMappers {
@@ -56,75 +57,126 @@ object EntityMappers {
         return result
     }
 
+    /** Primitive Long fast-path summation with transparent BigInteger overflow promotion. */
+    fun computeTotals(counts: Map<String, BigInteger>): Pair<BigInteger, BigInteger> {
+        if (counts.isEmpty()) return BigInteger.ZERO to BigInteger.ZERO
+        var longSum = 0L
+        var longPieces = 0L
+        var overflowed = false
+        for ((id, qty) in counts) {
+            if (qty.signum() <= 0) continue
+            val spec = Currencies.INR.specById(id) ?: continue
+            if (qty.bitLength() > 45) {
+                overflowed = true
+                break
+            }
+            val q = qty.toLong()
+            val sub = spec.value * q
+            if (longSum > Long.MAX_VALUE - sub || longPieces > Long.MAX_VALUE - q) {
+                overflowed = true
+                break
+            }
+            longSum += sub
+            longPieces += q
+        }
+        if (!overflowed) {
+            return BigInteger.valueOf(longSum) to BigInteger.valueOf(longPieces)
+        }
+        var sum = BigInteger.ZERO
+        var pcs = BigInteger.ZERO
+        for ((id, qty) in counts) {
+            if (qty.signum() <= 0) continue
+            val spec = Currencies.INR.specById(id) ?: continue
+            sum = sum.add(BigInteger.valueOf(spec.value).multiply(qty))
+            pcs = pcs.add(qty)
+        }
+        return sum to pcs
+    }
+
+    fun parseNonNegativeBigInt(raw: String?): BigInteger {
+        if (raw.isNullOrBlank()) return BigInteger.ZERO
+        val parsed = runCatching { BigInteger(raw.trim()) }.getOrNull() ?: return BigInteger.ZERO
+        return if (parsed.signum() > 0) parsed else BigInteger.ZERO
+    }
+
     fun CashCountEntity.toDomain(): CashCountRecord {
         val decoded = decodeCounts(countsSerialized)
-        val exactTotal: BigInteger
-        val exactPieces: BigInteger
-        if (decoded.isNotEmpty()) {
-            var longSum = 0L
-            var longPieces = 0L
-            var overflowed = false
-            for ((id, qty) in decoded) {
-                val spec = Currencies.INR.specById(id) ?: continue
-                if (qty.bitLength() > 45) {
-                    overflowed = true
-                    break
-                }
-                val q = qty.toLong()
-                val sub = spec.value * q
-                if (longSum > Long.MAX_VALUE - sub || longPieces > Long.MAX_VALUE - q) {
-                    overflowed = true
-                    break
-                }
-                longSum += sub
-                longPieces += q
-            }
-            if (!overflowed) {
-                exactTotal = BigInteger.valueOf(longSum)
-                exactPieces = BigInteger.valueOf(longPieces)
-            } else {
-                var sum = BigInteger.ZERO
-                var pcs = BigInteger.ZERO
-                for ((id, qty) in decoded) {
-                    val spec = Currencies.INR.specById(id) ?: continue
-                    sum = sum.add(BigInteger.valueOf(spec.value).multiply(qty))
-                    pcs = pcs.add(qty)
-                }
-                exactTotal = sum
-                exactPieces = pcs
-            }
+        val (exactCashTotal, exactPieces) = if (decoded.isNotEmpty()) {
+            computeTotals(decoded)
         } else {
-            exactTotal = BigInteger.valueOf(grandTotal)
-            exactPieces = BigInteger.valueOf(totalPieces.toLong())
+            BigInteger.valueOf(cashTotal.coerceAtLeast(0L)) to BigInteger.valueOf(totalPieces.toLong().coerceAtLeast(0L))
         }
+        val upi = parseNonNegativeBigInt(upiAmount)
+        val card = parseNonNegativeBigInt(cardAmount)
+        val bank = parseNonNegativeBigInt(bankAmount)
+        val shiftTotal = exactCashTotal.add(upi).add(card).add(bank)
         return CashCountRecord(
             id = id,
             currencyCode = "INR",
             counts = decoded,
-            cashTotal = exactTotal,
-            grandTotal = exactTotal,
+            cashTotal = exactCashTotal,
+            grandTotal = shiftTotal,
             totalPieces = exactPieces,
             flowType = runCatching { CashFlowType.valueOf(flowType) }.getOrDefault(CashFlowType.CASH_IN),
             shiftTag = shiftTag,
             partyName = partyName,
             remark = remark,
             timestamp = timestamp,
+            upiAmount = upi,
+            cardAmount = card,
+            bankAmount = bank,
+            drawerName = drawerName.ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME },
         )
     }
 
-    fun CashCountRecord.toEntity(): CashCountEntity = CashCountEntity(
-        id = id,
-        currencyCode = "INR",
-        countsSerialized = encodeCounts(counts),
-        cashTotal = cashTotal.coerceIn(LONG_MIN, LONG_MAX).toLong(),
-        grandTotal = grandTotal.coerceIn(LONG_MIN, LONG_MAX).toLong(),
-        totalPieces = totalPieces.coerceIn(BigInteger.ZERO, INT_MAX).toInt(),
-        flowType = flowType.name,
-        shiftTag = shiftTag,
-        partyName = partyName,
-        remark = remark,
-        timestamp = timestamp,
-    )
+    fun CashCountRecord.toEntity(): CashCountEntity {
+        val effectiveGrand = cashTotal.add(upiAmount).add(cardAmount).add(bankAmount)
+        return CashCountEntity(
+            id = id,
+            currencyCode = "INR",
+            countsSerialized = encodeCounts(counts),
+            cashTotal = cashTotal.coerceIn(LONG_MIN, LONG_MAX).toLong(),
+            grandTotal = effectiveGrand.coerceIn(LONG_MIN, LONG_MAX).toLong(),
+            totalPieces = totalPieces.coerceIn(BigInteger.ZERO, INT_MAX).toInt(),
+            flowType = flowType.name,
+            shiftTag = shiftTag,
+            partyName = partyName,
+            remark = remark,
+            timestamp = timestamp,
+            upiAmount = upiAmount.coerceAtLeast(BigInteger.ZERO).toString(),
+            cardAmount = cardAmount.coerceAtLeast(BigInteger.ZERO).toString(),
+            bankAmount = bankAmount.coerceAtLeast(BigInteger.ZERO).toString(),
+            drawerName = drawerName.trim().ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME },
+        )
+    }
+
+    fun DrawerTemplateEntity.toDomain(): DrawerTemplate {
+        val decoded = decodeCounts(countsSerialized)
+        val (computedTotal, computedPieces) = computeTotals(decoded)
+        val resolvedTotal = if (decoded.isNotEmpty()) computedTotal else parseNonNegativeBigInt(totalAmount)
+        return DrawerTemplate(
+            id = id,
+            name = name,
+            drawerName = drawerName.ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME },
+            counts = decoded,
+            totalAmount = resolvedTotal,
+            totalPieces = computedPieces,
+            updatedAtMillis = updatedAtMillis,
+        )
+    }
+
+    fun DrawerTemplate.toEntity(): DrawerTemplateEntity {
+        val (computedTotal, _) = computeTotals(counts)
+        val effectiveTotal = if (counts.isNotEmpty()) computedTotal else totalAmount.coerceAtLeast(BigInteger.ZERO)
+        return DrawerTemplateEntity(
+            id = id,
+            name = name.trim().take(64),
+            drawerName = drawerName.trim().take(48).ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME },
+            countsSerialized = encodeCounts(counts),
+            totalAmount = effectiveTotal.toString(),
+            updatedAtMillis = updatedAtMillis,
+        )
+    }
 
     fun CalculationEntity.toDomain(): CalculationRecord = CalculationRecord(
         id = id,

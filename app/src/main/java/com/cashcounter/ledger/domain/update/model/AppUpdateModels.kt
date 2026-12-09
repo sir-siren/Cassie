@@ -53,6 +53,7 @@ data class ReleaseInfo(
     val apkSizeBytes: Long,
     val checksumUrl: String?,
     val htmlUrl: String,
+    val publishedAt: String = "",
 )
 
 /**

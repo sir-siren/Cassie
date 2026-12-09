@@ -88,6 +88,29 @@ enum class WordsLanguage(val displayName: String, val shortLabel: String) {
     val usesIndianGrouping: Boolean get() = this != EN_INTL
 }
 
+enum class AccentColor(val label: String) {
+    EMERALD("Emerald"),
+    BLUE("Blue"),
+    AMBER("Amber"),
+    PURPLE("Purple");
+
+    companion object {
+        fun fromNameOrDefault(raw: String?): AccentColor =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: EMERALD
+    }
+}
+
+enum class StartupTab(val label: String) {
+    COUNTER("Counter"),
+    CALCULATOR("Calculator"),
+    HISTORY("History");
+
+    companion object {
+        fun fromNameOrDefault(raw: String?): StartupTab =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: COUNTER
+    }
+}
+
 enum class CashFlowType(val label: String) {
     CASH_IN("Cash In"),
     CASH_OUT("Cash Out"),
@@ -106,6 +129,9 @@ enum class ShiftTag(val label: String) {
 
         fun fromLabel(raw: String): ShiftTag =
             entries.firstOrNull { it.label.equals(raw.trim(), ignoreCase = true) } ?: NONE
+
+        fun detectForHour(hourOfDay: Int): ShiftTag =
+            if (hourOfDay in 5..13) MORNING else EVENING
     }
 }
 
@@ -128,6 +154,33 @@ data class CashCountRecord(
     val partyName: String = "",
     val remark: String = "",
     val timestamp: Long = System.currentTimeMillis(),
+    val upiAmount: BigInteger = BigInteger.ZERO,
+    val cardAmount: BigInteger = BigInteger.ZERO,
+    val bankAmount: BigInteger = BigInteger.ZERO,
+    val drawerName: String = DEFAULT_DRAWER_NAME,
+) {
+    val digitalTotal: BigInteger
+        get() = upiAmount.add(cardAmount).add(bankAmount)
+
+    val shiftGrandTotal: BigInteger
+        get() = cashTotal.add(digitalTotal)
+
+    val hasDigitalSettlement: Boolean
+        get() = digitalTotal.signum() > 0
+
+    companion object {
+        const val DEFAULT_DRAWER_NAME = "Main Counter"
+    }
+}
+
+data class DrawerTemplate(
+    val id: Long = 0L,
+    val name: String,
+    val drawerName: String = CashCountRecord.DEFAULT_DRAWER_NAME,
+    val counts: Map<String, BigInteger> = emptyMap(),
+    val totalAmount: BigInteger = BigInteger.ZERO,
+    val totalPieces: BigInteger = BigInteger.ZERO,
+    val updatedAtMillis: Long = System.currentTimeMillis(),
 )
 
 data class CalculationRecord(
@@ -141,27 +194,40 @@ data class FlowPeriodSummary(
     val cashIn: BigInteger = BigInteger.ZERO,
     val cashOut: BigInteger = BigInteger.ZERO,
     val slipCount: Int = 0,
+    val upiTotal: BigInteger = BigInteger.ZERO,
+    val cardTotal: BigInteger = BigInteger.ZERO,
+    val bankTotal: BigInteger = BigInteger.ZERO,
 ) {
     val net: BigInteger get() = cashIn.subtract(cashOut)
-}
-
-enum class HapticIntensity(val label: String, val scale: Float) {
-    LIGHT("Light", 0.55f),
-    MEDIUM("Medium", 0.85f),
-    STRONG("Strong", 1.0f),
+    val digitalTotal: BigInteger get() = upiTotal.add(cardTotal).add(bankTotal)
+    val combinedInflow: BigInteger get() = cashIn.add(digitalTotal)
 }
 
 data class UserSettings(
     val showCoins: Boolean = true,
     val wordsLanguage: WordsLanguage = WordsLanguage.EN_IN,
     val themeMode: String = "SYSTEM",
+    val accentColor: AccentColor = AccentColor.EMERALD,
+    val compactDensity: Boolean = false,
+    val defaultStartupTab: StartupTab = StartupTab.COUNTER,
     val hapticsEnabled: Boolean = true,
-    val hapticIntensity: HapticIntensity = HapticIntensity.MEDIUM,
+    val keepScreenAwake: Boolean = false,
+    val confirmBeforeClear: Boolean = true,
+    val autoDetectShift: Boolean = true,
+    val defaultGstPercent: Int = 18,
+    val hiddenDenominationIds: Set<String> = emptySet(),
+    val shopName: String = "",
+    val backupReminderDays: Int = 0,
+    val lastBackupTimestampMillis: Long = 0L,
     val privacyScreenEnabled: Boolean = false,
     val appLockEnabled: Boolean = false,
-    val autoClearClipboard: Boolean = false,
     val onboardingCompleted: Boolean = false,
-)
+) {
+    companion object {
+        val SUPPORTED_GST_RATES: List<Int> = listOf(5, 12, 18, 28)
+        val SUPPORTED_REMINDER_DAYS: List<Int> = listOf(0, 7, 30)
+    }
+}
 
 data class DraftSnapshot(
     val counts: Map<String, BigInteger> = emptyMap(),

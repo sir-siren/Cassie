@@ -297,9 +297,10 @@ class DomainCalculatorsTest {
         assertTrue(lines[0].contains("INR_20_Coin"))
         assertTrue(lines[0].contains("INR_10_Coin"))
         assertFalse("Header must not include 2000 note", lines[0].contains("INR_2000"))
+        assertTrue(lines[0].contains(",Drawer,Shift,Party,Remark,Total_Pieces,Cash_Total_INR,UPI_INR,Card_INR,Bank_INR,Grand_Total_INR,"))
         assertTrue("Formula injection must be prefixed with apostrophe", lines[1].contains("'=CMD|'/C calc'!A0"))
         assertTrue("Quotes and commas must be RFC 4180 escaped", lines[1].contains("\"Counter, \"\"Main\"\" Desk\""))
-        assertTrue("Grand total must be exact", lines[1].contains(",50010,25000330,50000,"))
+        assertTrue("Grand total and digital columns must be exact", lines[1].contains(",50010,25000330,0,0,0,25000330,50000,"))
     }
 
     @Test

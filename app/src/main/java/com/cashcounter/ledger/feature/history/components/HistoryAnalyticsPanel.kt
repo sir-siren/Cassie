@@ -1,0 +1,571 @@
+package com.cashcounter.ledger.feature.history.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.cashcounter.ledger.core.common.CurrencyFormatter
+import com.cashcounter.ledger.core.designsystem.CaisseIcons
+import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.model.Currencies
+import com.cashcounter.ledger.core.model.WordsLanguage
+import com.cashcounter.ledger.core.ui.AutoSizeAmountText
+import com.cashcounter.ledger.core.ui.EmptyStateBox
+import com.cashcounter.ledger.core.ui.denominationAccentColor
+import com.cashcounter.ledger.domain.history.AnalyticsTrendBucket
+import com.cashcounter.ledger.domain.history.DenominationShare
+import com.cashcounter.ledger.domain.history.HistoryAnalyticsSnapshot
+import com.cashcounter.ledger.feature.history.SummaryWindow
+import java.math.BigInteger
+
+private val CardShape = RoundedCornerShape(10.dp)
+private val BarChipShape = RoundedCornerShape(4.dp)
+
+/**
+ * Native Compose Canvas Analytics dashboard for Caisse History:
+ * 1. Cash In vs Cash Out Trend Bars (tap a column to inspect exact values).
+ * 2. Cash vs Digital Channel Mix (Cash / UPI / Card / Bank) stacked proportion bar.
+ * 3. Top 5 Denominations value share.
+ */
+@Composable
+fun HistoryAnalyticsPanel(
+    window: SummaryWindow,
+    snapshot: HistoryAnalyticsSnapshot,
+    wordsLanguage: WordsLanguage,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val palette = ExpressiveTheme.palette
+    val useIndianGrouping = wordsLanguage.usesIndianGrouping
+    val currency = Currencies.INR
+
+    if (snapshot.slipCount == 0) {
+        EmptyStateBox(
+            icon = CaisseIcons.BarChart,
+            title = "No Analytics for ${window.label}",
+            subtitle = "Save cash slips during this period to inspect cash flow trends, payment channels, and note share.",
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(vertical = 24.dp)
+                .testTag("history_analytics_empty"),
+        )
+        return
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("history_analytics_panel"),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // 1. Trend Bar Chart
+        if (snapshot.trendBuckets.isNotEmpty()) {
+            TrendBarChartCard(
+                window = window,
+                buckets = snapshot.trendBuckets,
+                useIndianGrouping = useIndianGrouping,
+            )
+        }
+
+        // 2. Payment Channel Mix (Cash / UPI / Card / Bank)
+        ChannelMixCard(
+            snapshot = snapshot,
+            useIndianGrouping = useIndianGrouping,
+        )
+
+        // 3. Top 5 Denominations Share
+        if (snapshot.topDenominations.isNotEmpty()) {
+            TopDenominationsCard(
+                shares = snapshot.topDenominations,
+                useIndianGrouping = useIndianGrouping,
+                currencySymbol = currency.symbol,
+            )
+        }
+
+        // Calm summary footnote
+        Text(
+            text = "Computed from ${snapshot.slipCount} saved ${if (snapshot.slipCount == 1) "slip" else "slips"} in ${window.label}.",
+            style = MaterialTheme.typography.labelSmall,
+            color = cs.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun TrendBarChartCard(
+    window: SummaryWindow,
+    buckets: List<AnalyticsTrendBucket>,
+    useIndianGrouping: Boolean,
+) {
+    val cs = MaterialTheme.colorScheme
+    val palette = ExpressiveTheme.palette
+    val currency = Currencies.INR
+    var selectedIdx by remember(buckets) { mutableIntStateOf(buckets.lastIndex.coerceAtLeast(0)) }
+    val activeBucket = buckets.getOrNull(selectedIdx)
+
+    val maxVal = remember(buckets) {
+        var m = BigInteger.ONE
+        for (b in buckets) {
+            val candidate = b.maxFlow
+            if (candidate > m) m = candidate
+        }
+        m.toDouble().coerceAtLeast(1.0)
+    }
+
+    Surface(
+        shape = CardShape,
+        color = cs.surfaceContainerLowest,
+        border = BorderStroke(1.dp, palette.border),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "CASH FLOW TREND (${window.label.uppercase()})",
+                    style = ExpressiveTheme.typography.labelSmallEmphasized,
+                    color = cs.onSurfaceVariant,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LegendDot(label = "In", color = palette.credit)
+                    LegendDot(label = "Out", color = palette.debit)
+                }
+            }
+
+            if (activeBucket != null) {
+                Surface(
+                    shape = BarChipShape,
+                    color = cs.surfaceContainerLow,
+                    border = BorderStroke(1.dp, palette.border),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column {
+                            Text(
+                                text = "${activeBucket.label} • ${activeBucket.slipCount} slips",
+                                style = ExpressiveTheme.typography.labelSmallEmphasized,
+                                color = cs.onSurface,
+                            )
+                            if (activeBucket.digitalTotal.signum() > 0) {
+                                Text(
+                                    text = "Digital ${CurrencyFormatter.formatWhole(activeBucket.digitalTotal, currency, useIndianGrouping)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = cs.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("IN", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                                Text(
+                                    text = CurrencyFormatter.formatWhole(activeBucket.cashIn, currency, useIndianGrouping),
+                                    style = ExpressiveTheme.typography.labelMediumEmphasized,
+                                    color = palette.credit,
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("OUT", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                                Text(
+                                    text = CurrencyFormatter.formatWhole(activeBucket.cashOut, currency, useIndianGrouping),
+                                    style = ExpressiveTheme.typography.labelMediumEmphasized,
+                                    color = palette.debit,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            val inColor = palette.credit
+            val outColor = palette.debit
+            val trackColor = palette.border
+            val highlightBg = cs.primary.copy(alpha = 0.08f)
+
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(128.dp)
+                    .pointerInput(buckets.size) {
+                        detectTapGestures { offset ->
+                            if (buckets.isNotEmpty() && size.width > 0) {
+                                val colW = size.width.toFloat() / buckets.size
+                                val tapped = (offset.x / colW).toInt().coerceIn(0, buckets.lastIndex)
+                                selectedIdx = tapped
+                            }
+                        }
+                    },
+            ) {
+                val count = buckets.size
+                if (count == 0) return@Canvas
+                val colWidth = size.width / count
+                val chartHeight = size.height - 6.dp.toPx()
+                val baseY = size.height - 2.dp.toPx()
+                val corner = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+
+                // Subtle horizontal baseline
+                drawLine(
+                    color = trackColor,
+                    start = Offset(0f, baseY),
+                    end = Offset(size.width, baseY),
+                    strokeWidth = 1.dp.toPx(),
+                )
+
+                buckets.forEachIndexed { idx, bucket ->
+                    val left = idx * colWidth
+                    if (idx == selectedIdx) {
+                        drawRoundRect(
+                            color = highlightBg,
+                            topLeft = Offset(left + 2.dp.toPx(), 0f),
+                            size = Size(colWidth - 4.dp.toPx(), baseY),
+                            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                        )
+                    }
+                    val barGap = 3.dp.toPx()
+                    val barW = ((colWidth - 14.dp.toPx() - barGap) / 2f).coerceIn(4.dp.toPx(), 18.dp.toPx())
+                    val groupStart = left + (colWidth - (barW * 2f + barGap)) / 2f
+
+                    val inRatio = (bucket.cashIn.toDouble() / maxVal).toFloat().coerceIn(0f, 1f)
+                    val outRatio = (bucket.cashOut.toDouble() / maxVal).toFloat().coerceIn(0f, 1f)
+
+                    val inH = if (bucket.cashIn.signum() > 0) (chartHeight * inRatio).coerceAtLeast(4.dp.toPx()) else 0f
+                    val outH = if (bucket.cashOut.signum() > 0) (chartHeight * outRatio).coerceAtLeast(4.dp.toPx()) else 0f
+
+                    if (inH > 0f) {
+                        drawRoundRect(
+                            color = if (idx == selectedIdx) inColor else inColor.copy(alpha = 0.72f),
+                            topLeft = Offset(groupStart, baseY - inH),
+                            size = Size(barW, inH),
+                            cornerRadius = corner,
+                        )
+                    }
+                    if (outH > 0f) {
+                        drawRoundRect(
+                            color = if (idx == selectedIdx) outColor else outColor.copy(alpha = 0.72f),
+                            topLeft = Offset(groupStart + barW + barGap, baseY - outH),
+                            size = Size(barW, outH),
+                            cornerRadius = corner,
+                        )
+                    }
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth()) {
+                buckets.forEachIndexed { idx, bucket ->
+                    Text(
+                        text = bucket.label,
+                        style = if (idx == selectedIdx) {
+                            ExpressiveTheme.typography.labelSmallEmphasized
+                        } else {
+                            MaterialTheme.typography.labelSmall
+                        },
+                        color = if (idx == selectedIdx) cs.primary else cs.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChannelMixCard(
+    snapshot: HistoryAnalyticsSnapshot,
+    useIndianGrouping: Boolean,
+) {
+    val cs = MaterialTheme.colorScheme
+    val palette = ExpressiveTheme.palette
+    val currency = Currencies.INR
+
+    val cashColor = cs.primary
+    val upiColor = Color(0xFF2E7CE6)
+    val cardColor = Color(0xFFD9822B)
+    val bankColor = Color(0xFF7C4DFF)
+
+    val channels = remember(snapshot) {
+        listOf(
+            ChannelSegment("Physical Cash", snapshot.totalCashIn, cashColor),
+            ChannelSegment("UPI", snapshot.totalUpi, upiColor),
+            ChannelSegment("Card", snapshot.totalCard, cardColor),
+            ChannelSegment("Bank", snapshot.totalBank, bankColor),
+        )
+    }
+    val totalAll = snapshot.totalAllChannels.toDouble()
+
+    Surface(
+        shape = CardShape,
+        color = cs.surfaceContainerLowest,
+        border = BorderStroke(1.dp, palette.border),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "PAYMENT CHANNEL MIX",
+                    style = ExpressiveTheme.typography.labelSmallEmphasized,
+                    color = cs.onSurfaceVariant,
+                )
+                Text(
+                    text = CurrencyFormatter.formatWhole(snapshot.totalAllChannels, currency, useIndianGrouping),
+                    style = ExpressiveTheme.typography.labelMediumEmphasized,
+                    color = cs.onSurface,
+                )
+            }
+
+            // Stacked horizontal bar
+            val trackBg = cs.surfaceContainerHigh
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(12.dp),
+            ) {
+                val radius = CornerRadius(size.height / 2f, size.height / 2f)
+                drawRoundRect(color = trackBg, cornerRadius = radius)
+                if (totalAll <= 0.0) return@Canvas
+                var cursorX = 0f
+                val activeSegments = channels.filter { it.amount.signum() > 0 }
+                activeSegments.forEachIndexed { idx, seg ->
+                    val frac = (seg.amount.toDouble() / totalAll).toFloat().coerceIn(0f, 1f)
+                    val w = if (idx == activeSegments.lastIndex) {
+                        (size.width - cursorX).coerceAtLeast(0f)
+                    } else {
+                        (size.width * frac).coerceAtLeast(3.dp.toPx())
+                    }
+                    if (w > 0f) {
+                        drawRoundRect(
+                            color = seg.color,
+                            topLeft = Offset(cursorX, 0f),
+                            size = Size(w, size.height),
+                            cornerRadius = radius,
+                        )
+                        cursorX += w
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                channels.forEach { seg ->
+                    val pct = if (totalAll > 0.0) ((seg.amount.toDouble() / totalAll) * 100.0).toInt() else 0
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = seg.color,
+                                modifier = Modifier.size(9.dp),
+                            ) {}
+                            Text(
+                                text = seg.label,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurface,
+                            )
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "$pct%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = cs.onSurfaceVariant,
+                            )
+                            Text(
+                                text = CurrencyFormatter.formatWhole(seg.amount, currency, useIndianGrouping),
+                                style = ExpressiveTheme.typography.labelMediumEmphasized,
+                                color = cs.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopDenominationsCard(
+    shares: List<DenominationShare>,
+    useIndianGrouping: Boolean,
+    currencySymbol: String,
+) {
+    val cs = MaterialTheme.colorScheme
+    val palette = ExpressiveTheme.palette
+    val currency = Currencies.INR
+
+    Surface(
+        shape = CardShape,
+        color = cs.surfaceContainerLowest,
+        border = BorderStroke(1.dp, palette.border),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "TOP DENOMINATIONS BY VALUE",
+                style = ExpressiveTheme.typography.labelSmallEmphasized,
+                color = cs.onSurfaceVariant,
+            )
+
+            shares.forEachIndexed { idx, share ->
+                val accent = denominationAccentColor(share.spec.value, share.spec.isCoin)
+                val pct = (share.shareFraction * 100f).toInt().coerceIn(0, 100)
+                if (idx > 0) {
+                    HorizontalDivider(color = palette.border.copy(alpha = 0.55f))
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Surface(
+                            shape = BarChipShape,
+                            color = accent,
+                            modifier = Modifier.defaultMinSize(minWidth = 56.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "$currencySymbol${share.spec.label}",
+                                    style = ExpressiveTheme.typography.labelSmallEmphasized,
+                                    color = Color.White,
+                                )
+                            }
+                        }
+                        Text(
+                            text = "${CurrencyFormatter.formatDigits(share.totalPieces, useIndianGrouping)} pcs • $pct%",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = cs.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        AutoSizeAmountText(
+                            text = CurrencyFormatter.formatWhole(share.totalValue, currency, useIndianGrouping),
+                            color = cs.onSurface,
+                            maxFontSize = 14.sp,
+                            minFontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            textAlign = TextAlign.End,
+                        )
+                    }
+                    val trackBg = cs.surfaceContainerHigh
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp),
+                    ) {
+                        val radius = CornerRadius(size.height / 2f, size.height / 2f)
+                        drawRoundRect(color = trackBg, cornerRadius = radius)
+                        val fillW = (size.width * share.shareFraction).coerceIn(0f, size.width)
+                        if (fillW > 0f) {
+                            drawRoundRect(
+                                color = accent,
+                                size = Size(fillW, size.height),
+                                cornerRadius = radius,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegendDot(label: String, color: Color) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = color,
+            modifier = Modifier.size(8.dp),
+        ) {}
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private data class ChannelSegment(
+    val label: String,
+    val amount: BigInteger,
+    val color: Color,
+)

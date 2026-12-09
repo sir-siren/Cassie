@@ -12,7 +12,7 @@ import java.util.Locale
  * RFC 4180 compliant CSV exporter for Caisse cash count history.
  * - Prepends UTF-8 BOM so Excel / Sheets render ₹ and Unicode text cleanly.
  * - Neutralizes spreadsheet formula injection (=, +, -, @, tab, CR) on user text fields.
- * - Separately exports all active Notes (₹500..₹10) and Coins (₹20..₹1) with exact arbitrary-precision counts.
+ * - Exports Drawer, Shift, Cash Total, UPI/Card/Bank digital totals, Grand Total, and all Notes & Coins.
  */
 object HistoryCsvExporter {
 
@@ -27,10 +27,9 @@ object HistoryCsvExporter {
         "caisse_history_${(fileStampFormat.get() ?: SimpleDateFormat("yyyyMMdd_HHmm", Locale.US)).format(Date(nowMillis))}.csv"
 
     fun exportToCsv(records: List<CashCountRecord>): String {
-        val sb = StringBuilder(320 + records.size * 140)
-        // UTF-8 BOM for clean spreadsheet compatibility
+        val sb = StringBuilder(400 + records.size * 180)
         sb.append('\uFEFF')
-        sb.append("ID,Date,Time,Type,Shift,Party,Remark,Total_Pieces,Grand_Total_INR")
+        sb.append("ID,Date,Time,Type,Drawer,Shift,Party,Remark,Total_Pieces,Cash_Total_INR,UPI_INR,Card_INR,Bank_INR,Grand_Total_INR")
         for (spec in denominations) {
             val suffix = if (spec.isCoin) "Coin" else "Note"
             sb.append(",INR_").append(spec.value).append('_').append(suffix)
@@ -42,11 +41,16 @@ object HistoryCsvExporter {
             sb.append(escapeCsvField(DateFormatter.formatDate(record.timestamp))).append(',')
             sb.append(escapeCsvField(DateFormatter.formatTime(record.timestamp))).append(',')
             sb.append(escapeCsvField(record.flowType.label)).append(',')
+            sb.append(escapeCsvField(sanitizeSpreadsheetCell(record.drawerName))).append(',')
             sb.append(escapeCsvField(sanitizeSpreadsheetCell(record.shiftTag))).append(',')
             sb.append(escapeCsvField(sanitizeSpreadsheetCell(record.partyName))).append(',')
             sb.append(escapeCsvField(sanitizeSpreadsheetCell(record.remark))).append(',')
             sb.append(record.totalPieces.toString()).append(',')
-            sb.append(record.grandTotal.toString())
+            sb.append(record.cashTotal.toString()).append(',')
+            sb.append(record.upiAmount.toString()).append(',')
+            sb.append(record.cardAmount.toString()).append(',')
+            sb.append(record.bankAmount.toString()).append(',')
+            sb.append(record.shiftGrandTotal.toString())
             for (spec in denominations) {
                 val qty = record.counts[spec.id] ?: BigInteger.ZERO
                 sb.append(',').append(qty.toString())

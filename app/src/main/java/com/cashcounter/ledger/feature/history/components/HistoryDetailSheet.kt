@@ -55,9 +55,9 @@ import com.cashcounter.ledger.core.ui.denominationAccentColor
 import com.cashcounter.ledger.domain.counter.math.NumberToWordsConverter
 import java.math.BigInteger
 
-private val HeroCardShape = RoundedCornerShape(8.dp)
-private val BreakdownCardShape = RoundedCornerShape(8.dp)
-private val TopSheetShape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
+private val HeroCardShape = RoundedCornerShape(10.dp)
+private val BreakdownCardShape = RoundedCornerShape(10.dp)
+private val TopSheetShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
 private val ChipShape4 = RoundedCornerShape(4.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,6 +67,7 @@ fun HistoryDetailSheet(
     wordsLanguage: WordsLanguage,
     onDismiss: () -> Unit,
     onReload: () -> Unit,
+    onCompare: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
     onShareImage: () -> Unit,
@@ -85,6 +86,7 @@ fun HistoryDetailSheet(
             record = record,
             wordsLanguage = wordsLanguage,
             onReload = onReload,
+            onCompare = onCompare,
             onCopy = onCopy,
             onShare = onShare,
             onShareImage = onShareImage,
@@ -97,17 +99,12 @@ fun HistoryDetailSheet(
     }
 }
 
-/**
- * Ergonomic slip detail content:
- * - Glanceable top pastel Hero Total card with pieces badge & amount in words.
- * - Color-coded 8dp denomination breakdown matching Counter pills.
- * - Bottom thumb-zone action dock: Load in Counter + connected Copy/Share/Card/PDF bar + intentional Delete button.
- */
 @Composable
 fun HistoryDetailContent(
     record: CashCountRecord,
     wordsLanguage: WordsLanguage,
     onReload: () -> Unit,
+    onCompare: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
     onShareImage: () -> Unit,
@@ -159,12 +156,26 @@ fun HistoryDetailContent(
                         )
                     }
                 }
-                Text(
-                    text = DateFormatter.formatDateTime(record.timestamp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = cs.onSurfaceVariant,
-                )
+                if (record.drawerName.isNotBlank() && record.drawerName != "Main Register") {
+                    Surface(
+                        shape = ChipShape4,
+                        color = cs.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, palette.border),
+                    ) {
+                        Text(
+                            text = record.drawerName,
+                            style = ExpressiveTheme.typography.labelSmallEmphasized,
+                            color = cs.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
             }
+            Text(
+                text = DateFormatter.formatDateTime(record.timestamp),
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant,
+            )
             Text(
                 text = record.partyName.ifBlank { "Caisse Cash Slip" },
                 style = ExpressiveTheme.typography.editorialHeadline,
@@ -179,11 +190,11 @@ fun HistoryDetailContent(
             }
         }
 
-        // Glanceable Pastel Total Hero Summary
+        // Glanceable Total Hero Summary
         Surface(
             shape = HeroCardShape,
             color = palette.heroCardBg,
-            border = BorderStroke(1.dp, cs.primary.copy(alpha = if (palette.isDark) 0.28f else 0.20f)),
+            border = BorderStroke(1.dp, palette.border),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
@@ -211,7 +222,7 @@ fun HistoryDetailContent(
                     Surface(
                         shape = ChipShape4,
                         color = palette.heroPillBg,
-                        border = BorderStroke(1.dp, palette.heroCardFg.copy(alpha = 0.14f)),
+                        border = BorderStroke(1.dp, palette.border),
                     ) {
                         Text(
                             text = "${CurrencyFormatter.formatDigits(record.totalPieces, useIndianGrouping)} PCS",
@@ -224,8 +235,55 @@ fun HistoryDetailContent(
                 Text(
                     text = NumberToWordsConverter.convert(record.grandTotal, currency, wordsLanguage),
                     style = ExpressiveTheme.typography.editorialSubtitleItalic.copy(fontSize = 12.5.sp),
-                    color = palette.heroCardFg.copy(alpha = 0.88f),
+                    color = palette.heroCardFg.copy(alpha = 0.85f),
                 )
+            }
+        }
+
+        // Digital Settlement Z-Report Card (only when recorded)
+        if (record.hasDigitalSettlement) {
+            Surface(
+                shape = BreakdownCardShape,
+                color = cs.surfaceContainerLowest,
+                border = BorderStroke(1.dp, palette.border),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = "DIGITAL SETTLEMENT (Z-REPORT)",
+                        style = ExpressiveTheme.typography.labelSmallEmphasized,
+                        color = cs.onSurfaceVariant,
+                    )
+                    if (record.upiAmount.signum() > 0) {
+                        SettlementRow("UPI", CurrencyFormatter.formatWhole(record.upiAmount, currency, useIndianGrouping))
+                    }
+                    if (record.cardAmount.signum() > 0) {
+                        SettlementRow("Card", CurrencyFormatter.formatWhole(record.cardAmount, currency, useIndianGrouping))
+                    }
+                    if (record.bankAmount.signum() > 0) {
+                        SettlementRow("Bank Transfer", CurrencyFormatter.formatWhole(record.bankAmount, currency, useIndianGrouping))
+                    }
+                    HorizontalDivider(color = palette.border)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Shift Grand Total",
+                            style = ExpressiveTheme.typography.titleSmallEmphasized,
+                            color = cs.onSurface,
+                        )
+                        Text(
+                            text = CurrencyFormatter.formatWhole(record.shiftGrandTotal, currency, useIndianGrouping),
+                            style = ExpressiveTheme.typography.titleSmallEmphasized,
+                            color = cs.primary,
+                        )
+                    }
+                }
             }
         }
 
@@ -292,18 +350,36 @@ fun HistoryDetailContent(
             }
         }
 
-        // Thumb-Zone Action Dock
-        ExpressiveMorphButton(
-            onClick = onReload,
-            hapticStyle = HapticStyle.CONFIRM,
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("history_reload_button"),
+        // Thumb-Zone Action Dock: Load in Counter + Compare side-by-side
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Load in Counter", style = ExpressiveTheme.typography.titleSmallEmphasized)
+            ExpressiveMorphButton(
+                onClick = onReload,
+                hapticStyle = HapticStyle.CONFIRM,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+                modifier = Modifier
+                    .weight(1.25f)
+                    .testTag("history_reload_button"),
+            ) {
+                Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Load in Counter", style = ExpressiveTheme.typography.labelLargeEmphasized)
+            }
+            ExpressiveMorphButton(
+                onClick = onCompare,
+                containerColor = cs.secondaryContainer,
+                contentColor = cs.onSecondaryContainer,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
+                modifier = Modifier
+                    .weight(0.75f)
+                    .testTag("history_compare_button"),
+            ) {
+                Icon(CaisseIcons.CompareArrows, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(5.dp))
+                Text("Compare", style = ExpressiveTheme.typography.labelLargeEmphasized)
+            }
         }
 
         ExpressiveConnectedActionBar(
@@ -357,5 +433,25 @@ fun HistoryDetailContent(
         }
 
         Spacer(modifier = Modifier.height(14.dp))
+    }
+}
+
+@Composable
+private fun SettlementRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = ExpressiveTheme.typography.labelMediumEmphasized,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }

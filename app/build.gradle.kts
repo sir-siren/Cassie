@@ -15,14 +15,14 @@ android {
     applicationId = "com.cashcounter.ledger"
     minSdk = 24
     targetSdk = 36
-    val rawVersionName = (System.getenv("APP_VERSION_NAME") ?: "2.10.0").trim().removePrefix("v").removePrefix("V")
+    val rawVersionName = (System.getenv("APP_VERSION_NAME") ?: "3.0.0").trim().removePrefix("v").removePrefix("V")
     val semVerMatch = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)$").matchEntire(rawVersionName)
-    val resolvedVersionName = if (semVerMatch != null) rawVersionName else "2.10.0"
+    val resolvedVersionName = if (semVerMatch != null) rawVersionName else "3.0.0"
     val resolvedVersionCode = if (semVerMatch != null) {
       val (maj, min, pat) = semVerMatch.destructured
       (maj.toInt() * 10_000) + (min.toInt() * 100) + pat.toInt()
     } else {
-      21_000
+      30_000
     }
     versionCode = resolvedVersionCode
     versionName = resolvedVersionName
@@ -87,10 +87,17 @@ android {
     buildConfig = true
   }
 
+  packaging {
+    jniLibs {
+      useLegacyPackaging = false
+    }
+  }
+
   testOptions {
     unitTests {
       isIncludeAndroidResources = true
       all { test ->
+        test.maxHeapSize = "1536m"
         val localRoboDir = file(
           "/home/appuser/.m2/repository/org/robolectric/android-all-instrumented/16-robolectric-13921718-i7"
         )

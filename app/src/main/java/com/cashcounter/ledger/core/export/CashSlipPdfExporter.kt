@@ -57,9 +57,10 @@ object CashSlipPdfExporter {
         record: CashCountRecord,
         wordsLanguage: WordsLanguage,
         generatedAtMillis: Long = System.currentTimeMillis(),
+        shopName: String = "",
     ): ByteArray {
         val out = ByteArrayOutputStream(8192)
-        exportSingleSlipToPdf(record, wordsLanguage, out, generatedAtMillis)
+        exportSingleSlipToPdf(record, wordsLanguage, out, generatedAtMillis, shopName)
         return out.toByteArray()
     }
 
@@ -69,9 +70,11 @@ object CashSlipPdfExporter {
     fun renderRegisterReportPdfBytes(
         records: List<CashCountRecord>,
         generatedAtMillis: Long = System.currentTimeMillis(),
+        shopName: String = "",
+        periodLabel: String = "",
     ): ByteArray {
         val out = ByteArrayOutputStream(16384)
-        exportRegisterReportToPdf(records, out, generatedAtMillis)
+        exportRegisterReportToPdf(records, out, generatedAtMillis, shopName, periodLabel)
         return out.toByteArray()
     }
 
@@ -83,6 +86,7 @@ object CashSlipPdfExporter {
         wordsLanguage: WordsLanguage,
         outputStream: OutputStream,
         generatedAtMillis: Long = System.currentTimeMillis(),
+        shopName: String = "",
     ): Boolean {
         val useIndianGrouping = wordsLanguage.usesIndianGrouping
         val currency = Currencies.INR
@@ -113,6 +117,7 @@ object CashSlipPdfExporter {
                 useIndianGrouping = useIndianGrouping,
                 recordDateLabel = recordDateLabel,
                 generatedLabel = generatedLabel,
+                shopName = shopName,
                 outputStream = buffer,
             )
             buffer.toByteArray()
@@ -130,6 +135,7 @@ object CashSlipPdfExporter {
             useIndianGrouping = useIndianGrouping,
             recordDateLabel = recordDateLabel,
             generatedLabel = generatedLabel,
+            shopName = shopName,
             outputStream = outputStream,
         )
         return true
@@ -142,21 +148,30 @@ object CashSlipPdfExporter {
         records: List<CashCountRecord>,
         outputStream: OutputStream,
         generatedAtMillis: Long = System.currentTimeMillis(),
+        shopName: String = "",
+        periodLabel: String = "",
     ): Int {
         val currency = Currencies.INR
         val generatedLabel = DateFormatter.formatDateTime(generatedAtMillis)
         var totalIn = BigInteger.ZERO
         var totalOut = BigInteger.ZERO
+        var totalDigital = BigInteger.ZERO
         for (rec in records) {
             when (rec.flowType) {
                 CashFlowType.CASH_IN -> totalIn = totalIn.add(rec.grandTotal)
                 CashFlowType.CASH_OUT -> totalOut = totalOut.add(rec.grandTotal)
                 CashFlowType.COUNT_ONLY -> Unit
             }
+            totalDigital = totalDigital.add(rec.digitalTotal)
         }
-        val summaryLine = "Cash In: ${CurrencyFormatter.formatWhole(totalIn, currency)}   |   " +
-            "Cash Out: ${CurrencyFormatter.formatWhole(totalOut, currency)}   |   " +
-            "Net: ${CurrencyFormatter.formatWhole(totalIn.subtract(totalOut), currency)}"
+        val summaryLine = buildString {
+            append("Cash In: ${CurrencyFormatter.formatWhole(totalIn, currency)}")
+            append("  |  Cash Out: ${CurrencyFormatter.formatWhole(totalOut, currency)}")
+            append("  |  Net: ${CurrencyFormatter.formatWhole(totalIn.subtract(totalOut), currency)}")
+            if (totalDigital.signum() > 0) {
+                append("  |  Digital: ${CurrencyFormatter.formatWhole(totalDigital, currency)}")
+            }
+        }
 
         val rowsPerPage = 24
         val pages = if (records.isEmpty()) listOf(emptyList()) else records.chunked(rowsPerPage)
@@ -168,6 +183,8 @@ object CashSlipPdfExporter {
                 totalRecords = records.size,
                 summaryLine = summaryLine,
                 generatedLabel = generatedLabel,
+                shopName = shopName,
+                periodLabel = periodLabel,
                 outputStream = buffer,
             )
             buffer.toByteArray()
@@ -183,6 +200,8 @@ object CashSlipPdfExporter {
             totalRecords = records.size,
             summaryLine = summaryLine,
             generatedLabel = generatedLabel,
+            shopName = shopName,
+            periodLabel = periodLabel,
             outputStream = outputStream,
         )
         return records.size
@@ -202,6 +221,7 @@ object CashSlipPdfExporter {
         useIndianGrouping: Boolean,
         recordDateLabel: String,
         generatedLabel: String,
+        shopName: String,
         outputStream: OutputStream,
     ) {
         val paints = SlipPaints()
@@ -214,12 +234,20 @@ object CashSlipPdfExporter {
             activePage = page
             val canvas = page.canvas
 
+            val headerTitle = if (shopName.isNotBlank()) {
+                "${shopName.trim().take(28)} — Cash Slip"
+            } else {
+                "Caisse — Cash Count Slip"
+            }
             drawHeader(
                 canvas = canvas,
                 paints = paints,
-                title = "Caisse — Cash Count Slip",
+                title = headerTitle,
                 subtitle = "${record.flowType.label}  •  $recordDateLabel",
                 meta = buildString {
+                    if (record.drawerName.isNotBlank() && record.drawerName != CashCountRecord.DEFAULT_DRAWER_NAME) {
+                        append("${record.drawerName}  •  ")
+                    }
                     if (record.shiftTag.isNotBlank()) append("Shift: ${record.shiftTag}  •  ")
                     append("Pieces: ${CurrencyFormatter.formatDigits(record.totalPieces, useIndianGrouping)}")
                 },
@@ -264,10 +292,16 @@ object CashSlipPdfExporter {
                 }
             }
 
-            y += 16f
-            val totalBox = RectF(MARGIN_X, y, MARGIN_X + CONTENT_WIDTH, y + 66f)
+            y += 14f
+            val boxHeight = if (record.hasDigitalSettlement) 98f else 66f
+            val totalBox = RectF(MARGIN_X, y, MARGIN_X + CONTENT_WIDTH, y + boxHeight)
             canvas.drawRoundRect(totalBox, 12f, 12f, paints.summaryBoxBg)
-            canvas.drawText("GRAND TOTAL", MARGIN_X + 16f, y + 24f, paints.tableHeader)
+            canvas.drawText(
+                if (record.hasDigitalSettlement) "PHYSICAL CASH TOTAL" else "GRAND TOTAL",
+                MARGIN_X + 16f,
+                y + 24f,
+                paints.tableHeader,
+            )
             canvas.drawText(
                 CurrencyFormatter.formatWhole(record.grandTotal, currency, useIndianGrouping),
                 MARGIN_X + CONTENT_WIDTH - 16f,
@@ -277,6 +311,19 @@ object CashSlipPdfExporter {
             val wordLines = CalculationHistoryPdfExporter.wrapText(words, paints.mutedBody, CONTENT_WIDTH - 32f)
             wordLines.take(2).forEachIndexed { idx, wLine ->
                 canvas.drawText(wLine, MARGIN_X + 16f, y + 44f + (idx * 13f), paints.mutedBody)
+            }
+            if (record.hasDigitalSettlement) {
+                val digitalSummary = buildList {
+                    if (record.upiAmount.signum() > 0) add("UPI ${CurrencyFormatter.formatWhole(record.upiAmount, currency, useIndianGrouping)}")
+                    if (record.cardAmount.signum() > 0) add("Card ${CurrencyFormatter.formatWhole(record.cardAmount, currency, useIndianGrouping)}")
+                    if (record.bankAmount.signum() > 0) add("Bank ${CurrencyFormatter.formatWhole(record.bankAmount, currency, useIndianGrouping)}")
+                }.joinToString("  •  ")
+                canvas.drawText(
+                    "Digital: $digitalSummary  |  Shift Total: ${CurrencyFormatter.formatWhole(record.shiftGrandTotal, currency, useIndianGrouping)}",
+                    MARGIN_X + 16f,
+                    y + 84f,
+                    paints.boldBody,
+                )
             }
 
             drawFooter(canvas, paints, "Generated $generatedLabel", 1, 1)
@@ -295,6 +342,8 @@ object CashSlipPdfExporter {
         totalRecords: Int,
         summaryLine: String,
         generatedLabel: String,
+        shopName: String,
+        periodLabel: String,
         outputStream: OutputStream,
     ) {
         val paints = SlipPaints()
@@ -302,6 +351,15 @@ object CashSlipPdfExporter {
         val document = PdfDocument()
         var activePage: PdfDocument.Page? = null
         val totalPages = pages.size.coerceAtLeast(1)
+        val headerTitle = if (shopName.isNotBlank()) {
+            "${shopName.trim().take(36)} — Cash Register"
+        } else {
+            "Caisse — Cash Register History"
+        }
+        val headerSubtitle = buildString {
+            if (periodLabel.isNotBlank()) append("Period: $periodLabel  •  ")
+            append("Generated $generatedLabel  •  $totalRecords Slips")
+        }
         try {
             pages.forEachIndexed { pageIndex, pageRecords ->
                 val pageInfo = PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageIndex + 1).create()
@@ -312,8 +370,8 @@ object CashSlipPdfExporter {
                 drawHeader(
                     canvas = canvas,
                     paints = paints,
-                    title = "Caisse — Cash Register History",
-                    subtitle = "Generated $generatedLabel  •  $totalRecords Slips",
+                    title = headerTitle,
+                    subtitle = headerSubtitle,
                     meta = summaryLine,
                 )
 
@@ -326,7 +384,7 @@ object CashSlipPdfExporter {
                 y += 26f
 
                 if (pageRecords.isEmpty()) {
-                    canvas.drawText("No saved cash slips yet.", MARGIN_X + 10f, y + 22f, paints.mutedBody)
+                    canvas.drawText("No saved cash slips in this period.", MARGIN_X + 10f, y + 22f, paints.mutedBody)
                 } else {
                     pageRecords.forEachIndexed { idx, rec ->
                         val rowH = 26f
@@ -354,7 +412,12 @@ object CashSlipPdfExporter {
                     }
                 }
 
-                drawFooter(canvas, paints, "Caisse • Cash Register Report", pageIndex + 1, totalPages)
+                val footerLabel = if (shopName.isNotBlank()) {
+                    "${shopName.trim().take(28)} • Caisse Audit Report"
+                } else {
+                    "Caisse • Cash Register Report"
+                }
+                drawFooter(canvas, paints, footerLabel, pageIndex + 1, totalPages)
                 document.finishPage(page)
                 activePage = null
             }
@@ -373,15 +436,24 @@ object CashSlipPdfExporter {
         useIndianGrouping: Boolean,
         recordDateLabel: String,
         generatedLabel: String,
+        shopName: String,
         outputStream: OutputStream,
     ) {
         val currency = Currencies.INR
         val sb = StringBuilder(2048)
+        val headerTitle = if (shopName.isNotBlank()) {
+            "${shopName.trim().take(36)} - Cash Slip"
+        } else {
+            "Caisse - Cash Count Slip"
+        }
         appendFallbackRect(sb, MARGIN_X, MARGIN_X, CONTENT_WIDTH, HEADER_HEIGHT, 0f, 0.427f, 0.239f)
-        appendFallbackText(sb, "Caisse - Cash Count Slip", MARGIN_X + 18f, MARGIN_X + 30f, "F2", 18f, 1f, 1f, 1f)
+        appendFallbackText(sb, headerTitle, MARGIN_X + 18f, MARGIN_X + 30f, "F2", 18f, 1f, 1f, 1f)
         appendFallbackText(sb, "${record.flowType.label} | $recordDateLabel", MARGIN_X + 18f, MARGIN_X + 50f, "F1", 10.5f, 0.86f, 0.97f, 0.91f)
         val meta = buildString {
             if (record.shiftTag.isNotBlank()) append("Shift: ${record.shiftTag} | ")
+            if (record.drawerName.isNotBlank() && record.drawerName != "Main Register") {
+                append("Drawer: ${record.drawerName} | ")
+            }
             append("Pieces: ${CurrencyFormatter.formatDigits(record.totalPieces, useIndianGrouping)}")
         }
         appendFallbackText(sb, meta, MARGIN_X + 18f, MARGIN_X + 67f, "F2", 9.5f, 0.70f, 0.96f, 0.77f)
@@ -415,9 +487,23 @@ object CashSlipPdfExporter {
         }
 
         y += 18f
-        appendFallbackRect(sb, MARGIN_X, y, CONTENT_WIDTH, 56f, 0.906f, 0.941f, 0.902f)
+        val boxHeight = if (record.hasDigitalSettlement) 76f else 56f
+        appendFallbackRect(sb, MARGIN_X, y, CONTENT_WIDTH, boxHeight, 0.906f, 0.941f, 0.902f)
         appendFallbackText(sb, "GRAND TOTAL: ${CurrencyFormatter.formatWhole(record.grandTotal, currency, useIndianGrouping)}", MARGIN_X + 14f, y + 24f, "F2", 13f, 0f, 0.427f, 0.239f)
         appendFallbackText(sb, words.take(92), MARGIN_X + 14f, y + 42f, "F1", 9.5f, 0.24f, 0.29f, 0.25f)
+        if (record.hasDigitalSettlement) {
+            appendFallbackText(
+                sb,
+                "Digital: ${CurrencyFormatter.formatWhole(record.digitalTotal, currency, useIndianGrouping)} | Shift Total: ${CurrencyFormatter.formatWhole(record.shiftGrandTotal, currency, useIndianGrouping)}",
+                MARGIN_X + 14f,
+                y + 62f,
+                "F2",
+                9.5f,
+                0.08f,
+                0.11f,
+                0.09f,
+            )
+        }
         appendFallbackText(sb, "Generated $generatedLabel", MARGIN_X, FOOTER_Y, "F1", 8.5f, 0.42f, 0.48f, 0.43f)
         appendFallbackText(sb, "Page 1 / 1", MARGIN_X + CONTENT_WIDTH - 56f, FOOTER_Y, "F1", 8.5f, 0.42f, 0.48f, 0.43f)
 
@@ -429,15 +515,26 @@ object CashSlipPdfExporter {
         totalRecords: Int,
         summaryLine: String,
         generatedLabel: String,
+        shopName: String,
+        periodLabel: String,
         outputStream: OutputStream,
     ) {
         val currency = Currencies.INR
         val totalPages = pages.size.coerceAtLeast(1)
+        val headerTitle = if (shopName.isNotBlank()) {
+            "${shopName.trim().take(36)} - Cash Register"
+        } else {
+            "Caisse - Cash Register History"
+        }
+        val subtitle = buildString {
+            if (periodLabel.isNotBlank()) append("Period: $periodLabel | ")
+            append("Generated $generatedLabel | $totalRecords Slips")
+        }
         val streams = pages.mapIndexed { pageIdx, pageRecords ->
             val sb = StringBuilder(2048)
             appendFallbackRect(sb, MARGIN_X, MARGIN_X, CONTENT_WIDTH, HEADER_HEIGHT, 0f, 0.427f, 0.239f)
-            appendFallbackText(sb, "Caisse - Cash Register History", MARGIN_X + 18f, MARGIN_X + 30f, "F2", 18f, 1f, 1f, 1f)
-            appendFallbackText(sb, "Generated $generatedLabel | $totalRecords Slips", MARGIN_X + 18f, MARGIN_X + 50f, "F1", 10.5f, 0.86f, 0.97f, 0.91f)
+            appendFallbackText(sb, headerTitle, MARGIN_X + 18f, MARGIN_X + 30f, "F2", 18f, 1f, 1f, 1f)
+            appendFallbackText(sb, subtitle.take(92), MARGIN_X + 18f, MARGIN_X + 50f, "F1", 10.5f, 0.86f, 0.97f, 0.91f)
             appendFallbackText(sb, summaryLine.take(95), MARGIN_X + 18f, MARGIN_X + 67f, "F2", 9f, 0.70f, 0.96f, 0.77f)
 
             var y = MARGIN_X + HEADER_HEIGHT + 16f
@@ -449,7 +546,7 @@ object CashSlipPdfExporter {
             y += 24f
 
             if (pageRecords.isEmpty()) {
-                appendFallbackText(sb, "No saved cash slips yet.", MARGIN_X + 10f, y + 20f, "F1", 9.5f, 0.24f, 0.29f, 0.25f)
+                appendFallbackText(sb, "No saved cash slips in this period.", MARGIN_X + 10f, y + 20f, "F1", 9.5f, 0.24f, 0.29f, 0.25f)
             } else {
                 pageRecords.forEachIndexed { idx, rec ->
                     if (idx % 2 == 1) {

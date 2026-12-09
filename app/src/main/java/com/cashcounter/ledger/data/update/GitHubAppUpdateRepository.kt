@@ -84,7 +84,8 @@ class GitHubAppUpdateRepository(
             val fallbackHtmlUrl = "https://github.com/$cleanRepo/releases"
             val rawHtmlUrl = json.optString("html_url", fallbackHtmlUrl)
             val htmlUrl = if (UpdateValidator.isAllowedGitHubUrl(rawHtmlUrl)) rawHtmlUrl else fallbackHtmlUrl
-            val notes = json.optString("body", "").trim().take(1_200)
+            val notes = json.optString("body", "").trim().take(8_192)
+            val publishedAt = json.optString("published_at", "").trim().take(32)
 
             UpdateCheckResult.UpdateAvailable(
                 ReleaseInfo(
@@ -96,6 +97,7 @@ class GitHubAppUpdateRepository(
                     apkSizeBytes = apkSize,
                     checksumUrl = safeChecksumUrl,
                     htmlUrl = htmlUrl,
+                    publishedAt = publishedAt,
                 ),
             )
         }.getOrElse { err ->

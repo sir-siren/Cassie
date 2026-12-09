@@ -14,14 +14,13 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
-import com.cashcounter.ledger.core.model.HapticIntensity
 import kotlin.math.roundToInt
 
 /**
- * Global toggle & intensity propagated from [com.cashcounter.ledger.core.model.UserSettings].
+ * Global toggle propagated from [com.cashcounter.ledger.core.model.UserSettings].
+ * Caisse v3.0.0 runs permanently at calibrated Medium tactile intensity.
  */
 val LocalHapticsEnabled = compositionLocalOf { true }
-val LocalHapticIntensity = compositionLocalOf { HapticIntensity.MEDIUM }
 
 enum class HapticAction {
     WAVE_KEY,
@@ -66,7 +65,7 @@ class HapticDecision(
     val fallbackDurationMs: Long = 22L,
     val predefinedEffectId: Int = -1,
     val viewFeedbackConstant: Int = 0,
-    val intensityScale: Float = HapticIntensity.MEDIUM.scale,
+    val intensityScale: Float = HapticFeedbackPolicy.FIXED_MEDIUM_SCALE,
 ) {
     companion object {
         private val EMPTY_LONGS = longArrayOf()
@@ -75,17 +74,14 @@ class HapticDecision(
 }
 
 /**
- * Pure Kotlin 4-tier hardware-native wave-haptic policy so waveform profiles, intensity scaling,
- * in-app toggle gating, and stepper repeat rate-limiting are 100% unit-testable without hardware.
- *
- * Uses Android's official foreground touch/hardware feedback vibration channels
- * ([VibrationAttributes.USAGE_TOUCH] on API 33+, [AudioAttributes.USAGE_ASSISTANCE_SONIFICATION]
- * on API 26–32) instead of USAGE_MEDIA, preventing OEM Android 13–18 silent muting.
+ * Pure Kotlin 4-tier hardware-native wave-haptic policy locked permanently to tuned Medium
+ * intensity (0.85f) so waveform profiles, in-app toggle gating, and stepper repeat rate-limiting
+ * are 100% unit-testable without hardware.
  */
 object HapticFeedbackPolicy {
     const val MIN_REPEAT_INTERVAL_MS = 38L
+    const val FIXED_MEDIUM_SCALE = 0.85f
 
-    // Calibrated wave-like tactile profiles: ERM-perceptible rise -> crest -> smooth taper
     private val WAVE_KEY_TIMINGS = longArrayOf(0L, 16L, 20L, 14L)
     private val WAVE_KEY_AMPS = intArrayOf(0, 125, 225, 105)
     private val WAVE_KEY_FALLBACK = longArrayOf(0L, 22L, 14L, 14L)
@@ -146,7 +142,6 @@ object HapticFeedbackPolicy {
         return (baseMs * factor).roundToInt().toLong().coerceAtLeast(14L)
     }
 
-    // Constants CONFIRM/REJECT (API 30+) and EFFECT_* (API 29+) are explicitly guarded by apiLevel.
     @SuppressLint("InlinedApi")
     fun evaluate(
         action: HapticAction,
@@ -154,7 +149,6 @@ object HapticFeedbackPolicy {
         apiLevel: Int,
         nowElapsedMs: Long,
         lastRepeatMs: Long,
-        intensity: HapticIntensity = HapticIntensity.MEDIUM,
     ): HapticDecision {
         if (!inAppEnabled) {
             return HapticDecision(HapticDispatchMode.NONE)
@@ -163,7 +157,7 @@ object HapticFeedbackPolicy {
         if (isHoldRepeatable && lastRepeatMs >= 0L && (nowElapsedMs - lastRepeatMs) in 0 until MIN_REPEAT_INTERVAL_MS) {
             return HapticDecision(HapticDispatchMode.NONE)
         }
-        val scale = intensity.scale
+        val scale = FIXED_MEDIUM_SCALE
         val predefinedTick = if (apiLevel >= Build.VERSION_CODES.Q) VibrationEffect.EFFECT_TICK else -1
         val predefinedClick = if (apiLevel >= Build.VERSION_CODES.Q) VibrationEffect.EFFECT_CLICK else -1
         val predefinedHeavy = if (apiLevel >= Build.VERSION_CODES.Q) VibrationEffect.EFFECT_HEAVY_CLICK else -1
@@ -264,73 +258,21 @@ object HapticFeedbackPolicy {
 
 /**
  * 4-tier hardware-native tactile wave-haptic dispatcher for Caisse (Android 7 → Android 17/18).
- * Emits zero vibration when the in-app Haptics toggle is OFF.
+ * Permanently tuned to Medium intensity; emits zero vibration when the in-app Haptics toggle is OFF.
  */
 object CaisseHaptics {
 
     @Volatile
     private var lastRepeatElapsedMs: Long = -1L
 
-    @Volatile
-    private var activeIntensity: HapticIntensity = HapticIntensity.MEDIUM
-
-    fun setActiveIntensity(intensity: HapticIntensity) {
-        activeIntensity = intensity
-    }
-
-    fun waveKey(view: View, enabled: Boolean, intensity: HapticIntensity = activeIntensity) {
-        dispatch(view, HapticAction.WAVE_KEY, enabled, intensity)
-    }
-
-    fun waveSymbol(view: View, enabled: Boolean, intensity: HapticIntensity = activeIntensity) {
-        dispatch(view, HapticAction.WAVE_SYMBOL, enabled, intensity)
-    }
-
-    fun stepAdd(view: View, enabled: Boolean, intensity: HapticIntensity = activeIntensity) {
-        dispatch(view, HapticAction.STEP_ADD, enabled, intensity)
-    }
-
-    fun stepSubtract(view: View, enabled: Boolean, intensity: HapticIntensity = activeIntensity) {
-        dispatch(view, HapticAction.STEP_SUBTRACT, enabled, intensity)
-    }
-
-    fun tick(view: View, enabled: Boolean, intensity: HapticIntensity = activeIntensity) {
-        dispatch(view, HapticAction.TICK, enabled, intensity)
-    }
-
-    fun click(view: View, enabled: Boolean, intensity: HapticIntensity = activeIntensity) {
-        dispatch(view, HapticAction.CLICK, enabled, intensity)
-    }
-
-    fun confirm(view: View, enabled: Boolean, intensity: HapticIntensity = activeIntensity) {
-        dispatch(view, HapticAction.CONFIRM, enabled, intensity)
-    }
-
-    fun heavyClear(view: View, enabled: Boolean, intensity: HapticIntensity = activeIntensity) {
-        dispatch(view, HapticAction.HEAVY_CLEAR, enabled, intensity)
-    }
-
-    /** Plays a live wave calibration pulse from Settings regardless of repeat throttling. */
-    fun playTestWave(view: View, intensity: HapticIntensity = activeIntensity): Boolean {
-        val decision = HapticFeedbackPolicy.evaluate(
-            action = HapticAction.CONFIRM,
-            inAppEnabled = true,
-            apiLevel = Build.VERSION.SDK_INT,
-            nowElapsedMs = SystemClock.elapsedRealtime(),
-            lastRepeatMs = -1L,
-            intensity = intensity,
-        )
-        val vibrated = playNativeEffect(view.context, HapticAction.CONFIRM, decision)
-        if (!vibrated) {
-            return runCatching {
-                view.performHapticFeedback(
-                    decision.viewFeedbackConstant,
-                    HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING,
-                )
-            }.getOrDefault(false)
-        }
-        return true
-    }
+    fun waveKey(view: View, enabled: Boolean) = dispatch(view, HapticAction.WAVE_KEY, enabled)
+    fun waveSymbol(view: View, enabled: Boolean) = dispatch(view, HapticAction.WAVE_SYMBOL, enabled)
+    fun stepAdd(view: View, enabled: Boolean) = dispatch(view, HapticAction.STEP_ADD, enabled)
+    fun stepSubtract(view: View, enabled: Boolean) = dispatch(view, HapticAction.STEP_SUBTRACT, enabled)
+    fun tick(view: View, enabled: Boolean) = dispatch(view, HapticAction.TICK, enabled)
+    fun click(view: View, enabled: Boolean) = dispatch(view, HapticAction.CLICK, enabled)
+    fun confirm(view: View, enabled: Boolean) = dispatch(view, HapticAction.CONFIRM, enabled)
+    fun heavyClear(view: View, enabled: Boolean) = dispatch(view, HapticAction.HEAVY_CLEAR, enabled)
 
     fun inspectDevice(context: Context): HapticsDeviceStatus {
         val vibrator = resolveVibrator(context)
@@ -389,7 +331,6 @@ object CaisseHaptics {
         view: View,
         action: HapticAction,
         inAppEnabled: Boolean,
-        intensity: HapticIntensity,
     ) {
         if (!inAppEnabled) return
         val now = SystemClock.elapsedRealtime()
@@ -399,7 +340,6 @@ object CaisseHaptics {
             apiLevel = Build.VERSION.SDK_INT,
             nowElapsedMs = now,
             lastRepeatMs = lastRepeatElapsedMs,
-            intensity = intensity,
         )
         if (decision.mode == HapticDispatchMode.NONE) return
 
@@ -466,24 +406,17 @@ object CaisseHaptics {
         action: HapticAction,
         decision: HapticDecision,
     ): VibrationEffect {
-        // Tier 1 (Android 16+ / API 36+): Hardware frequency + amplitude wave envelope
         if (Build.VERSION.SDK_INT >= 36 && runCatching { vibrator.areEnvelopeEffectsSupported() }.getOrDefault(false)) {
             buildApi36EnvelopeEffect(vibrator, action, decision.intensityScale)?.let { return it }
         }
-
-        // Tier 2 (Android 11+ / API 30+): LRA hardware primitive wave composition
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             buildPrimitiveCompositionEffect(vibrator, action, decision.intensityScale)?.let { return it }
         }
-
-        // Tier 3a (API 26+ with amplitude control): Smooth rising-crest-tapering amplitude waveform
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             runCatching { vibrator.hasAmplitudeControl() }.getOrDefault(false)
         ) {
             return VibrationEffect.createWaveform(decision.timings, decision.amplitudes, -1)
         }
-
-        // Tier 3b (API 29+ without amplitude control): OEM-tuned predefined click/tick/heavy effect
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val predefined = when (decision.predefinedEffectId) {
                 VibrationEffect.EFFECT_TICK -> VibrationEffect.EFFECT_TICK
@@ -496,8 +429,6 @@ object CaisseHaptics {
                 return VibrationEffect.createPredefined(predefined)
             }
         }
-
-        // Tier 3c (API 26–28 ERM fallback): Calibrated duration guaranteed to spin up ERM motor
         return if (decision.fallbackTimings.size > 2) {
             VibrationEffect.createWaveform(decision.fallbackTimings, -1)
         } else {

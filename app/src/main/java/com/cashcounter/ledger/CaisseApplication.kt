@@ -5,15 +5,24 @@ import android.content.ComponentCallbacks2
 import com.cashcounter.ledger.core.common.CurrencyFormatter
 import com.cashcounter.ledger.core.safety.CaisseCrashShield
 import com.cashcounter.ledger.di.AppContainer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Application entry point owning the process-scoped [AppContainer] so repositories,
- * DataStore, and lazy Room/SQLCipher handles survive Activity configuration changes
+ * DataStore, and lazy database handles survive Activity configuration changes
  * without recreating database or preferences instances.
+ *
+ * Pre-warms DataStore preferences asynchronously off the main thread in [onCreate]
+ * so the cold-start pipeline reaches the first interactive frame with zero disk stalls.
  */
 class CaisseApplication : Application() {
     @Volatile
     private var containerInitialized = false
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val appContainer: AppContainer by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         containerInitialized = true
@@ -23,6 +32,9 @@ class CaisseApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         CaisseCrashShield.install(this)
+        appScope.launch {
+            runCatching { appContainer.prewarmPreferences() }
+        }
     }
 
     override fun onTrimMemory(level: Int) {

@@ -37,6 +37,14 @@ interface CashCountDao {
     )
     fun observeFlowTotalsSince(sinceMillis: Long): Flow<List<FlowTotalRow>>
 
+    @Query(
+        "SELECT partyName FROM cash_counts " +
+            "WHERE TRIM(partyName) != '' " +
+            "GROUP BY TRIM(partyName) " +
+            "ORDER BY COUNT(*) DESC, MAX(timestamp) DESC LIMIT :limit",
+    )
+    fun observeFrequentParties(limit: Int = 8): Flow<List<String>>
+
     @Query("SELECT * FROM cash_counts ORDER BY timestamp DESC")
     suspend fun getAllOnce(): List<CashCountEntity>
 
@@ -48,6 +56,7 @@ interface CashCountDao {
             "WHERE partyName LIKE '%' || :query || '%' " +
             "OR remark LIKE '%' || :query || '%' " +
             "OR shiftTag LIKE '%' || :query || '%' " +
+            "OR drawerName LIKE '%' || :query || '%' " +
             "ORDER BY timestamp DESC",
     )
     fun search(query: String): Flow<List<CashCountEntity>>

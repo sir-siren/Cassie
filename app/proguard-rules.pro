@@ -8,6 +8,9 @@
 -keep @androidx.room.Entity class *
 -dontwarn androidx.room.paging.**
 
+# Repackage obfuscated classes into a flat package for smaller DEX and faster ART lookup
+-repackageclasses 'o'
+
 # Strip verbose/debug/info log calls in production release builds
 -assumenosideeffects class android.util.Log {
     public static boolean isLoggable(java.lang.String, int);

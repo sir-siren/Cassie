@@ -10,15 +10,19 @@ import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.DenominationSpec
+import com.cashcounter.ledger.core.model.DrawerTemplate
 import com.cashcounter.ledger.core.model.ShiftTag
 import com.cashcounter.ledger.core.model.TillVarianceStatus
 import com.cashcounter.ledger.domain.counter.format.ReceiptFormatter
+import com.cashcounter.ledger.domain.counter.math.BankBundleFormatter
 import com.cashcounter.ledger.domain.counter.math.NumberToWordsConverter
 import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
+import com.cashcounter.ledger.domain.counter.repository.DrawerTemplateRepository
 import com.cashcounter.ledger.domain.settings.repository.PreferencesRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,38 +31,57 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.math.BigInteger
+import java.util.Calendar
 
 @OptIn(FlowPreview::class)
 class CashCounterViewModel(
     private val cashCountRepository: CashCountRepository,
     private val preferencesRepository: PreferencesRepository,
+    private val drawerTemplateRepository: DrawerTemplateRepository? = null,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val safeHandler = safeCoroutineExceptionHandler()
     private val draftFlow = MutableStateFlow(CashCounterDraft())
 
+    private val undoStack = ArrayDeque<Map<String, BigInteger>>(MAX_UNDO_STEPS + 1)
+    private val redoStack = ArrayDeque<Map<String, BigInteger>>(MAX_UNDO_STEPS + 1)
+    private val undoRedoFlags = MutableStateFlow(false to false)
+
     // Reuses unchanged DenominationRowState objects across keystrokes so Compose skips
-    // recomposing sibling denomination rows (guarded sequentially inside combine on defaultDispatcher).
+    // recomposing sibling denomination rows.
     private val rowCache = HashMap<String, DenominationRowState>(Currencies.INR.denominations.size)
     private var rowCacheIndianGrouping: Boolean? = null
+
+    private val templatesFlow: Flow<List<DrawerTemplate>> =
+        drawerTemplateRepository?.observeAll()?.catch { emit(emptyList()) } ?: flowOf(emptyList())
+
+    private val frequentPartiesFlow: Flow<List<String>> =
+        cashCountRepository.observeFrequentParties(8).catch { emit(emptyList()) }
 
     val uiState: StateFlow<CashCounterUiState> = combine(
         preferencesRepository.settings,
         draftFlow,
-    ) { settings, draft ->
+        undoRedoFlags,
+        templatesFlow,
+        frequentPartiesFlow,
+    ) { settings, draft, undoRedo, templates, frequentParties ->
         val currency = Currencies.INR
         val useIndianGrouping = settings.wordsLanguage.usesIndianGrouping
         if (rowCacheIndianGrouping != useIndianGrouping) {
             rowCache.clear()
             rowCacheIndianGrouping = useIndianGrouping
         }
+
+        val hiddenIds = settings.hiddenDenominationIds
+        var hiddenCount = 0
 
         var notesTotalLong = 0L
         var notesPiecesLong = 0L
@@ -69,6 +92,11 @@ class CashCounterViewModel(
         val noteRows = ArrayList<DenominationRowState>(currency.notes.size)
         for (spec in currency.notes) {
             val qty = draft.counts[spec.id] ?: BigInteger.ZERO
+            // Never hide a denomination with a non-zero count so money is never concealed.
+            if (spec.id in hiddenIds && qty.signum() == 0) {
+                hiddenCount++
+                continue
+            }
             val row = buildOrReuseRow(spec, qty, useIndianGrouping)
             if (qty.signum() > 0) {
                 if (!notesOverflow && qty.bitLength() <= 45 && row.subtotal.bitLength() <= 55) {
@@ -107,6 +135,10 @@ class CashCounterViewModel(
             ArrayList<DenominationRowState>(currency.coins.size).also { list ->
                 for (spec in currency.coins) {
                     val qty = draft.counts[spec.id] ?: BigInteger.ZERO
+                    if (spec.id in hiddenIds && qty.signum() == 0) {
+                        hiddenCount++
+                        continue
+                    }
                     val row = buildOrReuseRow(spec, qty, useIndianGrouping)
                     if (qty.signum() > 0) {
                         if (!coinsOverflow && qty.bitLength() <= 45 && row.subtotal.bitLength() <= 55) {
@@ -141,9 +173,27 @@ class CashCounterViewModel(
 
         val grandTotal = notesTotal.add(coinsTotal)
         val totalPieces = notesPieces.add(coinsPieces)
+        val totalBundles = BankBundleFormatter.countTotalBundles(draft.counts)
+
+        val upiAmount = parsePositiveBigInt(draft.upiAmountText)
+        val cardAmount = parsePositiveBigInt(draft.cardAmountText)
+        val bankAmount = parsePositiveBigInt(draft.bankAmountText)
+        val digitalTotal = upiAmount.add(cardAmount).add(bankAmount)
+        val shiftGrandTotal = grandTotal.add(digitalTotal)
+
+        val effectiveShiftTag = if (
+            settings.autoDetectShift &&
+            !draft.shiftTagManuallySet &&
+            draft.shiftTag == ShiftTag.NONE &&
+            draft.editingRecordId == 0L
+        ) {
+            ShiftTag.detectForHour(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+        } else {
+            draft.shiftTag
+        }
 
         val expected = draft.expectedAmount
-        val variance = expected?.let { grandTotal.subtract(it) }
+        val variance = expected?.let { shiftGrandTotal.subtract(it) }
         val varianceStatus = when {
             variance == null -> TillVarianceStatus.NONE
             variance.signum() == 0 -> TillVarianceStatus.EXACT_MATCH
@@ -161,10 +211,22 @@ class CashCounterViewModel(
             settings = settings,
             noteRows = noteRows,
             coinRows = coinRows,
+            hiddenDenomCount = hiddenCount,
             flowType = draft.flowType,
-            shiftTag = draft.shiftTag,
+            shiftTag = effectiveShiftTag,
+            drawerName = draft.drawerName,
             partyName = draft.partyName,
             remark = draft.remark,
+            upiAmountText = draft.upiAmountText,
+            cardAmountText = draft.cardAmountText,
+            bankAmountText = draft.bankAmountText,
+            upiAmount = upiAmount,
+            cardAmount = cardAmount,
+            bankAmount = bankAmount,
+            digitalTotal = digitalTotal,
+            formattedDigitalTotal = CurrencyFormatter.formatWhole(digitalTotal, currency, useIndianGrouping),
+            shiftGrandTotal = shiftGrandTotal,
+            formattedShiftGrandTotal = CurrencyFormatter.formatWhole(shiftGrandTotal, currency, useIndianGrouping),
             expectedAmountText = draft.expectedAmountText,
             expectedAmount = expected,
             formattedExpectedAmount = expected?.let { CurrencyFormatter.formatWhole(it, currency, useIndianGrouping) }.orEmpty(),
@@ -184,7 +246,12 @@ class CashCounterViewModel(
             formattedGrandTotal = CurrencyFormatter.formatWhole(grandTotal, currency, useIndianGrouping),
             totalPieces = totalPieces,
             formattedTotalPieces = CurrencyFormatter.formatDigits(totalPieces, indianGrouping = useIndianGrouping),
+            totalBankBundles = totalBundles,
             amountInWords = NumberToWordsConverter.convert(grandTotal, currency, settings.wordsLanguage),
+            canUndo = undoRedo.first,
+            canRedo = undoRedo.second,
+            drawerTemplates = templates,
+            frequentParties = frequentParties,
         )
     }
         .flowOn(defaultDispatcher)
@@ -219,6 +286,7 @@ class CashCounterViewModel(
             countText = if (qty.signum() <= 0) "" else qty.toString(),
             subtotal = subtotal,
             formattedSubtotal = CurrencyFormatter.formatWhole(subtotal, Currencies.INR, useIndianGrouping),
+            bankBundleBadge = BankBundleFormatter.formatCompactBadge(qty, spec.isCoin),
         )
         rowCache[spec.id] = fresh
         return fresh
@@ -254,9 +322,39 @@ class CashCounterViewModel(
         }
     }
 
-    /**
-     * Unlimited arbitrary-precision quantity entry — accepts any number of digits with zero cap.
-     */
+    private fun pushUndoSnapshot(previous: Map<String, BigInteger>) {
+        if (undoStack.size >= MAX_UNDO_STEPS) {
+            undoStack.removeFirst()
+        }
+        undoStack.addLast(previous)
+        redoStack.clear()
+        undoRedoFlags.value = undoStack.isNotEmpty() to redoStack.isNotEmpty()
+    }
+
+    fun undo(): Boolean {
+        val prev = undoStack.removeLastOrNull() ?: return false
+        val currentCounts = draftFlow.value.counts
+        if (redoStack.size >= MAX_UNDO_STEPS) {
+            redoStack.removeFirst()
+        }
+        redoStack.addLast(currentCounts)
+        draftFlow.update { it.copy(counts = prev) }
+        undoRedoFlags.value = undoStack.isNotEmpty() to redoStack.isNotEmpty()
+        return true
+    }
+
+    fun redo(): Boolean {
+        val next = redoStack.removeLastOrNull() ?: return false
+        val currentCounts = draftFlow.value.counts
+        if (undoStack.size >= MAX_UNDO_STEPS) {
+            undoStack.removeFirst()
+        }
+        undoStack.addLast(currentCounts)
+        draftFlow.update { it.copy(counts = next) }
+        undoRedoFlags.value = undoStack.isNotEmpty() to redoStack.isNotEmpty()
+        return true
+    }
+
     fun setCount(denominationId: String, rawInput: String) {
         val cleaned = filterDigits(rawInput)
         val parsed = if (cleaned.isEmpty()) {
@@ -264,26 +362,33 @@ class CashCounterViewModel(
         } else {
             runCatching { BigInteger(cleaned) }.getOrDefault(BigInteger.ZERO)
         }
+        var pushed = false
         draftFlow.update { draft ->
             val current = draft.counts[denominationId] ?: BigInteger.ZERO
             if (current == parsed) return@update draft
+            if (!pushed) {
+                pushUndoSnapshot(draft.counts)
+                pushed = true
+            }
             val updated = HashMap<String, BigInteger>(draft.counts.size + 1).apply { putAll(draft.counts) }
             if (parsed.signum() <= 0) updated.remove(denominationId) else updated[denominationId] = parsed
             draft.copy(counts = updated)
         }
     }
 
-    /**
-     * Tactile +/- stepper with zero upper limit and clean floor at 0.
-     */
     fun stepCount(denominationId: String, delta: Int) {
         if (delta == 0) return
         val step = BigInteger.valueOf(delta.toLong())
+        var pushed = false
         draftFlow.update { draft ->
             val current = draft.counts[denominationId] ?: BigInteger.ZERO
             val rawNext = current.add(step)
             val next = if (rawNext.signum() < 0) BigInteger.ZERO else rawNext
             if (current == next) return@update draft
+            if (!pushed) {
+                pushUndoSnapshot(draft.counts)
+                pushed = true
+            }
             val updated = HashMap<String, BigInteger>(draft.counts.size + 1).apply { putAll(draft.counts) }
             if (next.signum() <= 0) updated.remove(denominationId) else updated[denominationId] = next
             draft.copy(counts = updated)
@@ -301,8 +406,13 @@ class CashCounterViewModel(
     }
 
     fun clearDenomination(denominationId: String) {
+        var pushed = false
         draftFlow.update { draft ->
             if (!draft.counts.containsKey(denominationId)) return@update draft
+            if (!pushed) {
+                pushUndoSnapshot(draft.counts)
+                pushed = true
+            }
             val updated = HashMap<String, BigInteger>(draft.counts.size).apply {
                 putAll(draft.counts)
                 remove(denominationId)
@@ -342,9 +452,15 @@ class CashCounterViewModel(
 
     fun setShiftTag(tag: ShiftTag) {
         draftFlow.update { draft ->
-            val next = if (draft.shiftTag == tag) ShiftTag.NONE else tag
-            draft.copy(shiftTag = next)
+            val currentEffective = uiState.value.shiftTag
+            val next = if (currentEffective == tag) ShiftTag.NONE else tag
+            draft.copy(shiftTag = next, shiftTagManuallySet = true)
         }
+    }
+
+    fun setDrawerName(name: String) {
+        val cleaned = name.take(36)
+        draftFlow.update { it.copy(drawerName = cleaned.ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME }) }
     }
 
     fun setPartyName(name: String) {
@@ -355,30 +471,138 @@ class CashCounterViewModel(
         draftFlow.update { it.copy(remark = remark.take(120)) }
     }
 
+    fun setUpiAmount(rawInput: String) {
+        draftFlow.update { it.copy(upiAmountText = filterDigits(rawInput).take(15)) }
+    }
+
+    fun setCardAmount(rawInput: String) {
+        draftFlow.update { it.copy(cardAmountText = filterDigits(rawInput).take(15)) }
+    }
+
+    fun setBankAmount(rawInput: String) {
+        draftFlow.update { it.copy(bankAmountText = filterDigits(rawInput).take(15)) }
+    }
+
+    fun clearDigitalSettlement() {
+        draftFlow.update { it.copy(upiAmountText = "", cardAmountText = "", bankAmountText = "") }
+    }
+
     fun clearAll() {
         val current = draftFlow.value
+        if (current.counts.isNotEmpty()) {
+            pushUndoSnapshot(current.counts)
+        }
         draftFlow.value = CashCounterDraft(
             counts = emptyMap(),
             flowType = current.flowType,
+            drawerName = current.drawerName,
             noteStepSize = current.noteStepSize,
             coinStepSize = current.coinStepSize,
         )
     }
 
     fun resetCountsOnly() {
-        draftFlow.update { current ->
-            current.copy(counts = emptyMap())
+        val current = draftFlow.value
+        if (current.counts.isNotEmpty()) {
+            pushUndoSnapshot(current.counts)
+        }
+        draftFlow.update { it.copy(counts = emptyMap()) }
+    }
+
+    fun loadFromNoteSplitter(newCounts: Map<String, BigInteger>) {
+        val clean = LinkedHashMap<String, BigInteger>()
+        for ((k, v) in newCounts) {
+            if (v.signum() > 0) clean[k] = v
+        }
+        val current = draftFlow.value
+        if (current.counts != clean) {
+            pushUndoSnapshot(current.counts)
+        }
+        draftFlow.update { it.copy(counts = clean) }
+    }
+
+    fun saveDrawerTemplate(name: String, drawerLabel: String, onResult: (Boolean) -> Unit = {}) {
+        val repo = drawerTemplateRepository
+        val cleanName = name.trim().take(48)
+        val state = uiState.value
+        if (repo == null || cleanName.isEmpty() || state.grandTotal.signum() <= 0) {
+            onResult(false)
+            return
+        }
+        val activeCounts = LinkedHashMap<String, BigInteger>()
+        for (row in state.noteRows) {
+            if (row.isActive) activeCounts[row.spec.id] = row.count
+        }
+        for (row in state.coinRows) {
+            if (row.isActive) activeCounts[row.spec.id] = row.count
+        }
+        val template = DrawerTemplate(
+            id = 0L,
+            name = cleanName,
+            drawerName = drawerLabel.trim().take(36).ifBlank { state.drawerName },
+            counts = activeCounts,
+            totalAmount = state.grandTotal,
+            totalPieces = state.totalPieces,
+            updatedAtMillis = System.currentTimeMillis(),
+        )
+        viewModelScope.launch(safeHandler) {
+            val saved = runSuspendCatching { repo.save(template) }.isSuccess
+            onResult(saved)
+        }
+    }
+
+    fun loadDrawerTemplate(template: DrawerTemplate) {
+        val current = draftFlow.value
+        if (current.counts != template.counts) {
+            pushUndoSnapshot(current.counts)
+        }
+        draftFlow.update {
+            it.copy(
+                counts = template.counts,
+                drawerName = template.drawerName.ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME },
+            )
+        }
+    }
+
+    /** Subtracts a saved opening float from current counts (floored at 0 per denomination) to isolate net sales. */
+    fun deductDrawerTemplate(template: DrawerTemplate) {
+        val current = draftFlow.value
+        pushUndoSnapshot(current.counts)
+        val updated = LinkedHashMap<String, BigInteger>()
+        for (spec in Currencies.INR.denominations) {
+            val curr = current.counts[spec.id] ?: BigInteger.ZERO
+            val sub = template.counts[spec.id] ?: BigInteger.ZERO
+            val net = curr.subtract(sub)
+            if (net.signum() > 0) {
+                updated[spec.id] = net
+            }
+        }
+        draftFlow.update { it.copy(counts = updated) }
+    }
+
+    fun deleteDrawerTemplate(id: Long) {
+        val repo = drawerTemplateRepository ?: return
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { repo.delete(id) }
         }
     }
 
     fun loadRecordForEdit(record: CashCountRecord) {
         val current = draftFlow.value
+        if (current.counts.isNotEmpty()) {
+            pushUndoSnapshot(current.counts)
+        }
         draftFlow.value = CashCounterDraft(
             counts = record.counts,
             flowType = record.flowType,
             shiftTag = ShiftTag.fromLabel(record.shiftTag),
+            shiftTagManuallySet = true,
+            drawerName = record.drawerName.ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME },
             partyName = record.partyName,
             remark = record.remark,
+            upiAmountText = if (record.upiAmount.signum() > 0) record.upiAmount.toString() else "",
+            cardAmountText = if (record.cardAmount.signum() > 0) record.cardAmount.toString() else "",
+            bankAmountText = if (record.bankAmount.signum() > 0) record.bankAmount.toString() else "",
             noteStepSize = current.noteStepSize,
             coinStepSize = current.coinStepSize,
             editingRecordId = record.id,
@@ -406,12 +630,20 @@ class CashCounterViewModel(
             partyName = state.partyName.trim(),
             remark = state.remark.trim(),
             timestamp = System.currentTimeMillis(),
+            upiAmount = state.upiAmount,
+            cardAmount = state.cardAmount,
+            bankAmount = state.bankAmount,
+            drawerName = state.drawerName.trim().ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME },
         )
     }
 
     fun buildFormattedSlip(): String {
         val state = uiState.value
-        return ReceiptFormatter.formatCashSlip(buildCurrentRecord(), state.settings.wordsLanguage)
+        return ReceiptFormatter.formatCashSlip(
+            record = buildCurrentRecord(),
+            wordsLanguage = state.settings.wordsLanguage,
+            shopName = state.settings.shopName,
+        )
     }
 
     fun saveCurrentCount(onSaved: () -> Unit) {
@@ -427,6 +659,11 @@ class CashCounterViewModel(
         }
     }
 
+    private fun parsePositiveBigInt(cleaned: String): BigInteger {
+        if (cleaned.isEmpty()) return BigInteger.ZERO
+        return runCatching { BigInteger(cleaned) }.getOrDefault(BigInteger.ZERO).coerceAtLeast(BigInteger.ZERO)
+    }
+
     private fun filterDigits(raw: String): String = buildString(raw.length) {
         for (ch in raw) {
             if (ch in '0'..'9') append(ch)
@@ -436,10 +673,20 @@ class CashCounterViewModel(
     class Factory(
         private val cashCountRepository: CashCountRepository,
         private val preferencesRepository: PreferencesRepository,
+        private val drawerTemplateRepository: DrawerTemplateRepository? = null,
         private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            CashCounterViewModel(cashCountRepository, preferencesRepository, defaultDispatcher) as T
+            CashCounterViewModel(
+                cashCountRepository = cashCountRepository,
+                preferencesRepository = preferencesRepository,
+                drawerTemplateRepository = drawerTemplateRepository,
+                defaultDispatcher = defaultDispatcher,
+            ) as T
+    }
+
+    companion object {
+        const val MAX_UNDO_STEPS = 20
     }
 }

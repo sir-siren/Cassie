@@ -12,6 +12,8 @@ import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.FlowPeriodSummary
 import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
+import com.cashcounter.ledger.domain.history.HistoryAnalyticsEngine
+import com.cashcounter.ledger.domain.history.HistoryAnalyticsSnapshot
 import com.cashcounter.ledger.domain.settings.repository.PreferencesRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +39,7 @@ import java.util.Calendar
 private data class PeriodMetrics(
     val summary: FlowPeriodSummary,
     val dailyFlowPoints: List<DailyFlowPoint>,
+    val analytics: HistoryAnalyticsSnapshot,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -61,18 +64,26 @@ class HistoryViewModel(
         cashCountRepository.observeRecent(limit).catch { emit(emptyList()) }
     }
 
-    /**
-     * Uses SQL `SUM`/`GROUP BY` for [SummaryWindow.TODAY] (zero row deserialization) and
-     * streams raw rows only for multi-day 7/30-day charts.
-     */
     private val periodMetricsFlow: Flow<PeriodMetrics> = filterFlow
-        .map { it.summaryWindow }
+        .map { it.summaryWindow to it.viewMode }
         .distinctUntilChanged()
-        .flatMapLatest { window ->
-            val sinceMillis = DateFormatter.startOfDaysAgo(window.daysBack)
-            if (window == SummaryWindow.TODAY) {
+        .flatMapLatest { (window, viewMode) ->
+            val nowMillis = System.currentTimeMillis()
+            val sinceMillis = windowStartMillis(window, nowMillis)
+            if (window == SummaryWindow.TODAY && viewMode == HistoryViewMode.LEDGER) {
                 cashCountRepository.observeFlowSummarySince(sinceMillis).map { summary ->
-                    PeriodMetrics(summary = summary, dailyFlowPoints = emptyList())
+                    PeriodMetrics(
+                        summary = summary,
+                        dailyFlowPoints = emptyList(),
+                        analytics = HistoryAnalyticsSnapshot(
+                            totalCashIn = summary.cashIn,
+                            totalCashOut = summary.cashOut,
+                            totalUpi = summary.upiTotal,
+                            totalCard = summary.cardTotal,
+                            totalBank = summary.bankTotal,
+                            slipCount = summary.slipCount,
+                        ),
+                    )
                 }
             } else {
                 cashCountRepository.observeSince(sinceMillis).map { records ->
@@ -80,14 +91,19 @@ class HistoryViewModel(
                     val points = buildDailyFlowPoints(
                         window = window,
                         records = records,
-                        nowMillis = System.currentTimeMillis(),
+                        nowMillis = nowMillis,
                     )
-                    PeriodMetrics(summary = summary, dailyFlowPoints = points)
+                    val analytics = HistoryAnalyticsEngine.analyze(
+                        records = records,
+                        groupByMonth = window == SummaryWindow.ALL_TIME,
+                        maxBuckets = if (window == SummaryWindow.ALL_TIME) 8 else 7,
+                    )
+                    PeriodMetrics(summary = summary, dailyFlowPoints = points, analytics = analytics)
                 }
             }
         }
         .flowOn(defaultDispatcher)
-        .catch { emit(PeriodMetrics(FlowPeriodSummary(), emptyList())) }
+        .catch { emit(PeriodMetrics(FlowPeriodSummary(), emptyList(), HistoryAnalyticsSnapshot())) }
 
     private val filterAndQueryFlow = combine(filterFlow, debouncedQueryFlow) { filter, query ->
         filter to query
@@ -106,22 +122,29 @@ class HistoryViewModel(
         val periodOut = periodMetrics.summary.cashOut
         val periodNet = periodMetrics.summary.net
         val periodSlips = periodMetrics.summary.slipCount
+        val periodDigital = periodMetrics.summary.digitalTotal
 
         val dayBounds = DateFormatter.computeDayBounds()
         val grouped = LinkedHashMap<String, ArrayList<HistoryItemDisplay>>(8)
         var selected: CashCountRecord? = null
+        var compareBase: CashCountRecord? = null
+        var compareTarget: CashCountRecord? = null
         val selectedId = filterState.selectedRecordId
+        val compareBaseId = filterState.compareBaseRecordId
+        val compareTargetId = filterState.compareTargetRecordId
         val flowFilter = filterState.flowFilter
 
         for (rec in records) {
-            if (selectedId != null && rec.id == selectedId) {
-                selected = rec
-            }
+            if (selectedId != null && rec.id == selectedId) selected = rec
+            if (compareBaseId != null && rec.id == compareBaseId) compareBase = rec
+            if (compareTargetId != null && rec.id == compareTargetId) compareTarget = rec
+
             if (flowFilter != null && rec.flowType != flowFilter) continue
             if (query.isNotEmpty()) {
                 val matchesQuery = rec.partyName.contains(query, ignoreCase = true) ||
                     rec.remark.contains(query, ignoreCase = true) ||
                     rec.shiftTag.contains(query, ignoreCase = true) ||
+                    rec.drawerName.contains(query, ignoreCase = true) ||
                     DateFormatter.formatDate(rec.timestamp).contains(query, ignoreCase = true)
                 if (!matchesQuery) continue
             }
@@ -131,7 +154,11 @@ class HistoryViewModel(
             val title = rec.partyName.ifBlank {
                 rec.remark.ifBlank { "Cash Tally ($piecesFormatted pcs)" }
             }
-            val subtitle = if (rec.partyName.isNotBlank() && rec.remark.isNotBlank()) rec.remark else null
+            val subtitle = when {
+                rec.partyName.isNotBlank() && rec.remark.isNotBlank() -> rec.remark
+                rec.hasDigitalSettlement -> "Digital +${CurrencyFormatter.formatWhole(rec.digitalTotal, currency, useIndianGrouping)}"
+                else -> null
+            }
             grouped.getOrPut(dayKey) { ArrayList(8) }.add(
                 HistoryItemDisplay(
                     record = rec,
@@ -152,6 +179,7 @@ class HistoryViewModel(
         HistoryUiState(
             currency = currency,
             wordsLanguage = settings.wordsLanguage,
+            shopName = settings.shopName,
             filterState = filterState,
             todayCashIn = periodIn,
             todayCashOut = periodOut,
@@ -160,9 +188,14 @@ class HistoryViewModel(
             todayCashInFormatted = CurrencyFormatter.formatWhole(periodIn, currency, useIndianGrouping),
             todayCashOutFormatted = CurrencyFormatter.formatWhole(periodOut, currency, useIndianGrouping),
             todayNetFormatted = CurrencyFormatter.formatWhole(periodNet, currency, useIndianGrouping),
+            periodDigitalFormatted = CurrencyFormatter.formatWhole(periodDigital, currency, useIndianGrouping),
+            hasPeriodDigital = periodDigital.signum() > 0,
             dailyFlowPoints = periodMetrics.dailyFlowPoints,
+            analytics = periodMetrics.analytics,
             dayGroups = dayGroups,
             selectedRecord = selected,
+            compareBaseRecord = compareBase,
+            compareTargetRecord = compareTarget,
             loadedCount = records.size,
             totalCount = totalCount,
         )
@@ -186,21 +219,58 @@ class HistoryViewModel(
         filterFlow.update { it.copy(summaryWindow = window) }
     }
 
+    fun setViewMode(mode: HistoryViewMode) {
+        filterFlow.update { it.copy(viewMode = mode) }
+    }
+
     fun loadMore() {
         pageLimitFlow.update { it + PAGE_SIZE }
     }
 
     fun selectRecord(id: Long?) {
-        filterFlow.update { it.copy(selectedRecordId = id) }
+        val current = filterFlow.value
+        if (current.compareBaseRecordId != null && id != null && id != current.compareBaseRecordId) {
+            filterFlow.update { it.copy(compareTargetRecordId = id, selectedRecordId = null) }
+        } else {
+            filterFlow.update { it.copy(selectedRecordId = id) }
+        }
+    }
+
+    fun startCompare(baseRecordId: Long) {
+        filterFlow.update {
+            it.copy(
+                selectedRecordId = null,
+                compareBaseRecordId = baseRecordId,
+                compareTargetRecordId = null,
+            )
+        }
+    }
+
+    fun clearCompare() {
+        filterFlow.update {
+            it.copy(compareBaseRecordId = null, compareTargetRecordId = null)
+        }
     }
 
     fun deleteRecord(id: Long) {
         viewModelScope.launch(safeHandler) {
             runSuspendCatching { cashCountRepository.delete(id) }
-            if (filterFlow.value.selectedRecordId == id) {
-                filterFlow.update { it.copy(selectedRecordId = null) }
+            filterFlow.update { state ->
+                state.copy(
+                    selectedRecordId = if (state.selectedRecordId == id) null else state.selectedRecordId,
+                    compareBaseRecordId = if (state.compareBaseRecordId == id) null else state.compareBaseRecordId,
+                    compareTargetRecordId = if (state.compareTargetRecordId == id) null else state.compareTargetRecordId,
+                )
             }
         }
+    }
+
+    suspend fun getPeriodRecordsForAuditPdf(): Pair<String, List<CashCountRecord>> {
+        val window = filterFlow.value.summaryWindow
+        val sinceMillis = windowStartMillis(window, System.currentTimeMillis())
+        val all = runSuspendCatching { cashCountRepository.getAllSnapshot() }.getOrDefault(emptyList())
+        val filtered = if (sinceMillis <= 0L) all else all.filter { it.timestamp >= sinceMillis }
+        return window.label to filtered
     }
 
     class Factory(
@@ -218,61 +288,45 @@ class HistoryViewModel(
         private const val SEARCH_DEBOUNCE_MS = 200L
         private const val MILLIS_PER_DAY = 86_400_000L
 
+        internal fun windowStartMillis(window: SummaryWindow, nowMillis: Long): Long = when (window) {
+            SummaryWindow.TODAY -> DateFormatter.startOfDaysAgo(0, nowMillis)
+            SummaryWindow.SEVEN_DAYS -> DateFormatter.startOfDaysAgo(6, nowMillis)
+            SummaryWindow.THIRTY_DAYS -> DateFormatter.startOfDaysAgo(29, nowMillis)
+            SummaryWindow.THIS_MONTH -> Calendar.getInstance().apply {
+                timeInMillis = nowMillis
+                set(Calendar.DAY_OF_MONTH, 1)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            SummaryWindow.ALL_TIME -> 0L
+        }
+
         private fun summarizeRecords(records: List<CashCountRecord>): FlowPeriodSummary {
-            var inLong = 0L
-            var outLong = 0L
-            var overflow = false
             var inBig = BigInteger.ZERO
             var outBig = BigInteger.ZERO
+            var upiBig = BigInteger.ZERO
+            var cardBig = BigInteger.ZERO
+            var bankBig = BigInteger.ZERO
 
             for (rec in records) {
-                val amt = rec.cashTotal
                 when (rec.flowType) {
-                    CashFlowType.CASH_IN -> {
-                        if (!overflow && amt.bitLength() <= 60) {
-                            val v = amt.toLong()
-                            if (v >= 0L && inLong <= Long.MAX_VALUE - v) {
-                                inLong += v
-                            } else {
-                                overflow = true
-                                inBig = BigInteger.valueOf(inLong).add(amt)
-                                outBig = BigInteger.valueOf(outLong)
-                            }
-                        } else {
-                            if (!overflow) {
-                                overflow = true
-                                inBig = BigInteger.valueOf(inLong)
-                                outBig = BigInteger.valueOf(outLong)
-                            }
-                            inBig = inBig.add(amt)
-                        }
-                    }
-                    CashFlowType.CASH_OUT -> {
-                        if (!overflow && amt.bitLength() <= 60) {
-                            val v = amt.toLong()
-                            if (v >= 0L && outLong <= Long.MAX_VALUE - v) {
-                                outLong += v
-                            } else {
-                                overflow = true
-                                inBig = BigInteger.valueOf(inLong)
-                                outBig = BigInteger.valueOf(outLong).add(amt)
-                            }
-                        } else {
-                            if (!overflow) {
-                                overflow = true
-                                inBig = BigInteger.valueOf(inLong)
-                                outBig = BigInteger.valueOf(outLong)
-                            }
-                            outBig = outBig.add(amt)
-                        }
-                    }
+                    CashFlowType.CASH_IN -> inBig = inBig.add(rec.cashTotal)
+                    CashFlowType.CASH_OUT -> outBig = outBig.add(rec.cashTotal)
                     CashFlowType.COUNT_ONLY -> Unit
                 }
+                upiBig = upiBig.add(rec.upiAmount)
+                cardBig = cardBig.add(rec.cardAmount)
+                bankBig = bankBig.add(rec.bankAmount)
             }
             return FlowPeriodSummary(
-                cashIn = if (overflow) inBig else BigInteger.valueOf(inLong),
-                cashOut = if (overflow) outBig else BigInteger.valueOf(outLong),
+                cashIn = inBig,
+                cashOut = outBig,
                 slipCount = records.size,
+                upiTotal = upiBig,
+                cardTotal = cardBig,
+                bankTotal = bankBig,
             )
         }
 
@@ -282,70 +336,34 @@ class HistoryViewModel(
             nowMillis: Long,
         ): List<DailyFlowPoint> {
             if (window == SummaryWindow.TODAY) return emptyList()
-
-            val bucketCount: Int
-            val daysPerBucket: Int
-            val isWeekdayLabel: Boolean
-            when (window) {
-                SummaryWindow.SEVEN_DAYS -> {
-                    bucketCount = 7
-                    daysPerBucket = 1
-                    isWeekdayLabel = true
+            if (window == SummaryWindow.THIS_MONTH || window == SummaryWindow.ALL_TIME) {
+                val snapshot = HistoryAnalyticsEngine.analyze(
+                    records = records,
+                    groupByMonth = window == SummaryWindow.ALL_TIME,
+                    maxBuckets = 6,
+                )
+                return snapshot.trendBuckets.map { b ->
+                    DailyFlowPoint(label = b.label, cashIn = b.cashIn, cashOut = b.cashOut)
                 }
-                SummaryWindow.THIRTY_DAYS -> {
-                    bucketCount = 6
-                    daysPerBucket = 5
-                    isWeekdayLabel = false
-                }
-                SummaryWindow.TODAY -> return emptyList()
             }
+
+            val bucketCount = if (window == SummaryWindow.SEVEN_DAYS) 7 else 6
+            val daysPerBucket = if (window == SummaryWindow.SEVEN_DAYS) 1 else 5
+            val isWeekdayLabel = window == SummaryWindow.SEVEN_DAYS
 
             val windowStart = DateFormatter.startOfDaysAgo(window.daysBack, nowMillis)
             val bucketSpanMillis = daysPerBucket * MILLIS_PER_DAY
-            val inLongs = LongArray(bucketCount)
-            val outLongs = LongArray(bucketCount)
-            var inBigs: Array<BigInteger>? = null
-            var outBigs: Array<BigInteger>? = null
+            val inBuckets = Array(bucketCount) { BigInteger.ZERO }
+            val outBuckets = Array(bucketCount) { BigInteger.ZERO }
 
             for (rec in records) {
                 if (rec.timestamp < windowStart) continue
                 val idx = ((rec.timestamp - windowStart) / bucketSpanMillis)
                     .toInt()
                     .coerceIn(0, bucketCount - 1)
-                val amt = rec.cashTotal
                 when (rec.flowType) {
-                    CashFlowType.CASH_IN -> {
-                        val existingBig = inBigs
-                        if (existingBig == null && amt.bitLength() <= 60) {
-                            val v = amt.toLong()
-                            if (v >= 0L && inLongs[idx] <= Long.MAX_VALUE - v) {
-                                inLongs[idx] += v
-                            } else {
-                                val promoted = Array(bucketCount) { i -> BigInteger.valueOf(inLongs[i]) }
-                                promoted[idx] = promoted[idx].add(amt)
-                                inBigs = promoted
-                            }
-                        } else {
-                            val promoted = existingBig ?: Array(bucketCount) { i -> BigInteger.valueOf(inLongs[i]) }.also { inBigs = it }
-                            promoted[idx] = promoted[idx].add(amt)
-                        }
-                    }
-                    CashFlowType.CASH_OUT -> {
-                        val existingBig = outBigs
-                        if (existingBig == null && amt.bitLength() <= 60) {
-                            val v = amt.toLong()
-                            if (v >= 0L && outLongs[idx] <= Long.MAX_VALUE - v) {
-                                outLongs[idx] += v
-                            } else {
-                                val promoted = Array(bucketCount) { i -> BigInteger.valueOf(outLongs[i]) }
-                                promoted[idx] = promoted[idx].add(amt)
-                                outBigs = promoted
-                            }
-                        } else {
-                            val promoted = existingBig ?: Array(bucketCount) { i -> BigInteger.valueOf(outLongs[i]) }.also { outBigs = it }
-                            promoted[idx] = promoted[idx].add(amt)
-                        }
-                    }
+                    CashFlowType.CASH_IN -> inBuckets[idx] = inBuckets[idx].add(rec.cashTotal)
+                    CashFlowType.CASH_OUT -> outBuckets[idx] = outBuckets[idx].add(rec.cashTotal)
                     CashFlowType.COUNT_ONLY -> Unit
                 }
             }
@@ -363,8 +381,8 @@ class HistoryViewModel(
                 result.add(
                     DailyFlowPoint(
                         label = label,
-                        cashIn = inBigs?.get(idx) ?: BigInteger.valueOf(inLongs[idx]),
-                        cashOut = outBigs?.get(idx) ?: BigInteger.valueOf(outLongs[idx]),
+                        cashIn = inBuckets[idx],
+                        cashOut = outBuckets[idx],
                     ),
                 )
             }

@@ -32,6 +32,7 @@ object CaisseCrashShield {
     private var installed = false
 
     fun install(context: Context) {
+        if (Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) return
         if (installed) return
         synchronized(this) {
             if (installed) return

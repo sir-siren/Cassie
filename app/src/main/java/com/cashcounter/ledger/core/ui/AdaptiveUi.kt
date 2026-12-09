@@ -407,48 +407,22 @@ fun denominationAccentColor(value: Long, isCoin: Boolean): Color {
 }
 
 object ShareUtils {
-    private const val AUTO_CLEAR_CLIPBOARD_DELAY_MS = 45_000L
-    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
-    private var pendingClearRunnable: Runnable? = null
-
     fun copyToClipboard(
         context: Context,
         label: String,
         text: String,
         toastMessage: String,
-        autoClearClipboard: Boolean = false,
     ) {
         val appContext = context.applicationContext ?: context
         val copied = runCatching {
             val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 ?: return@runCatching false
             clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
-            if (autoClearClipboard) {
-                pendingClearRunnable?.let { mainHandler.removeCallbacks(it) }
-                val clearTask = Runnable {
-                    runCatching {
-                        val current = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
-                        if (current == text) {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                                clipboard.clearPrimaryClip()
-                            } else {
-                                clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
-                            }
-                        }
-                    }
-                }
-                pendingClearRunnable = clearTask
-                mainHandler.postDelayed(clearTask, AUTO_CLEAR_CLIPBOARD_DELAY_MS)
-            }
             true
         }.getOrDefault(false)
         SafePlatformActions.safeToast(
             context = context,
-            message = if (copied) {
-                if (autoClearClipboard) "$toastMessage (clears in 45s)" else toastMessage
-            } else {
-                "Could not copy to clipboard"
-            },
+            message = if (copied) toastMessage else "Could not copy to clipboard",
         )
     }
 

@@ -7,15 +7,18 @@ import com.cashcounter.ledger.core.datastore.PreferencesStore
 import com.cashcounter.ledger.core.security.CryptoVault
 import com.cashcounter.ledger.data.calculator.RoomCalculatorHistoryRepository
 import com.cashcounter.ledger.data.counter.RoomCashCountRepository
+import com.cashcounter.ledger.data.counter.RoomDrawerTemplateRepository
 import com.cashcounter.ledger.data.settings.DataStorePreferencesRepository
 import com.cashcounter.ledger.data.settings.RoomBackupRestoreExecutor
 import com.cashcounter.ledger.data.update.GitHubAppUpdateRepository
 import com.cashcounter.ledger.domain.calculator.repository.CalculatorHistoryRepository
 import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
+import com.cashcounter.ledger.domain.counter.repository.DrawerTemplateRepository
 import com.cashcounter.ledger.domain.settings.backup.BackupRestoreExecutor
 import com.cashcounter.ledger.domain.settings.repository.PreferencesRepository
 import com.cashcounter.ledger.domain.update.repository.AppUpdateRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
@@ -29,12 +32,16 @@ class AppContainer(context: Context) {
     @Volatile
     private var cryptoVaultInitialized = false
 
+    @Volatile
+    private var databaseInitialized = false
+
     val cryptoVault: CryptoVault by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         cryptoVaultInitialized = true
         CryptoVault(appContext)
     }
 
     val database: AppDatabase by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        databaseInitialized = true
         AppDatabase.getInstance(appContext, cryptoVault)
     }
 
@@ -44,6 +51,10 @@ class AppContainer(context: Context) {
 
     val cashCountRepository: CashCountRepository by lazy(LazyThreadSafetyMode.NONE) {
         RoomCashCountRepository(ioDispatcher = Dispatchers.IO) { database }
+    }
+
+    val drawerTemplateRepository: DrawerTemplateRepository by lazy(LazyThreadSafetyMode.NONE) {
+        RoomDrawerTemplateRepository(ioDispatcher = Dispatchers.IO) { database }
     }
 
     val calculatorHistoryRepository: CalculatorHistoryRepository by lazy(LazyThreadSafetyMode.NONE) {
@@ -62,6 +73,11 @@ class AppContainer(context: Context) {
         GitHubAppUpdateRepository(context = appContext, ioDispatcher = Dispatchers.IO)
     }
 
+    /** Pre-warms DataStore asynchronously at process start without blocking the main thread. */
+    suspend fun prewarmPreferences() = withContext(Dispatchers.IO) {
+        runSuspendCatching { preferencesRepository.settings.first() }
+    }
+
     suspend fun warmUpInBackground() = withContext(Dispatchers.IO) {
         runCatching { database.openHelper.readableDatabase }
     }
@@ -70,10 +86,14 @@ class AppContainer(context: Context) {
         if (cryptoVaultInitialized) {
             runCatching { cryptoVault.clearCachedKey() }
         }
+        if (databaseInitialized) {
+            runCatching { AppDatabase.shrinkMemory(database) }
+        }
     }
 
     suspend fun wipeAllEncryptedData() = withContext(Dispatchers.IO) {
         runSuspendCatching { cashCountRepository.clearAll() }
+        runSuspendCatching { drawerTemplateRepository.clearAll() }
         runSuspendCatching { calculatorHistoryRepository.clearAll() }
         runSuspendCatching { preferencesRepository.clearDraft() }
     }

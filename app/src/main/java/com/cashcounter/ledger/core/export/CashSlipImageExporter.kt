@@ -36,6 +36,7 @@ object CashSlipImageExporter {
     fun renderBitmap(
         record: CashCountRecord,
         wordsLanguage: WordsLanguage,
+        shopName: String = "",
     ): Bitmap {
         val useIndianGrouping = wordsLanguage.usesIndianGrouping
         val currency = Currencies.INR
@@ -58,9 +59,10 @@ object CashSlipImageExporter {
         val rowHeight = 64f
         val tableHeight = 64f + (activeRows.size.coerceAtLeast(1) * rowHeight)
         val metaHeight = if (hasMeta) 92f else 0f
-        val totalHeight = (OUTER_PAD * 2f + 220f + metaHeight + tableHeight + 210f + 90f)
+        val digitalHeight = if (record.hasDigitalSettlement) 86f else 0f
+        val totalHeight = (OUTER_PAD * 2f + 220f + metaHeight + tableHeight + 210f + digitalHeight + 90f)
             .toInt()
-            .coerceIn(720, 3200)
+            .coerceIn(720, 3400)
 
         val bitmap = createBitmap(CARD_WIDTH, totalHeight)
         val canvas = Canvas(bitmap)
@@ -152,7 +154,8 @@ object CashSlipImageExporter {
         var y = OUTER_PAD + INNER_PAD
 
         // Header
-        canvas.drawText("Caisse Cash Slip", left, y + 42f, brandPaint)
+        val headerText = if (shopName.isNotBlank()) shopName.trim().take(24) else "Caisse Cash Slip"
+        canvas.drawText(headerText, left, y + 42f, brandPaint)
         canvas.drawText(record.flowType.label.uppercase(), right, y + 38f, badgePaint)
         y += 62f
         val dateStamp = DateFormatter.formatDateTime(record.timestamp)
@@ -162,6 +165,9 @@ object CashSlipImageExporter {
 
         if (hasMeta) {
             val metaLine = buildList {
+                if (record.drawerName.isNotBlank() && record.drawerName != CashCountRecord.DEFAULT_DRAWER_NAME) {
+                    add(record.drawerName)
+                }
                 if (record.shiftTag.isNotBlank()) add(record.shiftTag)
                 if (record.partyName.isNotBlank()) add("Party: ${record.partyName}")
             }.joinToString("  •  ")
@@ -184,6 +190,22 @@ object CashSlipImageExporter {
         canvas.drawText(CurrencyFormatter.formatWhole(record.grandTotal, currency, useIndianGrouping), left + 28f, y + 110f, heroTotalPaint)
         canvas.drawText(words.take(68), left + 28f, y + 152f, mutedPaint)
         y += 200f
+
+        if (record.hasDigitalSettlement) {
+            val digitalParts = buildList {
+                if (record.upiAmount.signum() > 0) add("UPI ${CurrencyFormatter.formatWhole(record.upiAmount, currency, useIndianGrouping)}")
+                if (record.cardAmount.signum() > 0) add("Card ${CurrencyFormatter.formatWhole(record.cardAmount, currency, useIndianGrouping)}")
+                if (record.bankAmount.signum() > 0) add("Bank ${CurrencyFormatter.formatWhole(record.bankAmount, currency, useIndianGrouping)}")
+            }.joinToString("  •  ")
+            canvas.drawText("Digital: ${digitalParts.take(62)}", left + 12f, y + 24f, mutedPaint)
+            canvas.drawText(
+                "Shift Total: ${CurrencyFormatter.formatWhole(record.shiftGrandTotal, currency, useIndianGrouping)}",
+                left + 12f,
+                y + 62f,
+                bodyBoldPaint,
+            )
+            y += digitalHeight
+        }
 
         // Denomination table
         val tableHeaderRect = RectF(left, y, right, y + 54f)
@@ -219,6 +241,7 @@ object CashSlipImageExporter {
         context: Context,
         record: CashCountRecord,
         wordsLanguage: WordsLanguage,
+        shopName: String = "",
     ): Boolean {
         var bitmap: Bitmap? = null
         return try {
@@ -227,7 +250,7 @@ object CashSlipImageExporter {
             val canonicalDir = exportsDir.canonicalPath + File.separator
             if (!targetFile.canonicalPath.startsWith(canonicalDir)) return false
 
-            bitmap = renderBitmap(record, wordsLanguage)
+            bitmap = renderBitmap(record, wordsLanguage, shopName)
             FileOutputStream(targetFile).use { out ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
                 out.flush()
@@ -236,7 +259,7 @@ object CashSlipImageExporter {
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "image/png"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "Caisse Cash Slip")
+                putExtra(Intent.EXTRA_SUBJECT, if (shopName.isNotBlank()) "${shopName.trim()} Cash Slip" else "Caisse Cash Slip")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             val chooser = Intent.createChooser(shareIntent, "Share Cash Slip Image").apply {

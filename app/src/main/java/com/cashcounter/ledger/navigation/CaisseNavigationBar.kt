@@ -1,8 +1,8 @@
 package com.cashcounter.ledger.navigation
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,31 +21,34 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 
 /**
- * Ergonomic 56dp icon-only bottom navigation bar sitting cleanly above system navigation insets
- * with crisp high-contrast separation, Material 3 Expressive spring scale/corner-morph physics,
- * pointer hover feedback for desktop/tablet trackpads, and zero grey touch ripple wash.
+ * Full-width flat 72dp capsule-pill labeled bottom navigation bar for Light & AMOLED Dark themes.
+ * Uses a 64x32dp CircleShape active capsule, 24dp filled/outlined icons, crisp 12sp labels,
+ * pointer hover feedback for tablets/ChromeOS, and zero grey touch ripple wash.
  */
 @Composable
 fun CaisseNavigationBar(
@@ -57,7 +61,7 @@ fun CaisseNavigationBar(
     val motion = ExpressiveTheme.motion
 
     Surface(
-        color = cs.surfaceContainerLowest,
+        color = palette.navBarBg,
         contentColor = cs.onSurface,
         tonalElevation = 0.dp,
         modifier = modifier
@@ -67,14 +71,14 @@ fun CaisseNavigationBar(
         Column(modifier = Modifier.fillMaxWidth()) {
             HorizontalDivider(
                 thickness = 1.dp,
-                color = palette.border,
+                color = palette.navBarDivider,
             )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .height(56.dp)
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                    .height(72.dp)
+                    .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
@@ -84,55 +88,41 @@ fun CaisseNavigationBar(
                     val isPressed by interactionSource.collectIsPressedAsState()
                     val isHovered by interactionSource.collectIsHoveredAsState()
 
-                    val indicatorBg by animateColorAsState(
+                    val pillBg by animateColorAsState(
                         targetValue = when {
-                            isSelected -> cs.primaryContainer
+                            isSelected -> palette.navPillBg
                             isHovered -> cs.surfaceContainerHigh
                             else -> Color.Transparent
                         },
                         animationSpec = motion.fastEffectsSpec(),
-                        label = "nav_indicator_${dest.name}",
-                    )
-                    val indicatorBorder by animateColorAsState(
-                        targetValue = when {
-                            isSelected -> if (palette.isDark) cs.primary.copy(alpha = 0.45f) else palette.strongBorder.copy(alpha = 0.55f)
-                            isHovered -> palette.border
-                            else -> Color.Transparent
-                        },
-                        animationSpec = motion.fastEffectsSpec(),
-                        label = "nav_border_${dest.name}",
+                        label = "nav_pill_bg_${dest.name}",
                     )
                     val iconTint by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            if (palette.isDark) cs.primary else cs.onPrimaryContainer
-                        } else {
-                            cs.onSurfaceVariant
-                        },
+                        targetValue = if (isSelected) palette.navActiveIcon else palette.navInactiveIcon,
                         animationSpec = motion.fastEffectsSpec(),
                         label = "nav_icon_${dest.name}",
                     )
-                    val pressScaleState = animateFloatAsState(
+                    val labelColor by animateColorAsState(
+                        targetValue = if (isSelected) palette.navLabelActive else palette.navLabelInactive,
+                        animationSpec = motion.fastEffectsSpec(),
+                        label = "nav_label_${dest.name}",
+                    )
+                    val pressScale by animateFloatAsState(
                         targetValue = when {
-                            isPressed -> 0.88f
-                            isSelected -> 1.04f
-                            isHovered -> 1.02f
+                            isPressed -> 0.92f
+                            isHovered -> 1.03f
                             else -> 1f
                         },
                         animationSpec = motion.fastSpatialSpec(),
                         label = "nav_scale_${dest.name}",
                     )
-                    val pillScaleXState = animateFloatAsState(
+                    val pillScaleX by animateFloatAsState(
                         targetValue = if (isSelected || isHovered) 1f else 0.72f,
                         animationSpec = motion.fastSpatialSpec(),
                         label = "nav_pill_scale_${dest.name}",
                     )
-                    val pillRadius by animateDpAsState(
-                        targetValue = if (isPressed) 4.dp else 8.dp,
-                        animationSpec = motion.fastSpatialSpec(),
-                        label = "nav_pill_radius_${dest.name}",
-                    )
 
-                    Box(
+                    Column(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -145,44 +135,44 @@ fun CaisseNavigationBar(
                                 onClick = { onSelect(dest) },
                             )
                             .testTag(dest.testTag),
-                        contentAlignment = Alignment.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                     ) {
                         Box(
-                            modifier = Modifier
-                                .size(width = 56.dp, height = 36.dp)
-                                .graphicsLayer {
-                                    val s = pressScaleState.value
-                                    scaleX = s * pillScaleXState.value
-                                    scaleY = s
-                                }
-                                .drawWithCache {
-                                    val pillCorner = CornerRadius(pillRadius.toPx(), pillRadius.toPx())
-                                    val strokeWidth = 1.dp.toPx()
-                                    onDrawBehind {
-                                        if (indicatorBg.alpha > 0f) {
-                                            drawRoundRect(color = indicatorBg, cornerRadius = pillCorner)
-                                        }
-                                        if (indicatorBorder.alpha > 0f) {
-                                            drawRoundRect(
-                                                color = indicatorBorder,
-                                                cornerRadius = pillCorner,
-                                                style = Stroke(width = strokeWidth),
-                                            )
-                                        }
+                            modifier = Modifier.size(width = 64.dp, height = 32.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 64.dp, height = 32.dp)
+                                    .graphicsLayer {
+                                        scaleX = pressScale * pillScaleX
+                                        scaleY = pressScale
                                     }
-                                },
-                        )
-                        Icon(
-                            imageVector = if (isSelected) dest.selectedIcon else dest.unselectedIcon,
-                            contentDescription = dest.label,
-                            tint = iconTint,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .graphicsLayer {
-                                    val s = pressScaleState.value
-                                    scaleX = s
-                                    scaleY = s
-                                },
+                                    .clip(CircleShape)
+                                    .background(pillBg),
+                            )
+                            Icon(
+                                imageVector = if (isSelected) dest.selectedIcon else dest.unselectedIcon,
+                                contentDescription = dest.label,
+                                tint = iconTint,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .graphicsLayer {
+                                        scaleX = pressScale
+                                        scaleY = pressScale
+                                    },
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = dest.label,
+                            color = labelColor,
+                            fontSize = 12.sp,
+                            lineHeight = 14.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

@@ -157,6 +157,7 @@ class AtomicRestoreAndSafeExportTest {
             override suspend fun insertAtomically(
                 cashSlips: List<CashCountRecord>,
                 calculations: List<CalculationRecord>,
+                drawerTemplates: List<com.cashcounter.ledger.core.model.DrawerTemplate>,
             ) {
                 throw IOException("Simulated disk full during Room transaction")
             }

@@ -71,8 +71,10 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         runCatching { enableEdgeToEdge() }
         setContent {
+            // Read lightweight StartupSnapshotCache synchronously for zero-blank-frame cold start
+            val cachedSnapshot = remember { appContainer.preferencesRepository.readCachedSnapshot() }
             val loadedSettings by appContainer.preferencesRepository.settings
-                .collectAsStateWithLifecycle(initialValue = null as UserSettings?)
+                .collectAsStateWithLifecycle(initialValue = cachedSnapshot)
 
             ReportDrawnWhen { loadedSettings != null }
 
@@ -84,8 +86,6 @@ class MainActivity : FragmentActivity() {
             }
 
             var isUnlocked by rememberSaveable { mutableStateOf(false) }
-            // Suppresses one ON_STOP lock transition when Caisse opens an internal SAF picker or Share Sheet
-            // so pending export/backup/restore launchers are never unmounted mid-flight.
             val suppressNextStopLock = remember { mutableStateOf(false) }
             val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -96,7 +96,6 @@ class MainActivity : FragmentActivity() {
                 mutableStateOf(runCatching { powerManager?.isPowerSaveMode == true }.getOrDefault(false))
             }
 
-            // Lifecycle-scoped Battery Saver observer (zero background wakeups or manifest receivers).
             DisposableEffect(lifecycleOwner, powerManager) {
                 val receiver = object : BroadcastReceiver() {
                     override fun onReceive(context: Context?, intent: Intent?) {
@@ -142,7 +141,6 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            // Lock + Android 18 cgroup v2 memory trim discipline whenever backgrounded.
             DisposableEffect(lifecycleOwner, effectiveSettings.appLockEnabled) {
                 if (!effectiveSettings.appLockEnabled) {
                     isUnlocked = true
@@ -237,10 +235,10 @@ class MainActivity : FragmentActivity() {
             CompositionLocalProvider(LocalExternalPickerGuard provides markExternalPickerLaunch) {
                 CashLedgerTheme(
                     themeMode = effectiveSettings.themeMode,
+                    accentColor = effectiveSettings.accentColor,
+                    compactDensity = effectiveSettings.compactDensity,
                     hapticsEnabled = effectiveSettings.hapticsEnabled,
-                    hapticIntensity = effectiveSettings.hapticIntensity,
                     powerSaveMode = isPowerSaveMode,
-                    autoClearClipboard = effectiveSettings.autoClearClipboard,
                 ) {
                     val resolved = loadedSettings
                     if (resolved == null) {

@@ -1,9 +1,11 @@
 package com.cashcounter.ledger.feature.counter
 
 import androidx.compose.runtime.Immutable
+import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.DenominationSpec
+import com.cashcounter.ledger.core.model.DrawerTemplate
 import com.cashcounter.ledger.core.model.ShiftTag
 import com.cashcounter.ledger.core.model.TillVarianceStatus
 import com.cashcounter.ledger.core.model.UserSettings
@@ -16,6 +18,7 @@ data class DenominationRowState(
     val countText: String,
     val subtotal: BigInteger,
     val formattedSubtotal: String,
+    val bankBundleBadge: String? = null,
 ) {
     val isActive: Boolean get() = count.signum() > 0
 }
@@ -25,8 +28,13 @@ data class CashCounterDraft(
     val counts: Map<String, BigInteger> = emptyMap(),
     val flowType: CashFlowType = CashFlowType.CASH_IN,
     val shiftTag: ShiftTag = ShiftTag.NONE,
+    val shiftTagManuallySet: Boolean = false,
+    val drawerName: String = CashCountRecord.DEFAULT_DRAWER_NAME,
     val partyName: String = "",
     val remark: String = "",
+    val upiAmountText: String = "",
+    val cardAmountText: String = "",
+    val bankAmountText: String = "",
     val expectedAmountText: String = "",
     val expectedAmount: BigInteger? = null,
     val noteStepSize: Int = 1,
@@ -39,10 +47,22 @@ data class CashCounterUiState(
     val settings: UserSettings = UserSettings(),
     val noteRows: List<DenominationRowState> = defaultNoteRows(),
     val coinRows: List<DenominationRowState> = defaultCoinRows(),
+    val hiddenDenomCount: Int = 0,
     val flowType: CashFlowType = CashFlowType.CASH_IN,
     val shiftTag: ShiftTag = ShiftTag.NONE,
+    val drawerName: String = CashCountRecord.DEFAULT_DRAWER_NAME,
     val partyName: String = "",
     val remark: String = "",
+    val upiAmountText: String = "",
+    val cardAmountText: String = "",
+    val bankAmountText: String = "",
+    val upiAmount: BigInteger = BigInteger.ZERO,
+    val cardAmount: BigInteger = BigInteger.ZERO,
+    val bankAmount: BigInteger = BigInteger.ZERO,
+    val digitalTotal: BigInteger = BigInteger.ZERO,
+    val formattedDigitalTotal: String = "₹0",
+    val shiftGrandTotal: BigInteger = BigInteger.ZERO,
+    val formattedShiftGrandTotal: String = "₹0",
     val expectedAmountText: String = "",
     val expectedAmount: BigInteger? = null,
     val formattedExpectedAmount: String = "",
@@ -62,10 +82,16 @@ data class CashCounterUiState(
     val formattedGrandTotal: String = "₹0",
     val totalPieces: BigInteger = BigInteger.ZERO,
     val formattedTotalPieces: String = "0",
+    val totalBankBundles: BigInteger = BigInteger.ZERO,
     val amountInWords: String = "Zero Rupees",
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
+    val drawerTemplates: List<DrawerTemplate> = emptyList(),
+    val frequentParties: List<String> = emptyList(),
 ) {
     val rows: List<DenominationRowState> get() = noteRows + coinRows
-    val hasData: Boolean get() = grandTotal.signum() != 0 || totalPieces.signum() > 0
+    val hasDigitalSettlement: Boolean get() = digitalTotal.signum() > 0
+    val hasData: Boolean get() = grandTotal.signum() != 0 || totalPieces.signum() > 0 || digitalTotal.signum() > 0
 
     companion object {
         val BUNDLE_STEP_OPTIONS: List<Int> = listOf(1, 10, 50, 100)
@@ -82,6 +108,7 @@ data class CashCounterUiState(
             countText = "",
             subtotal = BigInteger.ZERO,
             formattedSubtotal = "₹0",
+            bankBundleBadge = null,
         )
     }
 }

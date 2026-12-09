@@ -24,4 +24,8 @@ data class CashCountEntity(
     val partyName: String,
     val remark: String,
     val timestamp: Long,
+    @ColumnInfo(defaultValue = "0") val upiAmount: String = "0",
+    @ColumnInfo(defaultValue = "0") val cardAmount: String = "0",
+    @ColumnInfo(defaultValue = "0") val bankAmount: String = "0",
+    @ColumnInfo(defaultValue = "Main Counter") val drawerName: String = "Main Counter",
 )

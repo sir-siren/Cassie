@@ -139,12 +139,12 @@ class CaisseUiAndE2eTest {
     fun counterUnlimitedInputSeparateNotesAndCoinsContainersAndStandardNavbar() {
         mountApp(UserSettings(themeMode = "LIGHT", onboardingCompleted = true))
 
-        // Standard docked icon-only bottom navbar (not floating) and Caisse brand header
+        // v3.0.0 Capsule-Pill Labeled Bottom Navigation Bar (not floating) and Caisse brand header
         composeRule.onNodeWithTag("bottom_navbar").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("floating_bottom_navbar").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("nav_calculator").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Calculator").assertIsDisplayed()
-        assertEquals(0, composeRule.onAllNodesWithText("Calculator").fetchSemanticsNodes().size)
+        composeRule.onNodeWithText("Calculator").assertIsDisplayed()
         composeRule.onNodeWithText("Caisse").assertIsDisplayed()
         composeRule.onNodeWithTag("counter_notes_container").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("currency_status_badge").fetchSemanticsNodes().size)
@@ -314,9 +314,9 @@ class CaisseUiAndE2eTest {
 
         composeRule.onNodeWithTag("settings_list").performScrollToKey("settings_privacy")
         composeRule.onNodeWithTag("settings_export_button_group").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_export_cash_pdf_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_export_csv_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_export_pdf_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_export_cash_pdf_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_export_csv_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_export_pdf_button").performScrollTo().assertIsDisplayed()
         assertNoTechnicalStorageJargonDisplayed()
 
         // Return to Counter -> verify Tamil words render in Light Theme
@@ -377,9 +377,11 @@ class CaisseUiAndE2eTest {
             .assertIsDisplayed()
             .assertTextContains("Shortage", substring = true)
 
-        // 5. Scroll to Register Entry, select Morning Shift tag, verify Slip PDF button, and Save
+        // 5. Scroll to Register Entry, ensure Morning Shift tag is active, verify Slip PDF button, and Save
         composeRule.onNodeWithTag("counter_denomination_list").performScrollToKey("counter_footer")
-        composeRule.onNodeWithTag("shift_tag_morning").performScrollTo().performClick()
+        if (counterVm.uiState.value.shiftTag != ShiftTag.MORNING) {
+            composeRule.onNodeWithTag("shift_tag_morning").performScrollTo().performClick()
+        }
         waitForCondition { counterVm.uiState.value.shiftTag == ShiftTag.MORNING }
         composeRule.onNodeWithTag("counter_export_pdf_button").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("counter_party_input").performTextInput("Desk A")
@@ -420,7 +422,7 @@ class CaisseUiAndE2eTest {
     }
 
     @Test
-    fun coinsStepSelectorHapticsCalibratorAndAutoClearClipboardUiTest() {
+    fun coinsStepSelectorAndV3SettingsControlsUiTest() {
         mountApp(UserSettings(themeMode = "DARK", onboardingCompleted = true))
 
         // Scroll to Coins section, tap +10 coin step preset, and increment ₹20 Coin
@@ -433,24 +435,26 @@ class CaisseUiAndE2eTest {
         waitForCondition { counterVm.uiState.value.coinsTotal == BigInteger.valueOf(200L) }
         assertEquals(BigInteger.ZERO, counterVm.uiState.value.notesTotal)
 
-        // Open Settings -> verify Haptics Calibrator (Light/Medium/Strong + Test Wave button)
+        // Open Settings -> verify What's New, Accent Color, Row Density, GST Rate & Keep Awake
         composeRule.onNodeWithTag("nav_settings").performClick()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("settings_list").performScrollToKey("settings_currency")
-        composeRule.onNodeWithTag("settings_haptics_calibrator").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_haptic_intensity_strong").performScrollTo().performClick()
-        waitForCondition {
-            settingsVm.uiState.value.settings.hapticIntensity == com.cashcounter.ledger.core.model.HapticIntensity.STRONG
-        }
-        composeRule.onNodeWithTag("settings_haptics_test_button").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("settings_whats_new_button").assertIsDisplayed()
 
-        // Scroll to Security -> verify Auto-Clear Clipboard (45s) toggle works
-        composeRule.onNodeWithTag("settings_list").performScrollToKey("settings_privacy")
-        assertFalse(settingsVm.uiState.value.settings.autoClearClipboard)
-        composeRule.onNodeWithTag("settings_clipboard_clear_switch").performScrollTo().assertIsDisplayed().performClick()
-        waitForCondition { settingsVm.uiState.value.settings.autoClearClipboard }
+        composeRule.onNodeWithTag("settings_list").performScrollToKey("settings_appearance")
+        composeRule.onNodeWithTag("settings_accent_blue").performScrollTo().performClick()
+        waitForCondition {
+            settingsVm.uiState.value.settings.accentColor == com.cashcounter.ledger.core.model.AccentColor.BLUE
+        }
+        composeRule.onNodeWithTag("settings_density_compact").performScrollTo().performClick()
+        waitForCondition { settingsVm.uiState.value.settings.compactDensity }
+
+        composeRule.onNodeWithTag("settings_list").performScrollToKey("settings_counter_calc")
+        composeRule.onNodeWithTag("settings_keep_awake_switch").performScrollTo().performClick()
+        waitForCondition { settingsVm.uiState.value.settings.keepScreenAwake }
+        composeRule.onNodeWithTag("settings_gst_12").performScrollTo().performClick()
+        waitForCondition { settingsVm.uiState.value.settings.defaultGstPercent == 12 }
         assertNoTechnicalStorageJargonDisplayed()
     }
 }

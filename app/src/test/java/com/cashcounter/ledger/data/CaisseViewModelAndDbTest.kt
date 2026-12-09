@@ -292,9 +292,9 @@ class CaisseViewModelAndDbTest {
             sqliteDb.close()
         }
 
-        // Open through Room v3 with MIGRATION_2_3 and verify zero data loss
+        // Open through Room v4 with MIGRATION_2_3 + MIGRATION_3_4 and verify zero data loss
         val migratedDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_2_3)
+            .addMigrations(AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
         try {
@@ -305,6 +305,9 @@ class CaisseViewModelAndDbTest {
             assertEquals("Before v3 upgrade", row.remark)
             assertEquals(5000L, row.grandTotal)
             assertEquals("", row.shiftTag)
+            assertEquals("Main Counter", row.drawerName)
+            assertEquals("0", row.upiAmount)
+            assertEquals(0, runBlocking { migratedDb.drawerTemplateDao().getAllOnce() }.size)
         } finally {
             migratedDb.close()
             dbFile.delete()
@@ -358,7 +361,9 @@ class CaisseViewModelAndDbTest {
         }
         assertNull(clearedVariance.expectedAmount)
 
-        // Shift tag selection & toggle
+        // Shift tag selection & toggle (disable auto-detect so selection is deterministic at any hour)
+        prefsRepo.updateSettings { it.copy(autoDetectShift = false) }
+        counterVm.uiState.first { it.shiftTag == ShiftTag.NONE }
         counterVm.setShiftTag(ShiftTag.MORNING)
         val tagged = counterVm.uiState.first { it.shiftTag == ShiftTag.MORNING }
         assertEquals("Morning Shift", tagged.shiftTag.label)

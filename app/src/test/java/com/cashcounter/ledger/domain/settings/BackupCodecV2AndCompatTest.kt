@@ -91,30 +91,10 @@ class BackupCodecV2AndCompatTest {
     }
 
     @Test
-    fun decode_acceptsLegacySchemaV1PayloadWithoutSettingsOrDraft() {
+    fun decode_rejectsRetiredLegacySchemaV1Payload() {
         val v1Payload = JSONObject()
-            .put(
-                "cashCounts",
-                JSONArray().put(
-                    JSONObject()
-                        .put("currencyCode", "INR")
-                        .put("counts", JSONObject().put("N500", "4").put("N100", "3"))
-                        .put("flowType", "CASH_IN")
-                        .put("shiftTag", "Morning Shift")
-                        .put("partyName", "Legacy Shop")
-                        .put("remark", "v1 backup")
-                        .put("timestamp", 1_740_000_000_000L),
-                ),
-            )
-            .put(
-                "calculations",
-                JSONArray().put(
-                    JSONObject()
-                        .put("expression", "250+750")
-                        .put("result", "1000")
-                        .put("timestamp", 1_740_000_010_000L),
-                ),
-            )
+            .put("cashCounts", JSONArray())
+            .put("calculations", JSONArray())
             .toString()
 
         val digestHex = sha256Hex(v1Payload.toByteArray(Charsets.UTF_8))
@@ -127,14 +107,7 @@ class BackupCodecV2AndCompatTest {
             .toString()
 
         val decoded = BackupCodec.decode(v1Envelope.toByteArray(Charsets.UTF_8))
-        assertTrue(decoded is BackupImportResult.Success)
-        val bundle = (decoded as BackupImportResult.Success).bundle
-        assertEquals(1, bundle.schemaVersion)
-        assertEquals(1, bundle.cashCounts.size)
-        assertEquals(BigInteger.valueOf(2_300L), bundle.cashCounts.first().grandTotal)
-        assertEquals(1, bundle.calculations.size)
-        assertNull(bundle.portableSettings)
-        assertNull(bundle.draftCounts)
+        assertTrue(decoded is BackupImportResult.Error)
     }
 
     @Test

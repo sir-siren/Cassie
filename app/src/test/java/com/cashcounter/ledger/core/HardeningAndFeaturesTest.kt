@@ -3,10 +3,10 @@ package com.cashcounter.ledger.core
 import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.core.designsystem.BatterySaverExpressiveMotion
 import com.cashcounter.ledger.core.designsystem.DefaultExpressiveMotion
+import com.cashcounter.ledger.core.model.AccentColor
 import com.cashcounter.ledger.core.model.CalculationRecord
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
-import com.cashcounter.ledger.core.model.HapticIntensity
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.safety.CaisseCrashShield
 import com.cashcounter.ledger.core.testing.FakePreferencesRepository
@@ -127,46 +127,26 @@ class HardeningAndFeaturesTest {
     }
 
     @Test
-    fun hapticsPolicyScalesAmplitudesAcrossLightMediumStrongAndRespectsOffToggle() {
+    fun hapticsPolicyUsesCalibratedMediumProfileAndRespectsOffToggle() {
         val offDecision = HapticFeedbackPolicy.evaluate(
             action = HapticAction.WAVE_KEY,
             inAppEnabled = false,
             apiLevel = 36,
             nowElapsedMs = 500L,
             lastRepeatMs = -1L,
-            intensity = HapticIntensity.STRONG,
         )
         assertEquals(HapticDispatchMode.NONE, offDecision.mode)
 
-        val light = HapticFeedbackPolicy.evaluate(
+        val onDecision = HapticFeedbackPolicy.evaluate(
             action = HapticAction.WAVE_KEY,
             inAppEnabled = true,
             apiLevel = 36,
             nowElapsedMs = 500L,
             lastRepeatMs = -1L,
-            intensity = HapticIntensity.LIGHT,
         )
-        val medium = HapticFeedbackPolicy.evaluate(
-            action = HapticAction.WAVE_KEY,
-            inAppEnabled = true,
-            apiLevel = 36,
-            nowElapsedMs = 500L,
-            lastRepeatMs = -1L,
-            intensity = HapticIntensity.MEDIUM,
-        )
-        val strong = HapticFeedbackPolicy.evaluate(
-            action = HapticAction.WAVE_KEY,
-            inAppEnabled = true,
-            apiLevel = 36,
-            nowElapsedMs = 500L,
-            lastRepeatMs = -1L,
-            intensity = HapticIntensity.STRONG,
-        )
-
-        assertEquals(HapticDispatchMode.WAVEFORM, light.mode)
-        assertTrue(light.amplitudes.max() < medium.amplitudes.max())
-        assertTrue(medium.amplitudes.max() <= strong.amplitudes.max())
-        assertTrue(strong.amplitudes.all { it in 0..255 })
+        assertEquals(HapticDispatchMode.WAVEFORM, onDecision.mode)
+        assertTrue(onDecision.amplitudes.isNotEmpty())
+        assertTrue(onDecision.amplitudes.all { it in 0..255 })
     }
 
     // -------------------------------------------------------------------------
@@ -196,8 +176,9 @@ class HardeningAndFeaturesTest {
         val portable = PortableSettings(
             showCoins = true,
             themeMode = "DARK",
+            accentColor = AccentColor.BLUE,
             hapticsEnabled = true,
-            hapticIntensity = HapticIntensity.STRONG,
+            shopName = "Sunrise Mart",
         )
 
         // Short passphrase rejected
@@ -237,7 +218,7 @@ class HardeningAndFeaturesTest {
         val wrong = BackupCodec.decode(bytes, "WrongPassphrase99".toCharArray())
         assertTrue(wrong is BackupImportResult.Error)
 
-        // Decoding with correct passphrase succeeds and preserves all data + intensity
+        // Decoding with correct passphrase succeeds and preserves all data + v3 portable preferences
         val ok = BackupCodec.decode(bytes, "CaisseVault#2026".toCharArray())
         assertTrue(ok is BackupImportResult.Success)
         val bundle = (ok as BackupImportResult.Success).bundle
@@ -246,7 +227,8 @@ class HardeningAndFeaturesTest {
         assertEquals(1, bundle.cashCounts.size)
         assertEquals(BigInteger.valueOf(5_100L), bundle.cashCounts.single().grandTotal)
         assertEquals("Counter A", bundle.cashCounts.single().partyName)
-        assertEquals(HapticIntensity.STRONG, bundle.portableSettings?.hapticIntensity)
+        assertEquals(AccentColor.BLUE, bundle.portableSettings?.accentColor)
+        assertEquals("Sunrise Mart", bundle.portableSettings?.shopName)
         assertEquals(BigInteger.valueOf(3L), bundle.draftCounts?.get("N200"))
 
         // Tampering with AAD-bound iterations parameter fails AEAD verification

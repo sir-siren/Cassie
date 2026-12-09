@@ -5,13 +5,29 @@ import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
 
+data class ReverseGstResult(
+    val grossAmount: BigDecimal,
+    val baseAmount: BigDecimal,
+    val taxAmount: BigDecimal,
+    val ratePercent: Int,
+)
+
+data class MarginResult(
+    val costPrice: BigDecimal,
+    val sellPrice: BigDecimal,
+    val profit: BigDecimal,
+    val marginPercent: BigDecimal,
+    val markupPercent: BigDecimal,
+)
+
 /**
  * Pure, high-precision, zero-regex Recursive Descent Calculator Engine using BigDecimal.
- * Supports +, -, ×, ÷, unary minus, parentheses, and smart business percentage semantics:
+ * Supports +, -, ×, ÷, unary minus, parentheses, smart business percentage semantics:
  *   - "1000 + 18%"  -> 1180
  *   - "1000 - 10%"  -> 900
  *   - "1000 × 18%"  -> 180
  *   - "50%"         -> 0.5
+ * Plus Reverse GST extraction, Discount, and Margin / Markup helpers for retail counters.
  */
 object CalculatorEngine {
 
@@ -38,6 +54,55 @@ object CalculatorEngine {
         } catch (_: Exception) {
             EvalResult.Error
         }
+    }
+
+    /** Extracts pre-tax base and GST tax portion from a GST-inclusive MRP (`gross / (1 + rate/100)`). */
+    fun computeReverseGst(grossAmount: BigDecimal, ratePercent: Int): ReverseGstResult? {
+        if (ratePercent <= 0) return null
+        val divisor = BigDecimal.ONE.add(
+            BigDecimal.valueOf(ratePercent.toLong()).divide(HUNDRED, MC),
+            MC,
+        )
+        val base = grossAmount.divide(divisor, MC).setScale(2, RoundingMode.HALF_UP)
+        val tax = grossAmount.subtract(base).setScale(2, RoundingMode.HALF_UP)
+        return ReverseGstResult(
+            grossAmount = grossAmount,
+            baseAmount = base.stripTrailingZeros(),
+            taxAmount = tax.stripTrailingZeros(),
+            ratePercent = ratePercent,
+        )
+    }
+
+    /** Computes profit, gross margin % (`profit / sell * 100`), and markup % (`profit / cost * 100`). */
+    fun computeMargin(costPrice: BigDecimal, sellPrice: BigDecimal): MarginResult? {
+        if (costPrice.compareTo(BigDecimal.ZERO) <= 0 || sellPrice.compareTo(BigDecimal.ZERO) <= 0) {
+            return null
+        }
+        val profit = sellPrice.subtract(costPrice)
+        val marginPct = profit.multiply(HUNDRED, MC)
+            .divide(sellPrice, MC)
+            .setScale(2, RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+        val markupPct = profit.multiply(HUNDRED, MC)
+            .divide(costPrice, MC)
+            .setScale(2, RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+        return MarginResult(
+            costPrice = costPrice,
+            sellPrice = sellPrice,
+            profit = profit.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros(),
+            marginPercent = marginPct,
+            markupPercent = markupPct,
+        )
+    }
+
+    /** Applies a percentage discount (`amount * (1 - pct/100)`). */
+    fun computeDiscount(amount: BigDecimal, discountPercent: Int): BigDecimal {
+        val factor = BigDecimal.ONE.subtract(
+            BigDecimal.valueOf(discountPercent.toLong()).divide(HUNDRED, MC),
+            MC,
+        )
+        return amount.multiply(factor, MC).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros()
     }
 
     /**

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,8 +38,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.R
@@ -48,7 +51,9 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.ShiftTag
+import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalBottomBarClearance
+import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.WindowSizeTier
 import com.cashcounter.ledger.feature.counter.components.CounterTotalCard
 import com.cashcounter.ledger.feature.counter.components.DenominationSectionContainer
@@ -60,7 +65,11 @@ fun CounterScreen(
     windowTier: WindowSizeTier,
     showTargetInput: Boolean,
     listState: LazyListState,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
     onClearAll: () -> Unit,
+    onOpenFloatsSheet: () -> Unit,
+    onOpenNoteSplitter: () -> Unit,
     onToggleTargetInput: () -> Unit,
     onExpectedChange: (String) -> Unit,
     onClearExpected: () -> Unit,
@@ -73,6 +82,10 @@ fun CounterScreen(
     onShiftTagChange: (ShiftTag) -> Unit,
     onPartyChange: (String) -> Unit,
     onRemarkChange: (String) -> Unit,
+    onUpiChange: (String) -> Unit,
+    onCardChange: (String) -> Unit,
+    onBankChange: (String) -> Unit,
+    onClearDigital: () -> Unit,
     onSave: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
@@ -97,7 +110,11 @@ fun CounterScreen(
     Column(modifier = modifier.fillMaxSize()) {
         if (windowTier.isDualPane || !isImeVisible) {
             CounterTopBar(
-                hasValues = state.totalPieces.signum() > 0 || state.expectedAmount != null,
+                hasValues = state.hasData || state.expectedAmount != null,
+                canUndo = state.canUndo,
+                canRedo = state.canRedo,
+                onUndo = onUndo,
+                onRedo = onRedo,
                 onClearAll = onClearAll,
             )
         }
@@ -118,6 +135,11 @@ fun CounterScreen(
                     onNoteStepSizeChange = onNoteStepSizeChange,
                     coinStepSize = state.coinStepSize,
                     onCoinStepSizeChange = onCoinStepSizeChange,
+                    drawerName = state.drawerName,
+                    templateCount = state.drawerTemplates.size,
+                    hiddenDenomCount = state.hiddenDenomCount,
+                    onOpenFloatsSheet = onOpenFloatsSheet,
+                    onOpenNoteSplitter = onOpenNoteSplitter,
                     listState = listState,
                     bottomPadding = 24.dp,
                     onCountChange = onCountChange,
@@ -149,12 +171,23 @@ fun CounterScreen(
                         shiftTag = state.shiftTag,
                         partyName = state.partyName,
                         remark = state.remark,
+                        frequentParties = state.frequentParties,
+                        upiAmountText = state.upiAmountText,
+                        cardAmountText = state.cardAmountText,
+                        bankAmountText = state.bankAmountText,
+                        formattedDigitalTotal = state.formattedDigitalTotal,
+                        formattedShiftGrandTotal = state.formattedShiftGrandTotal,
+                        hasDigitalSettlement = state.hasDigitalSettlement,
                         editingRecordId = state.editingRecordId,
                         hasData = state.hasData,
                         onFlowTypeChange = onFlowTypeChange,
                         onShiftTagChange = onShiftTagChange,
                         onPartyChange = onPartyChange,
                         onRemarkChange = onRemarkChange,
+                        onUpiChange = onUpiChange,
+                        onCardChange = onCardChange,
+                        onBankChange = onBankChange,
+                        onClearDigital = onClearDigital,
                         onSave = onSave,
                         onCopy = onCopy,
                         onShare = onShare,
@@ -188,6 +221,11 @@ fun CounterScreen(
                     onNoteStepSizeChange = onNoteStepSizeChange,
                     coinStepSize = state.coinStepSize,
                     onCoinStepSizeChange = onCoinStepSizeChange,
+                    drawerName = state.drawerName,
+                    templateCount = state.drawerTemplates.size,
+                    hiddenDenomCount = state.hiddenDenomCount,
+                    onOpenFloatsSheet = onOpenFloatsSheet,
+                    onOpenNoteSplitter = onOpenNoteSplitter,
                     listState = listState,
                     bottomPadding = bottomClearance + 14.dp,
                     onCountChange = onCountChange,
@@ -200,12 +238,23 @@ fun CounterScreen(
                             shiftTag = state.shiftTag,
                             partyName = state.partyName,
                             remark = state.remark,
+                            frequentParties = state.frequentParties,
+                            upiAmountText = state.upiAmountText,
+                            cardAmountText = state.cardAmountText,
+                            bankAmountText = state.bankAmountText,
+                            formattedDigitalTotal = state.formattedDigitalTotal,
+                            formattedShiftGrandTotal = state.formattedShiftGrandTotal,
+                            hasDigitalSettlement = state.hasDigitalSettlement,
                             editingRecordId = state.editingRecordId,
                             hasData = state.hasData,
                             onFlowTypeChange = onFlowTypeChange,
                             onShiftTagChange = onShiftTagChange,
                             onPartyChange = onPartyChange,
                             onRemarkChange = onRemarkChange,
+                            onUpiChange = onUpiChange,
+                            onCardChange = onCardChange,
+                            onBankChange = onBankChange,
+                            onClearDigital = onClearDigital,
                             onSave = onSave,
                             onCopy = onCopy,
                             onShare = onShare,
@@ -225,14 +274,20 @@ fun CounterScreen(
 @Composable
 private fun CounterTopBar(
     hasValues: Boolean,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
     onClearAll: () -> Unit,
 ) {
     val palette = ExpressiveTheme.palette
+    val cs = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         ExpressiveCookieBadge(
             containerColor = CaisseBrandMint,
@@ -245,36 +300,72 @@ private fun CounterTopBar(
                 modifier = Modifier.size(23.dp),
             )
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = "Caisse",
             style = ExpressiveTheme.typography.editorialBrand,
-            color = MaterialTheme.colorScheme.onBackground,
+            color = cs.onBackground,
             modifier = Modifier.weight(1f),
         )
         Surface(
             shape = RoundedCornerShape(8.dp),
-            color = if (hasValues) palette.debitContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = cs.surfaceContainerHigh,
+            border = BorderStroke(1.dp, palette.border),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = onUndo,
+                    enabled = canUndo,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .testTag("counter_undo_button"),
+                ) {
+                    Icon(
+                        imageVector = CaisseIcons.Undo,
+                        contentDescription = "Undo last count change",
+                        modifier = Modifier.size(18.dp),
+                        tint = if (canUndo) cs.onSurface else cs.onSurfaceVariant.copy(alpha = 0.35f),
+                    )
+                }
+                IconButton(
+                    onClick = onRedo,
+                    enabled = canRedo,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .testTag("counter_redo_button"),
+                ) {
+                    Icon(
+                        imageVector = CaisseIcons.Redo,
+                        contentDescription = "Redo count change",
+                        modifier = Modifier.size(18.dp),
+                        tint = if (canRedo) cs.onSurface else cs.onSurfaceVariant.copy(alpha = 0.35f),
+                    )
+                }
+            }
+        }
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = if (hasValues) palette.debitContainer else cs.surfaceContainerHigh,
             border = BorderStroke(
                 width = 1.dp,
-                color = if (hasValues) palette.debit.copy(alpha = 0.65f) else palette.border,
+                color = if (hasValues) palette.debit.copy(alpha = 0.55f) else palette.border,
             ),
         ) {
             IconButton(
                 onClick = onClearAll,
                 enabled = hasValues,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(40.dp)
                     .testTag("counter_clear_button"),
             ) {
                 Icon(
                     imageVector = CaisseIcons.DeleteSweep,
                     contentDescription = "Clear all counts",
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(19.dp),
                     tint = if (hasValues) {
                         palette.onDebitContainer
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                        cs.onSurfaceVariant.copy(alpha = 0.45f)
                     },
                 )
             }
@@ -292,6 +383,11 @@ private fun DenominationList(
     onNoteStepSizeChange: (Int) -> Unit,
     coinStepSize: Int,
     onCoinStepSizeChange: (Int) -> Unit,
+    drawerName: String,
+    templateCount: Int,
+    hiddenDenomCount: Int,
+    onOpenFloatsSheet: () -> Unit,
+    onOpenNoteSplitter: () -> Unit,
     listState: LazyListState,
     bottomPadding: Dp,
     onCountChange: (String, String) -> Unit,
@@ -306,33 +402,113 @@ private fun DenominationList(
     }
     val focusManager = LocalFocusManager.current
     val onClearFocus: () -> Unit = remember(focusManager) { { focusManager.clearFocus() } }
+    val palette = ExpressiveTheme.palette
+    val cs = MaterialTheme.colorScheme
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
 
     LazyColumn(
         state = listState,
         modifier = modifier.testTag("counter_denomination_list"),
         contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item(key = "notes_container", contentType = "denomination_container") {
-            DenominationSectionContainer(
-                title = "NOTES",
-                subtitle = "Banknotes",
-                isCoinsSection = false,
-                icon = CaisseIcons.PaymentsFilled,
-                formattedSectionTotal = formattedNotesTotal,
-                rows = noteRows,
-                stepMagnitude = noteStepSize,
-                showBundlePresets = true,
-                onStepMagnitudeChange = onNoteStepSizeChange,
-                focusRequesters = focusRequesters,
-                focusOffset = 0,
-                totalFocusCount = totalRowCount,
-                onClearFocus = onClearFocus,
-                onCountChange = onCountChange,
-                onStepCount = onStepCount,
-                onClearDenomination = onClearDenomination,
-                modifier = Modifier.testTag("counter_notes_container"),
-            )
+        item(key = "counter_tools_strip", contentType = "tools_strip") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Surface(
+                    onClick = {
+                        CaisseHaptics.tick(view, hapticsEnabled)
+                        onOpenFloatsSheet()
+                    },
+                    shape = RoundedCornerShape(8.dp),
+                    color = cs.surfaceContainerLow,
+                    border = BorderStroke(1.dp, palette.border),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 38.dp)
+                        .testTag("counter_floats_button"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = CaisseIcons.Layers,
+                            contentDescription = null,
+                            tint = cs.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = if (templateCount > 0) "$drawerName ($templateCount)" else "$drawerName • Floats",
+                            style = ExpressiveTheme.typography.labelMediumEmphasized,
+                            color = cs.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Surface(
+                    onClick = {
+                        CaisseHaptics.tick(view, hapticsEnabled)
+                        onOpenNoteSplitter()
+                    },
+                    shape = RoundedCornerShape(8.dp),
+                    color = cs.surfaceContainerLow,
+                    border = BorderStroke(1.dp, palette.border),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 38.dp)
+                        .testTag("counter_splitter_button"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = CaisseIcons.CallSplit,
+                            contentDescription = null,
+                            tint = cs.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "Split & Deposit",
+                            style = ExpressiveTheme.typography.labelMediumEmphasized,
+                            color = cs.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (noteRows.isNotEmpty()) {
+            item(key = "notes_container", contentType = "denomination_container") {
+                DenominationSectionContainer(
+                    title = "NOTES",
+                    subtitle = if (hiddenDenomCount > 0) "Filtered" else "Banknotes",
+                    isCoinsSection = false,
+                    icon = CaisseIcons.PaymentsFilled,
+                    formattedSectionTotal = formattedNotesTotal,
+                    rows = noteRows,
+                    stepMagnitude = noteStepSize,
+                    showBundlePresets = true,
+                    onStepMagnitudeChange = onNoteStepSizeChange,
+                    focusRequesters = focusRequesters,
+                    focusOffset = 0,
+                    totalFocusCount = totalRowCount,
+                    onClearFocus = onClearFocus,
+                    onCountChange = onCountChange,
+                    onStepCount = onStepCount,
+                    onClearDenomination = onClearDenomination,
+                    modifier = Modifier.testTag("counter_notes_container"),
+                )
+            }
         }
 
         if (coinRows.isNotEmpty()) {

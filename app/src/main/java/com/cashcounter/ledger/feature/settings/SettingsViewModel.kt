@@ -7,14 +7,19 @@ import androidx.lifecycle.viewModelScope
 import com.cashcounter.ledger.BuildConfig
 import com.cashcounter.ledger.core.common.runSuspendCatching
 import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
+import com.cashcounter.ledger.core.model.AccentColor
 import com.cashcounter.ledger.core.model.CalculationRecord
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CsvExportPayload
 import com.cashcounter.ledger.core.model.Currencies
-import com.cashcounter.ledger.core.model.HapticIntensity
+import com.cashcounter.ledger.core.model.DrawerTemplate
+import com.cashcounter.ledger.core.model.StartupTab
+import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.model.WordsLanguage
+import com.cashcounter.ledger.core.security.SensitiveBuffer
 import com.cashcounter.ledger.domain.calculator.repository.CalculatorHistoryRepository
 import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
+import com.cashcounter.ledger.domain.counter.repository.DrawerTemplateRepository
 import com.cashcounter.ledger.domain.history.format.HistoryCsvExporter
 import com.cashcounter.ledger.domain.settings.backup.BackupBundle
 import com.cashcounter.ledger.domain.settings.backup.BackupCodec
@@ -37,7 +42,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -46,6 +53,7 @@ data class BackupExportPayload(
     val jsonContent: String,
     val cashSlipCount: Int,
     val calcCount: Int,
+    val templateCount: Int = 0,
     val includesSettings: Boolean,
     val includesDraft: Boolean,
     val suggestedFileName: String,
@@ -61,6 +69,7 @@ sealed interface BackupRestoreSummary {
     data class Restored(
         val cashSlipsAdded: Int,
         val calculationsAdded: Int,
+        val templatesAdded: Int = 0,
         val duplicatesSkipped: Int,
         val settingsRestored: Boolean = false,
         val draftRestored: Boolean = false,
@@ -73,6 +82,7 @@ private data class PreparedRestorePlan(
     val bundle: BackupBundle,
     val slipsToInsert: List<CashCountRecord>,
     val calcsToInsert: List<CalculationRecord>,
+    val templatesToInsert: List<DrawerTemplate>,
     val duplicatesSkipped: Int,
     val preview: BackupRestorePreview,
 )
@@ -87,6 +97,7 @@ class SettingsViewModel(
     private val cashCountRepository: CashCountRepository,
     private val calculatorHistoryRepository: CalculatorHistoryRepository,
     private val wipeAllAction: suspend () -> Unit,
+    private val drawerTemplateRepository: DrawerTemplateRepository? = null,
     private val appUpdateRepository: AppUpdateRepository? = null,
     private val backupRestoreExecutor: BackupRestoreExecutor? = null,
     private val githubRepoSlug: String = BuildConfig.GITHUB_REPO,
@@ -105,27 +116,52 @@ class SettingsViewModel(
     private var pendingEncryptedBytes: ByteArray? = null
     private var updateJob: Job? = null
 
-    val uiState: StateFlow<SettingsUiState> = combine(
-        preferencesRepository.settings,
+    private val templateCountFlow = drawerTemplateRepository
+        ?.observeAll()
+        ?.map { it.size }
+        ?.catch { emit(0) }
+        ?: flowOf(0)
+
+    private val countsFlow = combine(
         cashCountRepository.observeCount().catch { emit(0) },
         calculatorHistoryRepository.observeCount().catch { emit(0) },
+        templateCountFlow,
+    ) { slips, calcs, templates -> Triple(slips, calcs, templates) }
+
+    val uiState: StateFlow<SettingsUiState> = combine(
+        preferencesRepository.settings,
+        countsFlow,
         updateStateFlow,
         activeOperationFlow,
         pendingRestoreFlow,
         passphrasePromptFlow,
     ) { values ->
-        val settings = values[0] as com.cashcounter.ledger.core.model.UserSettings
-        val countTotal = values[1] as Int
-        val calcTotal = values[2] as Int
-        val updateState = values[3] as UpdateState
-        val activeOp = values[4] as SettingsOperation?
-        val pendingPlan = values[5] as PreparedRestorePlan?
-        val prompt = values[6] as RestorePassphrasePromptState
+        val settings = values[0] as UserSettings
+        @Suppress("UNCHECKED_CAST")
+        val counts = values[1] as Triple<Int, Int, Int>
+        val updateState = values[2] as UpdateState
+        val activeOp = values[3] as SettingsOperation?
+        val pendingPlan = values[4] as PreparedRestorePlan?
+        val prompt = values[5] as RestorePassphrasePromptState
+
+        val now = System.currentTimeMillis()
+        val daysSince = if (settings.lastBackupTimestampMillis > 0L) {
+            ((now - settings.lastBackupTimestampMillis).coerceAtLeast(0L) / MILLIS_PER_DAY).toInt()
+        } else {
+            null
+        }
+        val reminderDays = settings.backupReminderDays
+        val hasRecords = counts.first > 0 || counts.second > 0
+        val overdue = reminderDays > 0 && hasRecords && (daysSince == null || daysSince >= reminderDays)
+
         SettingsUiState(
             settings = settings,
             currency = Currencies.INR,
-            savedCountsTotal = countTotal,
-            savedCalculationsTotal = calcTotal,
+            savedCountsTotal = counts.first,
+            savedCalculationsTotal = counts.second,
+            savedTemplatesTotal = counts.third,
+            isBackupOverdue = overdue,
+            daysSinceLastBackup = daysSince,
             updateState = updateState,
             activeOperation = activeOp,
             pendingRestorePreview = pendingPlan?.preview,
@@ -156,6 +192,31 @@ class SettingsViewModel(
         }
     }
 
+    fun setAccentColor(accent: AccentColor) {
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(accentColor = accent) } }
+        }
+    }
+
+    fun setCompactDensity(compact: Boolean) {
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(compactDensity = compact) } }
+        }
+    }
+
+    fun setDefaultStartupTab(tab: StartupTab) {
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(defaultStartupTab = tab) } }
+        }
+    }
+
+    fun setShopName(name: String) {
+        val clean = name.take(MAX_SHOP_NAME_LENGTH)
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(shopName = clean) } }
+        }
+    }
+
     fun setShowCoins(show: Boolean) {
         viewModelScope.launch(safeHandler) {
             runSuspendCatching { preferencesRepository.updateSettings { it.copy(showCoins = show) } }
@@ -174,15 +235,66 @@ class SettingsViewModel(
         }
     }
 
-    fun setHapticIntensity(intensity: HapticIntensity) {
+    fun setKeepScreenAwake(enabled: Boolean) {
         viewModelScope.launch(safeHandler) {
-            runSuspendCatching { preferencesRepository.updateSettings { it.copy(hapticIntensity = intensity) } }
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(keepScreenAwake = enabled) } }
         }
     }
 
-    fun setAutoClearClipboard(enabled: Boolean) {
+    fun setConfirmBeforeClear(enabled: Boolean) {
         viewModelScope.launch(safeHandler) {
-            runSuspendCatching { preferencesRepository.updateSettings { it.copy(autoClearClipboard = enabled) } }
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(confirmBeforeClear = enabled) } }
+        }
+    }
+
+    fun setAutoDetectShift(enabled: Boolean) {
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(autoDetectShift = enabled) } }
+        }
+    }
+
+    fun setDefaultGstPercent(percent: Int) {
+        val valid = if (percent in SUPPORTED_GST_RATES) percent else 18
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(defaultGstPercent = valid) } }
+        }
+    }
+
+    fun toggleHiddenDenomination(denomId: String) {
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching {
+                preferencesRepository.updateSettings { current ->
+                    val next = current.hiddenDenominationIds.toMutableSet()
+                    if (denomId in next) {
+                        next.remove(denomId)
+                    } else {
+                        // Never allow hiding every note denomination
+                        val remainingNotes = Currencies.INR.notes.count { it.id != denomId && it.id !in next }
+                        if (remainingNotes >= 1) {
+                            next.add(denomId)
+                        }
+                    }
+                    current.copy(hiddenDenominationIds = next)
+                }
+            }
+        }
+    }
+
+    fun setBackupReminderDays(days: Int) {
+        val normalized = when (days) {
+            7, 30 -> days
+            else -> 0
+        }
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching { preferencesRepository.updateSettings { it.copy(backupReminderDays = normalized) } }
+        }
+    }
+
+    fun markBackupCompleted(nowMillis: Long = System.currentTimeMillis()) {
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching {
+                preferencesRepository.updateSettings { it.copy(lastBackupTimestampMillis = nowMillis) }
+            }
         }
     }
 
@@ -259,16 +371,13 @@ class SettingsViewModel(
         )
     }
 
-    /**
-     * Builds either a plain SHA-256 verified schema v2 `.caisse` backup (when [passphrase] is
-     * null/empty) or an AES-256-GCM + PBKDF2-HMAC-SHA512 encrypted schema v3 `.caisse` backup.
-     */
     suspend fun buildBackupPayloadChecked(
         passphrase: CharArray? = null,
     ): BackupExportPrepResult = withContext(defaultDispatcher) {
         runSuspendCatching {
             val cashCounts = cashCountRepository.getAllSnapshot()
             val calculations = calculatorHistoryRepository.getAllSnapshot()
+            val templates = drawerTemplateRepository?.getAllSnapshot().orEmpty()
             val currentSettings = preferencesRepository.settings.first()
             val portableSettings = PortableSettings.fromUserSettings(currentSettings)
             val draftCounts = runSuspendCatching { preferencesRepository.loadDraft().counts }
@@ -283,6 +392,7 @@ class SettingsViewModel(
                     passphrase = passphrase,
                     portableSettings = portableSettings,
                     draftCounts = draftCounts,
+                    drawerTemplates = templates,
                 )
             } else {
                 BackupCodec.encodeChecked(
@@ -290,6 +400,7 @@ class SettingsViewModel(
                     calculations = calculations,
                     portableSettings = portableSettings,
                     draftCounts = draftCounts,
+                    drawerTemplates = templates,
                 )
             }
 
@@ -299,6 +410,7 @@ class SettingsViewModel(
                         jsonContent = encoded.jsonContent,
                         cashSlipCount = cashCounts.size,
                         calcCount = calculations.size,
+                        templateCount = templates.size,
                         includesSettings = true,
                         includesDraft = draftCounts != null,
                         suggestedFileName = BackupCodec.suggestedFileName(encrypted = encoded.isEncrypted),
@@ -319,13 +431,8 @@ class SettingsViewModel(
         is BackupExportPrepResult.Failed -> throw IllegalStateException(res.message)
     }
 
-    /**
-     * Validates a candidate `.caisse` file and stages a [BackupRestorePreview] without mutating
-     * Room or DataStore yet. For encrypted v3 backups, prompts for a passphrase cleanly.
-     * Returns an error message only if the file is malformed or fails integrity.
-     */
     suspend fun stageBackupRestore(rawBytes: ByteArray): String? = withContext(defaultDispatcher) {
-        val result = runSuspendCatching {
+        runSuspendCatching {
             when (val plan = buildRestorePlan(rawBytes, passphrase = null)) {
                 is RestorePlanResult.Error -> plan.message
                 RestorePlanResult.PassphraseRequired -> {
@@ -349,16 +456,11 @@ class SettingsViewModel(
         }.getOrElse {
             "Could not inspect backup file safely"
         }
-        result
     }
 
-    /**
-     * Decrypts the staged v3 encrypted backup with [passphrase] and advances to the restore
-     * preview dialog, wiping the temporary passphrase copy in memory immediately.
-     */
     suspend fun unlockPendingEncryptedRestore(passphrase: CharArray): String? = withContext(defaultDispatcher) {
         val encryptedBytes = pendingEncryptedBytes
-            ?: return@withContext "No encrypted backup is pending."
+            ?: return@withContext "No protected backup is pending."
         try {
             when (val plan = buildRestorePlan(encryptedBytes, passphrase = passphrase)) {
                 is RestorePlanResult.Error -> {
@@ -369,7 +471,7 @@ class SettingsViewModel(
                     plan.message
                 }
                 RestorePlanResult.PassphraseRequired -> {
-                    val msg = "Enter the backup passphrase to decrypt."
+                    val msg = "Enter the backup passphrase to unlock."
                     passphrasePromptFlow.value = RestorePassphrasePromptState(
                         awaitingPassphrase = true,
                         errorMessage = msg,
@@ -384,15 +486,15 @@ class SettingsViewModel(
                 }
             }
         } catch (err: Exception) {
-            Log.e(TAG, "Failed unlocking encrypted backup", err)
-            val msg = "Could not decrypt backup file safely."
+            Log.e(TAG, "Failed unlocking backup", err)
+            val msg = "Could not unlock backup file safely."
             passphrasePromptFlow.value = RestorePassphrasePromptState(
                 awaitingPassphrase = true,
                 errorMessage = msg,
             )
             msg
         } finally {
-            passphrase.fill('\u0000')
+            SensitiveBuffer.wipe(passphrase)
         }
     }
 
@@ -412,7 +514,6 @@ class SettingsViewModel(
         applyRestorePlan(plan)
     }
 
-    /** Direct validate + atomic restore entry point (used by tests and programmatic callers). */
     suspend fun restoreBackup(
         rawBytes: ByteArray,
         passphrase: CharArray? = null,
@@ -421,7 +522,7 @@ class SettingsViewModel(
             when (val planRes = buildRestorePlan(rawBytes, passphrase = passphrase)) {
                 is RestorePlanResult.Error -> BackupRestoreSummary.Failed(planRes.message)
                 RestorePlanResult.PassphraseRequired -> BackupRestoreSummary.Failed(
-                    "This backup is encrypted and requires a passphrase.",
+                    "This backup is protected and requires a passphrase.",
                 )
                 is RestorePlanResult.Ready -> applyRestorePlan(planRes.plan)
             }
@@ -438,7 +539,7 @@ class SettingsViewModel(
     }
 
     private fun clearPendingEncryptedBytes() {
-        pendingEncryptedBytes?.fill(0)
+        SensitiveBuffer.wipe(pendingEncryptedBytes)
         pendingEncryptedBytes = null
     }
 
@@ -468,8 +569,15 @@ class SettingsViewModel(
                     existingCalcKeys.add(calcDedupKey(calc))
                 }
 
+                val existingTemplates = drawerTemplateRepository?.getAllSnapshot().orEmpty()
+                val existingTemplateKeys = HashSet<String>(existingTemplates.size * 2)
+                for (tpl in existingTemplates) {
+                    existingTemplateKeys.add(templateDedupKey(tpl))
+                }
+
                 val slipsToInsert = ArrayList<CashCountRecord>(decoded.bundle.cashCounts.size)
                 val calcsToInsert = ArrayList<CalculationRecord>(decoded.bundle.calculations.size)
+                val templatesToInsert = ArrayList<DrawerTemplate>(decoded.bundle.drawerTemplates.size)
                 var skipped = 0
 
                 for (rec in decoded.bundle.cashCounts) {
@@ -488,10 +596,19 @@ class SettingsViewModel(
                     }
                 }
 
+                for (tpl in decoded.bundle.drawerTemplates) {
+                    if (existingTemplateKeys.add(templateDedupKey(tpl))) {
+                        templatesToInsert.add(tpl.copy(id = 0L))
+                    } else {
+                        skipped++
+                    }
+                }
+
                 val preview = BackupRestorePreview(
                     schemaVersion = decoded.bundle.schemaVersion,
                     cashSlipsToAdd = slipsToInsert.size,
                     calculationsToAdd = calcsToInsert.size,
+                    drawerTemplatesToAdd = templatesToInsert.size,
                     duplicatesSkipped = skipped,
                     includesPortableSettings = decoded.bundle.portableSettings != null,
                     includesDraft = !decoded.bundle.draftCounts.isNullOrEmpty(),
@@ -502,6 +619,7 @@ class SettingsViewModel(
                         bundle = decoded.bundle,
                         slipsToInsert = slipsToInsert,
                         calcsToInsert = calcsToInsert,
+                        templatesToInsert = templatesToInsert,
                         duplicatesSkipped = skipped,
                         preview = preview,
                     ),
@@ -514,7 +632,7 @@ class SettingsViewModel(
         return runSuspendCatching {
             val executor = backupRestoreExecutor
             if (executor != null) {
-                executor.insertAtomically(plan.slipsToInsert, plan.calcsToInsert)
+                executor.insertAtomically(plan.slipsToInsert, plan.calcsToInsert, plan.templatesToInsert)
             } else {
                 if (plan.slipsToInsert.isNotEmpty()) {
                     cashCountRepository.saveAll(plan.slipsToInsert)
@@ -522,10 +640,11 @@ class SettingsViewModel(
                 if (plan.calcsToInsert.isNotEmpty()) {
                     calculatorHistoryRepository.saveAll(plan.calcsToInsert)
                 }
+                if (plan.templatesToInsert.isNotEmpty()) {
+                    drawerTemplateRepository?.saveAll(plan.templatesToInsert)
+                }
             }
 
-            // Only apply portable preferences & unsaved draft AFTER the DB transaction commits
-            // so a database error never alters local preferences or draft state.
             var settingsRestored = false
             plan.bundle.portableSettings?.let { portable ->
                 preferencesRepository.updateSettings { current ->
@@ -533,8 +652,17 @@ class SettingsViewModel(
                         showCoins = portable.showCoins,
                         wordsLanguage = portable.wordsLanguage,
                         themeMode = portable.themeMode,
+                        accentColor = portable.accentColor,
+                        compactDensity = portable.compactDensity,
+                        defaultStartupTab = portable.defaultStartupTab,
                         hapticsEnabled = portable.hapticsEnabled,
-                        hapticIntensity = portable.hapticIntensity,
+                        keepScreenAwake = portable.keepScreenAwake,
+                        confirmBeforeClear = portable.confirmBeforeClear,
+                        autoDetectShift = portable.autoDetectShift,
+                        defaultGstPercent = portable.defaultGstPercent,
+                        hiddenDenominationIds = portable.hiddenDenominationIds,
+                        shopName = portable.shopName,
+                        backupReminderDays = portable.backupReminderDays,
                     )
                 }
                 settingsRestored = true
@@ -554,6 +682,7 @@ class SettingsViewModel(
             BackupRestoreSummary.Restored(
                 cashSlipsAdded = plan.slipsToInsert.size,
                 calculationsAdded = plan.calcsToInsert.size,
+                templatesAdded = plan.templatesToInsert.size,
                 duplicatesSkipped = plan.duplicatesSkipped,
                 settingsRestored = settingsRestored,
                 draftRestored = draftRestored,
@@ -565,20 +694,24 @@ class SettingsViewModel(
         }
     }
 
-    /**
-     * Include denomination breakdown, shiftTag, and remark in the dedup fingerprint so two distinct
-     * slips saved within the same millisecond or with the same total aren't misclassified as duplicates.
-     */
     private fun slipDedupKey(rec: CashCountRecord): String {
         val countsKey = rec.counts.entries
             .filter { it.value.signum() > 0 }
             .sortedBy { it.key }
             .joinToString(",") { "${it.key}=${it.value}" }
-        return "${rec.timestamp}|${rec.grandTotal}|${rec.flowType.name}|${rec.shiftTag}|${rec.partyName}|${rec.remark}|$countsKey"
+        return "${rec.timestamp}|${rec.grandTotal}|${rec.flowType.name}|${rec.shiftTag}|${rec.partyName}|${rec.remark}|${rec.upiAmount}|${rec.cardAmount}|${rec.bankAmount}|$countsKey"
     }
 
     private fun calcDedupKey(calc: CalculationRecord): String =
         "${calc.timestamp}|${calc.expression}|${calc.result}"
+
+    private fun templateDedupKey(tpl: DrawerTemplate): String {
+        val countsKey = tpl.counts.entries
+            .filter { it.value.signum() > 0 }
+            .sortedBy { it.key }
+            .joinToString(",") { "${it.key}=${it.value}" }
+        return "${tpl.name.trim().lowercase()}|$countsKey"
+    }
 
     suspend fun getAllCashCountsForPdf(): List<CashCountRecord> =
         cashCountRepository.getAllSnapshot()
@@ -597,6 +730,9 @@ class SettingsViewModel(
 
     companion object {
         private const val TAG = "CaisseSettingsVM"
+        private const val MAX_SHOP_NAME_LENGTH = 48
+        private const val MILLIS_PER_DAY = 86_400_000L
+        val SUPPORTED_GST_RATES: List<Int> = listOf(5, 12, 18, 28)
     }
 
     class Factory(
@@ -604,6 +740,7 @@ class SettingsViewModel(
         private val cashCountRepository: CashCountRepository,
         private val calculatorHistoryRepository: CalculatorHistoryRepository,
         private val wipeAllAction: suspend () -> Unit,
+        private val drawerTemplateRepository: DrawerTemplateRepository? = null,
         private val appUpdateRepository: AppUpdateRepository? = null,
         private val backupRestoreExecutor: BackupRestoreExecutor? = null,
         private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -614,6 +751,7 @@ class SettingsViewModel(
             cashCountRepository = cashCountRepository,
             calculatorHistoryRepository = calculatorHistoryRepository,
             wipeAllAction = wipeAllAction,
+            drawerTemplateRepository = drawerTemplateRepository,
             appUpdateRepository = appUpdateRepository,
             backupRestoreExecutor = backupRestoreExecutor,
             defaultDispatcher = defaultDispatcher,

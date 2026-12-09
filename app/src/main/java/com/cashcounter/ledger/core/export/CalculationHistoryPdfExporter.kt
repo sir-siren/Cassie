@@ -45,9 +45,10 @@ object CalculationHistoryPdfExporter {
     fun renderToPdfBytes(
         records: List<CalculationRecord>,
         generatedAtMillis: Long = System.currentTimeMillis(),
+        shopName: String = "",
     ): ByteArray {
         val out = java.io.ByteArrayOutputStream(8192)
-        exportToPdf(records, out, generatedAtMillis)
+        exportToPdf(records, out, generatedAtMillis, shopName)
         return out.toByteArray()
     }
 
@@ -61,6 +62,7 @@ object CalculationHistoryPdfExporter {
         records: List<CalculationRecord>,
         outputStream: OutputStream,
         generatedAtMillis: Long = System.currentTimeMillis(),
+        shopName: String = "",
     ): Int {
         val paints = PdfPaints()
         val generatedLabel = DateFormatter.formatDateTime(generatedAtMillis)
@@ -74,6 +76,7 @@ object CalculationHistoryPdfExporter {
                 totalRecords = records.size,
                 totalPages = totalPages,
                 generatedLabel = generatedLabel,
+                shopName = shopName,
                 paints = paints,
                 outputStream = buffer,
             )
@@ -91,6 +94,7 @@ object CalculationHistoryPdfExporter {
             totalRecords = records.size,
             totalPages = totalPages,
             generatedLabel = generatedLabel,
+            shopName = shopName,
             outputStream = outputStream,
         )
         return records.size
@@ -101,6 +105,7 @@ object CalculationHistoryPdfExporter {
         totalRecords: Int,
         totalPages: Int,
         generatedLabel: String,
+        shopName: String,
         paints: PdfPaints,
         outputStream: OutputStream,
     ) {
@@ -117,6 +122,7 @@ object CalculationHistoryPdfExporter {
                     canvas = canvas,
                     paints = paints,
                     generatedLabel = generatedLabel,
+                    shopName = shopName,
                     totalRecords = totalRecords,
                     pageNumber = pageIndex + 1,
                     totalPages = totalPages,
@@ -175,6 +181,7 @@ object CalculationHistoryPdfExporter {
         totalRecords: Int,
         totalPages: Int,
         generatedLabel: String,
+        shopName: String,
         outputStream: OutputStream,
     ) {
         // Object layout:
@@ -200,6 +207,7 @@ object CalculationHistoryPdfExporter {
                 pageRows = pages.getOrElse(pageIndex) { emptyList() },
                 totalRecords = totalRecords,
                 generatedLabel = generatedLabel,
+                shopName = shopName,
                 pageNumber = pageIndex + 1,
                 totalPages = totalPages,
             ).toByteArray(Charsets.US_ASCII)
@@ -237,6 +245,7 @@ object CalculationHistoryPdfExporter {
         pageRows: List<LayoutRow>,
         totalRecords: Int,
         generatedLabel: String,
+        shopName: String,
         pageNumber: Int,
         totalPages: Int,
     ): String {
@@ -252,7 +261,8 @@ object CalculationHistoryPdfExporter {
 
         // Header emerald bar
         rect(MARGIN_X, MARGIN_X, CONTENT_WIDTH, HEADER_HEIGHT, 0f, 0.427f, 0.239f)
-        text("Caisse - Calculation History", MARGIN_X + 18f, MARGIN_X + 32f, "F2", 18f, 1f, 1f, 1f)
+        val headerTitle = if (shopName.isNotBlank()) "${shopName.trim().take(28)} - Calculations" else "Caisse - Calculation History"
+        text(headerTitle, MARGIN_X + 18f, MARGIN_X + 32f, "F2", 18f, 1f, 1f, 1f)
         text("Generated $generatedLabel", MARGIN_X + 18f, MARGIN_X + 52f, "F1", 10.5f, 0.86f, 0.97f, 0.91f)
         text("Total Entries: $totalRecords  |  Page $pageNumber of $totalPages", MARGIN_X + 18f, MARGIN_X + 68f, "F2", 9.5f, 0.70f, 0.96f, 0.77f)
 
@@ -374,6 +384,7 @@ object CalculationHistoryPdfExporter {
         canvas: Canvas,
         paints: PdfPaints,
         generatedLabel: String,
+        shopName: String,
         totalRecords: Int,
         pageNumber: Int,
         totalPages: Int,
@@ -386,8 +397,9 @@ object CalculationHistoryPdfExporter {
         )
         canvas.drawRoundRect(headerRect, 14f, 14f, paints.headerBg)
 
+        val title = if (shopName.isNotBlank()) "${shopName.trim().take(28)} — Calculations" else "Caisse — Calculation History"
         canvas.drawText(
-            "Caisse — Calculation History",
+            title,
             MARGIN_X + 18f,
             MARGIN_X + 32f,
             paints.headerTitle,

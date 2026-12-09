@@ -69,7 +69,6 @@ class CrashRecoveryActivity : ComponentActivity() {
                             label = "Caisse Diagnostic",
                             text = diagnostic,
                             toastMessage = "Sanitized diagnostic copied",
-                            autoClearClipboard = false,
                         )
                     },
                 )

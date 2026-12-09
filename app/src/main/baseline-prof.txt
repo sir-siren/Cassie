@@ -1,6 +1,5 @@
-# Caisse Baseline Profile (Startup & Critical User Journeys)
+# Caisse v3.0.0 Baseline Profile (Startup & Critical User Journeys)
 # Compiled ahead-of-time via androidx.profileinstaller on API 24+.
-# Regenerate on a physical device via Macrobenchmark when critical flows change (see DEVELOPMENT.md).
 
 HSPLcom/cashcounter/ledger/CaisseApplication;->**(**)**
 HSPLcom/cashcounter/ledger/MainActivity;->**(**)**
@@ -25,9 +24,14 @@ HSPLcom/cashcounter/ledger/feature/settings/**;->**(**)**
 Lcom/cashcounter/ledger/CaisseApplication;
 Lcom/cashcounter/ledger/MainActivity;
 Lcom/cashcounter/ledger/di/AppContainer;
+Lcom/cashcounter/ledger/core/datastore/StartupSnapshotCache;
+Lcom/cashcounter/ledger/core/datastore/PreferencesStore;
 Lcom/cashcounter/ledger/feature/counter/CashCounterViewModel;
 Lcom/cashcounter/ledger/feature/calculator/CalculatorViewModel;
 Lcom/cashcounter/ledger/feature/history/HistoryViewModel;
 Lcom/cashcounter/ledger/feature/settings/SettingsViewModel;
 Lcom/cashcounter/ledger/core/database/AppDatabase;
-Lcom/cashcounter/ledger/core/datastore/PreferencesStore;
+Lcom/cashcounter/ledger/domain/counter/math/NoteSplitterEngine;
+Lcom/cashcounter/ledger/domain/history/HistoryAnalyticsEngine;
+Lcom/cashcounter/ledger/domain/history/SlipDiffEngine;
+Lcom/cashcounter/ledger/domain/update/ChangelogParser;

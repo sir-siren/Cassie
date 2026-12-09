@@ -1,0 +1,22 @@
+# Caisse v3.0.0 DEX Startup Profile
+# Guides R8 / D8 to pack cold-start classes into primary classes.dex for minimal page faults.
+Lcom/cashcounter/ledger/CaisseApplication;
+Lcom/cashcounter/ledger/MainActivity;
+Lcom/cashcounter/ledger/CaisseAppKt;
+Lcom/cashcounter/ledger/di/AppContainer;
+Lcom/cashcounter/ledger/core/datastore/StartupSnapshotCache;
+Lcom/cashcounter/ledger/core/datastore/PreferencesStore;
+Lcom/cashcounter/ledger/core/designsystem/ThemeKt;
+Lcom/cashcounter/ledger/core/designsystem/ColorKt;
+Lcom/cashcounter/ledger/core/designsystem/CaisseIcons;
+Lcom/cashcounter/ledger/navigation/AppDestination;
+Lcom/cashcounter/ledger/navigation/CaisseNavigationBarKt;
+Lcom/cashcounter/ledger/core/model/UserSettings;
+Lcom/cashcounter/ledger/core/model/AccentColor;
+Lcom/cashcounter/ledger/core/model/StartupTab;
+Lcom/cashcounter/ledger/core/model/Currencies;
+Lcom/cashcounter/ledger/feature/counter/CashCounterViewModel;
+Lcom/cashcounter/ledger/feature/counter/CounterRouteKt;
+Lcom/cashcounter/ledger/feature/counter/CounterScreenKt;
+Lcom/cashcounter/ledger/feature/counter/CounterUiState;
+Lcom/cashcounter/ledger/core/common/CurrencyFormatter;

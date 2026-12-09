@@ -65,11 +65,6 @@ private val CountInputShape = RoundedCornerShape(8.dp)
 private val IconTileShape = RoundedCornerShape(4.dp)
 private val ChipShape4 = RoundedCornerShape(4.dp)
 
-/**
- * Ergonomic Color-Coded Denomination Section Container:
- * Separates Banknotes (Iris Violet) from Coins (Warm Honey Gold) with compact,
- * high-density single-row cards so all 6 Indian banknotes fit cleanly in view without endless scrolling.
- */
 @Composable
 fun DenominationSectionContainer(
     title: String,
@@ -91,6 +86,7 @@ fun DenominationSectionContainer(
     modifier: Modifier = Modifier,
 ) {
     val palette = ExpressiveTheme.palette
+    val compact = ExpressiveTheme.compactDensity
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val hasActive = rows.any { it.isActive }
@@ -108,17 +104,16 @@ fun DenominationSectionContainer(
         shape = SectionContainerShape,
         color = sectionBg,
         border = BorderStroke(
-            width = if (hasActive) 1.5.dp else 1.dp,
-            color = if (hasActive) sectionAccent.copy(alpha = 0.72f) else sectionBorder,
+            width = 1.dp,
+            color = if (hasActive && !palette.isDark) sectionAccent.copy(alpha = 0.42f) else sectionBorder,
         ),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = 8.dp, vertical = if (compact) 7.dp else 10.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
         ) {
-            // Compact Section Header + Live Section Total Pill
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -133,7 +128,7 @@ fun DenominationSectionContainer(
                     Surface(
                         shape = IconTileShape,
                         color = badgeBg,
-                        modifier = Modifier.size(32.dp),
+                        modifier = Modifier.size(if (compact) 28.dp else 32.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -151,7 +146,7 @@ fun DenominationSectionContainer(
                         Text(
                             text = title,
                             style = ExpressiveTheme.typography.labelLargeEmphasized,
-                            color = sectionAccent,
+                            color = if (palette.isDark) MaterialTheme.colorScheme.onSurface else sectionAccent,
                         )
                         Text(
                             text = "• $subtitle",
@@ -164,7 +159,14 @@ fun DenominationSectionContainer(
                 Surface(
                     shape = ChipShape4,
                     color = if (hasActive) totalBg else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = if (palette.isDark) 0.55f else 0.92f),
-                    border = BorderStroke(1.dp, if (hasActive) sectionAccent.copy(alpha = 0.65f) else sectionBorder),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (hasActive) {
+                            if (palette.isDark) palette.strongBorder else sectionAccent.copy(alpha = 0.45f)
+                        } else {
+                            sectionBorder
+                        },
+                    ),
                 ) {
                     AutoSizeAmountText(
                         text = formattedSectionTotal,
@@ -180,19 +182,18 @@ fun DenominationSectionContainer(
                 }
             }
 
-            // Bundle Step Presets (±1, +10, +50, +100) for rapid cash-strap tallying
             if (showBundlePresets && onStepMagnitudeChange != null) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 2.dp, vertical = 2.dp),
+                        .padding(horizontal = 2.dp, vertical = 1.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
                         text = "STEP",
                         style = ExpressiveTheme.typography.labelSmallEmphasized,
-                        color = sectionAccent.copy(alpha = 0.85f),
+                        color = if (palette.isDark) MaterialTheme.colorScheme.onSurfaceVariant else sectionAccent.copy(alpha = 0.85f),
                     )
                     CashCounterUiState.BUNDLE_STEP_OPTIONS.forEach { preset ->
                         val selected = stepMagnitude == preset
@@ -203,26 +204,30 @@ fun DenominationSectionContainer(
                             },
                             shape = ChipShape4,
                             color = if (selected) {
-                                badgeBg
+                                if (palette.isDark) MaterialTheme.colorScheme.primaryContainer else badgeBg
                             } else {
                                 MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = if (palette.isDark) 0.6f else 0.95f)
                             },
                             contentColor = if (selected) {
-                                badgeFg
+                                if (palette.isDark) MaterialTheme.colorScheme.onPrimaryContainer else badgeFg
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             border = BorderStroke(
-                                width = if (selected) 1.25.dp else 1.dp,
-                                color = if (selected) sectionAccent.copy(alpha = 0.72f) else sectionBorder,
+                                width = 1.dp,
+                                color = if (selected) {
+                                    if (palette.isDark) sectionAccent.copy(alpha = 0.38f) else sectionAccent.copy(alpha = 0.55f)
+                                } else {
+                                    sectionBorder
+                                },
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = 36.dp)
+                                .defaultMinSize(minHeight = if (compact) 32.dp else 36.dp)
                                 .testTag(if (isCoinsSection) "coins_bundle_$preset" else "notes_bundle_$preset"),
                         ) {
                             Box(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = if (compact) 4.dp else 6.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -268,12 +273,6 @@ fun DenominationSectionContainer(
     }
 }
 
-/**
- * Ergonomic Single-Row Speed Denomination Card (~64dp):
- * - Left: High-contrast Denomination Pill + live auto-sizing subtotal underneath + inline quick-clear (×).
- * - Right (right-thumb natural arc): Unified (−) [ qty ] (+) press-and-hold stepper dock.
- * Cuts vertical scroll distance nearly in half so cashiers see and tap all notes in one glance.
- */
 @Composable
 fun DenominationRow(
     index: Int,
@@ -297,12 +296,11 @@ fun DenominationRow(
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val palette = ExpressiveTheme.palette
+    val compact = ExpressiveTheme.compactDensity
     val accent = remember(spec.value, spec.isCoin) { denominationAccentColor(spec.value, spec.isCoin) }
 
-    val handleCountChange: (String) -> Unit = remember(spec.id, onCountChange, view, hapticsEnabled) {
-        { value ->
-            onCountChange(spec.id, value)
-        }
+    val handleCountChange: (String) -> Unit = remember(spec.id, onCountChange) {
+        { value -> onCountChange(spec.id, value) }
     }
     val textFieldState = rememberCursorSafeTextFieldState(
         externalValue = row.countText,
@@ -330,12 +328,13 @@ fun DenominationRow(
         }
     }
 
-    val inputFontSize = remember(localText.length) {
+    val inputFontSize = remember(localText.length, compact) {
+        val base = if (compact) 15.sp else 17.sp
         when {
             localText.length >= 11 -> 11.sp
             localText.length >= 8 -> 13.sp
-            localText.length >= 5 -> 15.sp
-            else -> 17.sp
+            localText.length >= 5 -> 14.sp
+            else -> base
         }
     }
 
@@ -343,16 +342,20 @@ fun DenominationRow(
         index = index,
         count = totalCount,
         isEmphasized = isActive,
-        emphasizedColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        emphasizedColor = if (palette.isDark) {
+            MaterialTheme.colorScheme.surfaceContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLowest
+        },
         defaultColor = if (palette.isDark) {
             MaterialTheme.colorScheme.surfaceContainerLow
         } else {
             MaterialTheme.colorScheme.surfaceContainerLowest
         },
         borderColor = if (isActive) {
-            sectionAccent
+            if (palette.isDark) palette.strongBorder else sectionAccent.copy(alpha = 0.52f)
         } else {
-            sectionBorder.copy(alpha = 0.55f)
+            sectionBorder
         },
         modifier = Modifier
             .fillMaxWidth()
@@ -361,33 +364,32 @@ fun DenominationRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = if (compact) 5.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Left identity + live subtotal column (fast left-to-right visual scanning)
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Surface(
                         shape = ChipShape4,
                         color = accent,
-                        modifier = Modifier.defaultMinSize(minWidth = 64.dp),
+                        modifier = Modifier.defaultMinSize(minWidth = if (compact) 56.dp else 64.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 3.dp else 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
                             Text(
                                 text = "₹${spec.label}",
                                 style = ExpressiveTheme.typography.numericTitle.copy(
-                                    fontSize = 14.sp,
+                                    fontSize = if (compact) 13.sp else 14.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                 ),
                                 color = Color.White,
@@ -406,6 +408,23 @@ fun DenominationRow(
                         }
                     }
 
+                    if (row.bankBundleBadge != null) {
+                        Surface(
+                            shape = ChipShape4,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(1.dp, palette.border),
+                            modifier = Modifier.testTag("denom_bundle_${spec.id}"),
+                        ) {
+                            Text(
+                                text = row.bankBundleBadge,
+                                style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 9.5.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+
                     if (isActive || localText.isNotEmpty()) {
                         Surface(
                             onClick = handleClear,
@@ -414,14 +433,14 @@ fun DenominationRow(
                             contentColor = palette.onDebitContainer,
                             border = BorderStroke(1.dp, palette.debit.copy(alpha = 0.28f)),
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(if (compact) 24.dp else 28.dp)
                                 .testTag("denom_clear_${spec.id}"),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Filled.Close,
                                     contentDescription = "Clear ₹${spec.label} ${spec.displayKind} count",
-                                    modifier = Modifier.size(14.dp),
+                                    modifier = Modifier.size(13.dp),
                                 )
                             }
                         }
@@ -431,11 +450,11 @@ fun DenominationRow(
                 AutoSizeAmountText(
                     text = row.formattedSubtotal,
                     color = if (isActive) {
-                        sectionAccent
+                        if (palette.isDark) MaterialTheme.colorScheme.onSurface else sectionAccent
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
                     },
-                    maxFontSize = 15.sp,
+                    maxFontSize = if (compact) 13.5.sp else 15.sp,
                     minFontSize = 10.sp,
                     fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Medium,
                     maxLines = 1,
@@ -446,7 +465,6 @@ fun DenominationRow(
                 )
             }
 
-            // Right-Thumb Ergonomic Stepper Control Cluster: (−) [ qty ] (+)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -465,22 +483,38 @@ fun DenominationRow(
 
                 Surface(
                     shape = CountInputShape,
-                    color = if (isActive || isFocused) {
-                        sectionTotalBg.copy(alpha = if (palette.isDark) 0.42f else 0.55f)
+                    color = if (palette.isDark) {
+                        if (isActive || isFocused) {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        }
                     } else {
-                        MaterialTheme.colorScheme.surfaceContainerLow
+                        if (isActive || isFocused) {
+                            sectionTotalBg.copy(alpha = 0.55f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        }
                     },
                     border = BorderStroke(
-                        width = if (isFocused) 1.75.dp else if (isActive) 1.4.dp else 1.dp,
-                        color = if (isActive || isFocused) {
-                            sectionAccent
+                        width = if (isFocused) 1.5.dp else 1.dp,
+                        color = if (palette.isDark) {
+                            when {
+                                isFocused -> sectionAccent.copy(alpha = 0.68f)
+                                isActive -> palette.strongBorder
+                                else -> sectionBorder
+                            }
                         } else {
-                            sectionBorder.copy(alpha = 0.65f)
+                            when {
+                                isFocused -> sectionAccent
+                                isActive -> sectionAccent.copy(alpha = 0.65f)
+                                else -> sectionBorder
+                            }
                         },
                     ),
                     modifier = Modifier
                         .width(if (localText.length >= 6) 90.dp else 74.dp)
-                        .height(46.dp),
+                        .height(if (compact) 40.dp else 46.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         val baseInputMod = Modifier
@@ -527,7 +561,7 @@ fun DenominationRow(
                                         Text(
                                             text = "0",
                                             style = ExpressiveTheme.typography.numericTitle.copy(
-                                                fontSize = 16.sp,
+                                                fontSize = if (compact) 14.sp else 16.sp,
                                                 textAlign = TextAlign.Center,
                                             ),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
@@ -546,8 +580,8 @@ fun DenominationRow(
                     enabled = true,
                     stepSign = 1,
                     stepMagnitude = stepMagnitude,
-                    containerColor = sectionTotalBg,
-                    contentColor = sectionTotalFg,
+                    containerColor = if (palette.isDark) MaterialTheme.colorScheme.surfaceContainerHighest else sectionTotalBg,
+                    contentColor = if (palette.isDark) MaterialTheme.colorScheme.onSurface else sectionTotalFg,
                     onStep = handleStep,
                     modifier = Modifier.testTag("denom_inc_${spec.id}"),
                 )

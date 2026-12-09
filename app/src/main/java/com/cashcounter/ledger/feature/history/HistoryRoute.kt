@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cashcounter.ledger.core.common.runSuspendCatching
 import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
-import com.cashcounter.ledger.core.designsystem.LocalAutoClearClipboard
 import com.cashcounter.ledger.core.export.CashSlipImageExporter
 import com.cashcounter.ledger.core.export.CashSlipPdfExporter
 import com.cashcounter.ledger.core.model.CashCountRecord
@@ -34,7 +33,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Stateful History feature entry point binding [HistoryViewModel] and crash-proof platform
- * launchers (SAF PDF export with FileProvider fallback, PNG slip sharing, Clipboard, Share)
+ * launchers (single-slip PDF, Period Audit PDF, PNG slip sharing, Clipboard, Share)
  * to the stateless [HistoryScreen].
  */
 @Composable
@@ -49,7 +48,6 @@ fun HistoryRoute(
     val context = LocalContext.current
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
-    val autoClearClipboard = LocalAutoClearClipboard.current
     val pickerGuard = LocalExternalPickerGuard.current
     val scope = rememberCoroutineScope()
     val safeHandler = remember(context) {
@@ -67,8 +65,14 @@ fun HistoryRoute(
         if (uri == null || record == null) return@rememberLauncherForActivityResult
         scope.launch(safeHandler) {
             val lang = state.wordsLanguage
+            val shopName = state.shopName
             val ok = SafePlatformActions.safeWriteStagedToUri(context, uri, ".pdf") { stream ->
-                CashSlipPdfExporter.exportSingleSlipToPdf(record, lang, stream)
+                CashSlipPdfExporter.exportSingleSlipToPdf(
+                    record = record,
+                    wordsLanguage = lang,
+                    outputStream = stream,
+                    shopName = shopName,
+                )
             }.getOrDefault(false)
             if (ok) {
                 CaisseHaptics.confirm(view, hapticsEnabled)
@@ -79,11 +83,77 @@ fun HistoryRoute(
         }
     }
 
+    val auditPdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf"),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch(safeHandler) {
+            val (periodLabel, records) = withContext(Dispatchers.IO) {
+                viewModel.getPeriodRecordsForAuditPdf()
+            }
+            val shopName = state.shopName
+            val ok = SafePlatformActions.safeWriteStagedToUri(context, uri, ".pdf") { stream ->
+                CashSlipPdfExporter.exportRegisterReportToPdf(
+                    records = records,
+                    outputStream = stream,
+                    shopName = shopName,
+                    periodLabel = periodLabel,
+                )
+                true
+            }.getOrDefault(false)
+            if (ok) {
+                CaisseHaptics.confirm(view, hapticsEnabled)
+                SafePlatformActions.safeToast(context, "$periodLabel audit PDF saved (${records.size} slips)")
+            } else {
+                SafePlatformActions.safeToast(context, "Could not save audit PDF")
+            }
+        }
+    }
+
     HistoryScreen(
         state = state,
         windowTier = windowTier,
         listState = listState,
         onSelectWindow = viewModel::setSummaryWindow,
+        onSelectViewMode = viewModel::setViewMode,
+        onExportPeriodAuditPdf = {
+            val periodSlug = state.filterState.summaryWindow.name.lowercase()
+            val fileName = "caisse_audit_${periodSlug}_${System.currentTimeMillis() / 1000L}.pdf"
+            val launched = SafePlatformActions.safeLaunchCreateDocument(
+                launcher = auditPdfLauncher,
+                suggestedFileName = fileName,
+                onBeforeLaunch = pickerGuard,
+            )
+            if (!launched) {
+                scope.launch(safeHandler) {
+                    val (periodLabel, records) = withContext(Dispatchers.IO) {
+                        viewModel.getPeriodRecordsForAuditPdf()
+                    }
+                    val bytes = withContext(Dispatchers.IO) {
+                        runSuspendCatching {
+                            CashSlipPdfExporter.renderRegisterReportPdfBytes(
+                                records = records,
+                                shopName = state.shopName,
+                                periodLabel = periodLabel,
+                            )
+                        }.getOrNull()
+                    }
+                    val shared = bytes != null && bytes.isNotEmpty() && SafePlatformActions.shareCacheExportFile(
+                        context = context,
+                        fileName = fileName,
+                        mimeType = "application/pdf",
+                        bytes = bytes,
+                        chooserTitle = "Export $periodLabel Audit PDF",
+                        onBeforeLaunch = pickerGuard,
+                    )
+                    if (shared) {
+                        CaisseHaptics.confirm(view, hapticsEnabled)
+                    } else {
+                        SafePlatformActions.safeToast(context, "Could not export audit PDF on this device")
+                    }
+                }
+            }
+        },
         onSearchChange = viewModel::setSearchQuery,
         onFlowFilterChange = viewModel::setFlowFilter,
         onSelectRecord = { record ->
@@ -91,6 +161,12 @@ fun HistoryRoute(
             viewModel.selectRecord(record.id)
         },
         onDismissDetail = { viewModel.selectRecord(null) },
+        onStartCompare = { record ->
+            CaisseHaptics.click(view, hapticsEnabled)
+            viewModel.startCompare(record.id)
+            SafePlatformActions.safeToast(context, "Now tap a second slip to compare")
+        },
+        onClearCompare = viewModel::clearCompare,
         onLoadMore = viewModel::loadMore,
         onReloadRecord = { record ->
             CaisseHaptics.click(view, hapticsEnabled)
@@ -102,9 +178,8 @@ fun HistoryRoute(
             ShareUtils.copyToClipboard(
                 context = context,
                 label = "Caisse Cash Slip",
-                text = ReceiptFormatter.formatCashSlip(record, state.wordsLanguage),
+                text = ReceiptFormatter.formatCashSlip(record, state.wordsLanguage, state.shopName),
                 toastMessage = "Cash slip copied",
-                autoClearClipboard = autoClearClipboard,
             )
         },
         onShareRecord = { record ->
@@ -113,7 +188,7 @@ fun HistoryRoute(
             ShareUtils.shareText(
                 context = context,
                 subject = "Caisse Cash Slip",
-                text = ReceiptFormatter.formatCashSlip(record, state.wordsLanguage),
+                text = ReceiptFormatter.formatCashSlip(record, state.wordsLanguage, state.shopName),
             )
         },
         onShareSlipImage = { record ->
@@ -122,7 +197,12 @@ fun HistoryRoute(
                 pickerGuard()
                 val ok = withContext(Dispatchers.IO) {
                     runSuspendCatching {
-                        CashSlipImageExporter.shareSlipImage(context, record, state.wordsLanguage)
+                        CashSlipImageExporter.shareSlipImage(
+                            context = context,
+                            record = record,
+                            wordsLanguage = state.wordsLanguage,
+                            shopName = state.shopName,
+                        )
                     }.getOrDefault(false)
                 }
                 if (!ok) {
@@ -143,7 +223,11 @@ fun HistoryRoute(
                 scope.launch(safeHandler) {
                     val bytes = withContext(Dispatchers.IO) {
                         runSuspendCatching {
-                            CashSlipPdfExporter.renderSingleSlipPdfBytes(record, state.wordsLanguage)
+                            CashSlipPdfExporter.renderSingleSlipPdfBytes(
+                                record = record,
+                                wordsLanguage = state.wordsLanguage,
+                                shopName = state.shopName,
+                            )
                         }.getOrNull()
                     }
                     val shared = bytes != null && bytes.isNotEmpty() && SafePlatformActions.shareCacheExportFile(
