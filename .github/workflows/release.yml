@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Semantic release tag to publish (e.g. v2.10.0)'
+        description: 'Semantic release tag to publish (e.g. v3.0.2)'
         required: true
         type: string
       prerelease:
@@ -50,10 +50,10 @@ jobs:
                     *) TAG="v${RAW_TAG}" ;;
                   esac
 
-          if ! [[ "${TAG}" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Invalid release tag '${RAW_TAG}'. Use Semantic Versioning like v2.10.0 (or v2.11.0-beta.1)."
-            exit 1
-          fi
+                  if ! [[ "${TAG}" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
+                    echo "::error::Invalid release tag '${RAW_TAG}'. Use Semantic Versioning like v2.10.0 (or v2.11.0-beta.1)."
+                    exit 1
+                  fi
 
                   MAJOR="${BASH_REMATCH[1]}"
                   MINOR="${BASH_REMATCH[2]}"
@@ -98,25 +98,23 @@ jobs:
               with:
                   gradle-version: "9.3.1"
 
-      - name: Verify signing secrets & decode release keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          MISSING=""
-          [ -z "${KEYSTORE_BASE64}" ] && MISSING="${MISSING} KEYSTORE_BASE64"
-          [ -z "${STORE_PASSWORD}" ] && MISSING="${MISSING} STORE_PASSWORD"
-          [ -z "${KEY_PASSWORD}" ] && MISSING="${MISSING} KEY_PASSWORD"
-          if [ -n "${MISSING}" ]; then
-            echo "::error::Missing required GitHub Actions secrets:${MISSING}. See docs/action_release.md for setup steps."
-            exit 1
-          fi
-
+            - name: Verify signing secrets & decode release keystore
+              env:
+                KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+                STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+                KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  MISSING=""
+                  [ -z "${KEYSTORE_BASE64}" ] && MISSING="${MISSING} KEYSTORE_BASE64"
+                  [ -z "${STORE_PASSWORD}" ] && MISSING="${MISSING} STORE_PASSWORD"
+                  [ -z "${KEY_PASSWORD}" ] && MISSING="${MISSING} KEY_PASSWORD"
+                  if [ -n "${MISSING}" ]; then
+                    echo "::error::Missing required GitHub Actions secrets:${MISSING}. See docs/action_release.md for setup steps."
+                    exit 1
+                  fi
                   printf '%s' "${KEYSTORE_BASE64}" | tr -d '[:space:]' | base64 -d > "${RUNNER_TEMP}/caisse-upload.jks"
-
                   if ! keytool -list \
                     -keystore "${RUNNER_TEMP}/caisse-upload.jks" \
                     -alias upload \
@@ -125,15 +123,15 @@ jobs:
                     exit 1
                   fi
 
-      - name: Build signed R8 APK + AAB
-        env:
-          KEYSTORE_PATH: ${{ runner.temp }}/caisse-upload.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          GITHUB_REPO: ${{ github.repository }}
-          APP_VERSION_NAME: ${{ steps.meta.outputs.base_version }}
-        run: |
-          gradle :app:assembleRelease :app:bundleRelease --console=plain
+            - name: Build signed R8 APK + AAB
+              env:
+                KEYSTORE_PATH: ${{ runner.temp }}/caisse-upload.jks
+                STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+                KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+                GITHUB_REPO: ${{ github.repository }}
+                APP_VERSION_NAME: ${{ steps.meta.outputs.base_version }}
+              run: |
+                  gradle :app:assembleRelease :app:bundleRelease --console=plain
 
             - name: Verify APK signature & package versioned release artifacts
               shell: bash
