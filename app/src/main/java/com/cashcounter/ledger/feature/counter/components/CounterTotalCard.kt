@@ -83,8 +83,7 @@ fun CounterTotalCard(
     val cs = MaterialTheme.colorScheme
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
-    val isLight = !palette.isDark
-    val heroBorder = BorderStroke(if (isLight) 1.5.dp else 1.dp, if (isLight) palette.strongBorder else palette.border)
+    val heroBorder = BorderStroke(1.5.dp, if (palette.isDark) palette.calc.limeBorder else palette.strongBorder)
 
     if (isCompactTypingMode) {
         Surface(
@@ -139,7 +138,6 @@ fun CounterTotalCard(
                     shape = CompactChipShape,
                     color = palette.heroBadgeBg,
                     contentColor = palette.heroBadgeFg,
-                    border = if (palette.isDark) BorderStroke(1.dp, palette.strongBorder) else null,
                     modifier = Modifier
                         .defaultMinSize(minHeight = 34.dp)
                         .testTag("counter_hide_keyboard_button"),
@@ -196,17 +194,16 @@ fun CounterTotalCard(
                             "LIVE REGISTER"
                         },
                         style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
-                            fontSize = if (isLight) 11.sp else 10.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                         ),
-                        color = if (isLight) palette.heroCardFg else palette.heroCardFg.copy(alpha = 0.84f),
+                        color = palette.heroCardFg,
                         maxLines = 1,
                     )
                     if (state.totalBankBundles.signum() > 0) {
                         Surface(
-                            shape = if (isLight) PiecesBadgeShape else CompactChipShape,
+                            shape = PiecesBadgeShape,
                             color = palette.heroPillBg,
-                            border = if (isLight) null else BorderStroke(1.dp, palette.border),
                             modifier = Modifier.testTag("counter_bundles_badge"),
                         ) {
                             Text(
@@ -222,21 +219,13 @@ fun CounterTotalCard(
                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                     Surface(
                         onClick = onToggleTargetInput,
-                        shape = if (isLight) PiecesBadgeShape else CompactChipShape,
+                        shape = PiecesBadgeShape,
                         color = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeBg else palette.heroPillBg,
                         contentColor = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeFg else palette.heroPillFg,
-                        border = when {
-                            isLight -> null
-                            showTargetInput || state.expectedAmount != null -> BorderStroke(1.dp, palette.strongBorder)
-                            else -> BorderStroke(1.dp, palette.border)
-                        },
                         modifier = Modifier.testTag("counter_reconcile_toggle"),
                     ) {
                         Row(
-                            modifier = Modifier.padding(
-                                horizontal = if (isLight) 10.dp else 8.dp,
-                                vertical = if (isLight) 5.dp else 4.dp,
-                            ),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
@@ -285,7 +274,6 @@ fun CounterTotalCard(
                 Surface(
                     shape = PiecesBadgeShape,
                     color = palette.heroBadgeBg,
-                    border = if (palette.isDark) BorderStroke(1.dp, palette.strongBorder) else null,
                     modifier = Modifier
                         .widthIn(min = 58.dp, max = 132.dp)
                         .testTag("counter_notes_badge"),
@@ -319,18 +307,11 @@ fun CounterTotalCard(
 
             Text(
                 text = state.amountInWords,
-                style = if (isLight) {
-                    MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.sp,
-                        lineHeight = 15.sp,
-                    )
-                } else {
-                    ExpressiveTheme.typography.editorialSubtitleItalic.copy(
-                        fontSize = 11.5.sp,
-                        lineHeight = 14.5.sp,
-                    )
-                },
-                color = palette.heroCardFg.copy(alpha = if (isLight) 0.85f else 0.90f),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 12.sp,
+                    lineHeight = 15.sp,
+                ),
+                color = palette.heroCardFg.copy(alpha = 0.85f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -341,9 +322,8 @@ fun CounterTotalCard(
             if (state.hasDigitalSettlement) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Surface(
-                    shape = if (isLight) PiecesBadgeShape else CompactChipShape,
+                    shape = PiecesBadgeShape,
                     color = palette.heroPillBg,
-                    border = if (isLight) null else BorderStroke(1.dp, palette.border),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("counter_shift_grand_total_bar"),
@@ -363,7 +343,7 @@ fun CounterTotalCard(
                         Text(
                             text = styledNumericText("Shift Total ${state.formattedShiftGrandTotal}"),
                             style = ExpressiveTheme.typography.labelMediumEmphasized.copy(fontWeight = FontWeight.ExtraBold),
-                            color = if (isLight) palette.heroCardBg else palette.heroAmountColor,
+                            color = palette.heroCardBg,
                         )
                     }
                 }

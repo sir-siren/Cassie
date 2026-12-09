@@ -271,29 +271,16 @@ fun LedgerCard(
 fun caisseTextFieldColors(): TextFieldColors {
     val cs = MaterialTheme.colorScheme
     val palette = LocalLedgerPalette.current
-    if (!palette.isDark) {
-        return OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = cs.surface,
-            unfocusedContainerColor = cs.surface,
-            focusedBorderColor = palette.strongBorder,
-            unfocusedBorderColor = palette.border,
-            focusedLabelColor = palette.strongBorder,
-            unfocusedLabelColor = cs.onSurfaceVariant,
-            focusedTextColor = cs.onSurface,
-            unfocusedTextColor = cs.onSurface,
-            cursorColor = palette.strongBorder,
-        )
-    }
     return OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = cs.surfaceContainerLowest,
-        unfocusedContainerColor = cs.surfaceContainerLow,
-        focusedBorderColor = cs.primary,
-        unfocusedBorderColor = cs.outlineVariant,
-        focusedLabelColor = cs.primary,
+        focusedContainerColor = cs.surface,
+        unfocusedContainerColor = cs.surface,
+        focusedBorderColor = if (palette.isDark) cs.primary else palette.strongBorder,
+        unfocusedBorderColor = palette.strongBorder,
+        focusedLabelColor = if (palette.isDark) cs.primary else palette.strongBorder,
         unfocusedLabelColor = cs.onSurfaceVariant,
         focusedTextColor = cs.onSurface,
         unfocusedTextColor = cs.onSurface,
-        cursorColor = cs.primary,
+        cursorColor = if (palette.isDark) cs.primary else palette.strongBorder,
     )
 }
 
@@ -372,58 +359,35 @@ fun EmptyStateBox(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        if (!palette.isDark) {
-            ExpressiveCookieBadge(
-                containerColor = palette.calc.limeFill,
-                shape = RoundedCornerShape(28.dp),
-                modifier = Modifier.size(96.dp),
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = palette.strongBorder,
-                    modifier = Modifier.size(42.dp),
-                )
-            }
-        } else {
-            ExpressiveCookieBadge(
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                shape = ExpressiveTheme.shapes.cookie12,
-                modifier = Modifier.size(76.dp),
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier.size(30.dp),
-                )
-            }
+        ExpressiveCookieBadge(
+            containerColor = palette.calc.limeFill,
+            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.size(96.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = palette.heroCardFg,
+                modifier = Modifier.size(42.dp),
+            )
         }
-        Spacer(modifier = Modifier.height(if (!palette.isDark) 20.dp else 18.dp))
+        Spacer(modifier = Modifier.height(20.dp))
         Text(
             text = title,
-            style = if (!palette.isDark) {
-                MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 23.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            } else {
-                ExpressiveTheme.typography.titleMediumEmphasized
-            },
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontSize = 23.sp,
+                fontWeight = FontWeight.Bold,
+            ),
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
-        Spacer(modifier = Modifier.height(if (!palette.isDark) 10.dp else 8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = subtitle,
-            style = if (!palette.isDark) {
-                MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 15.5.sp,
-                    lineHeight = 22.sp,
-                )
-            } else {
-                MaterialTheme.typography.bodyMedium
-            },
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = 15.5.sp,
+                lineHeight = 22.sp,
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
@@ -454,7 +418,32 @@ fun denominationAccentColor(value: Long, isCoin: Boolean): Color {
 
 data class DenominationBadgeColors(val fill: Color, val content: Color, val border: Color)
 
-fun denominationBadgeColors(value: Long, isCoin: Boolean): DenominationBadgeColors {
+fun denominationBadgeColors(
+    value: Long,
+    isCoin: Boolean,
+    isDark: Boolean = false,
+): DenominationBadgeColors {
+    if (isDark) {
+        if (isCoin) {
+            return when (value) {
+                20L -> DenominationBadgeColors(Color(0xFF2C200C), Color(0xFFF6C667), Color(0xFF9E7022))
+                10L -> DenominationBadgeColors(Color(0xFF2D1910), Color(0xFFFFB28A), Color(0xFFA85B32))
+                5L -> DenominationBadgeColors(Color(0xFF2A2309), Color(0xFFF5D867), Color(0xFF9E811B))
+                2L -> DenominationBadgeColors(Color(0xFF102230), Color(0xFF8FD0F8), Color(0xFF2E7FB2))
+                1L -> DenominationBadgeColors(Color(0xFF2C1320), Color(0xFFFF9EC9), Color(0xFFA93A6B))
+                else -> DenominationBadgeColors(Color(0xFF2C200C), Color(0xFFF6C667), Color(0xFF9E7022))
+            }
+        }
+        return when (value) {
+            500L -> DenominationBadgeColors(Color(0xFF0E2920), Color(0xFF6EE7B7), Color(0xFF158764))
+            200L -> DenominationBadgeColors(Color(0xFF2C180B), Color(0xFFFDBA74), Color(0xFFC25A10))
+            100L -> DenominationBadgeColors(Color(0xFF1A1433), Color(0xFFC4B5FD), Color(0xFF6B4FE8))
+            50L -> DenominationBadgeColors(Color(0xFF0C242B), Color(0xFF67E8F9), Color(0xFF147D91))
+            20L -> DenominationBadgeColors(Color(0xFF1E280A), Color(0xFFC6E86B), Color(0xFF6B910C))
+            10L -> DenominationBadgeColors(Color(0xFF2D1111), Color(0xFFFCA5A5), Color(0xFFC9362B))
+            else -> DenominationBadgeColors(Color(0xFF0E2920), Color(0xFF6EE7B7), Color(0xFF158764))
+        }
+    }
     if (isCoin) {
         return when (value) {
             20L -> DenominationBadgeColors(Color(0xFFFFE8BA), Color(0xFF855000), Color(0xFF855000))

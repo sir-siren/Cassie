@@ -89,48 +89,85 @@ val LightErrorContainer = Color(0xFFFF9A98)
 val LightOnErrorContainer = Color(0xFF57090F)
 
 // =========================================================================
-// Caisse v3.0.0 — AMOLED True Black Dark Theme (Calm, Restrained Accents)
+// Caisse v3.0.0 — OLED Obsidian Dark Theme (Unified Figma Design Language)
+// Mirrors Light Theme proportions, lime/lavender/coral accents, and crisp
+// bordered cards on pure OLED black + carbon obsidian surfaces.
 // =========================================================================
 val DarkBackground = Color(0xFF000000)
-val DarkOnBackground = Color(0xFFFFFFFF)
-val DarkSurface = Color(0xFF000000)
-val DarkSurfaceDim = Color(0xFF000000)
-val DarkSurfaceBright = Color(0xFF1E1E1E)
-val DarkSurfaceLowest = Color(0xFF000000)
-val DarkSurfaceLow = Color(0xFF070707)
-val DarkSurfaceContainer = Color(0xFF0C0C0C)
-val DarkSurfaceHigh = Color(0xFF121212)
-val DarkSurfaceHighest = Color(0xFF1A1A1A)
-val DarkOnSurface = Color(0xFFF2F4F3)
-val DarkSurfaceVariant = Color(0xFF101211)
-val DarkOnSurfaceVariant = Color(0xFF949B97)
-val DarkInverseSurface = Color(0xFFF2F4F3)
-val DarkInverseOnSurface = Color(0xFF000000)
-val DarkOutline = Color(0xFF2D3632)           // Soft dimmed strong border
-val DarkOutlineVariant = Color(0xFF1F2422)    // Soft subtle hairline border
+val DarkOnBackground = Color(0xFFF7F5EE)
+val DarkSurface = Color(0xFF121214)
+val DarkSurfaceDim = Color(0xFF0A0A0C)
+val DarkSurfaceBright = Color(0xFF222226)
+val DarkSurfaceLowest = Color(0xFF121214)
+val DarkSurfaceLow = Color(0xFF121214)
+val DarkSurfaceContainer = Color(0xFF141417)
+val DarkSurfaceHigh = Color(0xFF1C1C20)
+val DarkSurfaceHighest = Color(0xFF26262B)
+val DarkOnSurface = Color(0xFFF7F5EE)
+val DarkSurfaceVariant = Color(0xFF1A1A1E)
+val DarkOnSurfaceVariant = Color(0xFFA09E97)
+val DarkInverseSurface = Color(0xFFF7F5EE)
+val DarkInverseOnSurface = Color(0xFF141414)
+val DarkOutline = Color(0xFF34343B)           // Crisp charcoal-silver card stroke
+val DarkOutlineVariant = Color(0xFF26262C)    // Subtle obsidian hairline border
 val DarkScrim = Color(0xFF000000)
-val DarkSurfaceTint = Color(0xFF000000)
+val DarkSurfaceTint = Color(0xFFC6E86B)
 
-val DarkPrimary = Color(0xFF34A876)           // Calm sage-emerald (no neon glare)
-val DarkOnPrimary = Color(0xFF041A11)
-val DarkPrimaryContainer = Color(0xFF11261F)
-val DarkOnPrimaryContainer = Color(0xFFC4E8D5)
-val DarkInversePrimary = Color(0xFF126E4B)
+// Dark Theme semantic accents mirroring Light Theme Counter & What's New
+val DarkUndoContainer = Color(0xFF232B54)
+val DarkUndoIcon = Color(0xFFC9D0FF)
+val DarkRedoContainer = Color(0xFF381E4D)
+val DarkRedoIcon = Color(0xFFEAC8FF)
+val DarkStepPillBg = Color(0xFFAE8CFF)
+val DarkStepPillBorder = Color(0xFF290166)
+val DarkStepChipUnselectedBorder = Color(0xFF34343B)
+val DarkCoinsStepLabel = Color(0xFFF3C669)
+val DarkDisabledButtonBg = Color(0xFF1E1E22)
+val DarkDisabledButtonFg = Color(0xFF6B6A64)
 
-val DarkSecondary = Color(0xFFD4D4D4)
-val DarkOnSecondary = Color(0xFF000000)
-val DarkSecondaryContainer = Color(0xFF121212)
-val DarkOnSecondaryContainer = Color(0xFFE5E5E5)
+val DarkChangelogIconBg = Color(0xFF2B3812)
 
-val DarkTertiary = Color(0xFFA3A3A3)
-val DarkOnTertiary = Color(0xFF000000)
-val DarkTertiaryContainer = Color(0xFF181818)
-val DarkOnTertiaryContainer = Color(0xFFC4E8D5)
+val DarkChangelogNewCard = Color(0xFF111424)
+val DarkChangelogNewBorder = Color(0xFF293266)
+val DarkChangelogNewBadge = Color(0xFF222A57)
+val DarkChangelogNewAccent = Color(0xFFC9D2FF)
 
-val DarkError = Color(0xFFFF6B81)
-val DarkOnError = Color(0xFF000000)
-val DarkErrorContainer = Color(0xFF1C0C10)
-val DarkOnErrorContainer = Color(0xFFFF8DA1)
+val DarkChangelogDesignCard = Color(0xFF1B1224)
+val DarkChangelogDesignBorder = Color(0xFF4B256B)
+val DarkChangelogDesignBadge = Color(0xFF3D1D57)
+val DarkChangelogDesignAccent = Color(0xFFECC8FF)
+
+val DarkChangelogSpeedCard = Color(0xFF21111A)
+val DarkChangelogSpeedBorder = Color(0xFF612340)
+val DarkChangelogSpeedBadge = Color(0xFF521C35)
+val DarkChangelogSpeedAccent = Color(0xFFFFC5DE)
+val DarkChangelogSpeedBullet = Color(0xFF34D399)
+
+val DarkChangelogChangesCard = Color(0xFF1F1710)
+val DarkChangelogChangesBorder = Color(0xFF593D1D)
+val DarkChangelogChangesBadge = Color(0xFF4A3217)
+val DarkChangelogChangesAccent = Color(0xFFFCE0C0)
+
+val DarkPrimary = Color(0xFFC6E86B)           // Signature Figma lime
+val DarkOnPrimary = Color(0xFF141414)
+val DarkPrimaryContainer = Color(0xFFCAED6F)
+val DarkOnPrimaryContainer = Color(0xFF141414)
+val DarkInversePrimary = Color(0xFF3E5004)
+
+val DarkSecondary = Color(0xFFBA9AFF)         // Signature Figma lavender
+val DarkOnSecondary = Color(0xFF290166)
+val DarkSecondaryContainer = Color(0xFF23193A)
+val DarkOnSecondaryContainer = Color(0xFFE3D4FF)
+
+val DarkTertiary = Color(0xFFC6E86B)
+val DarkOnTertiary = Color(0xFF141414)
+val DarkTertiaryContainer = Color(0xFF202A10)
+val DarkOnTertiaryContainer = Color(0xFFD5EB9A)
+
+val DarkError = Color(0xFFFF6B6B)
+val DarkOnError = Color(0xFF2C0508)
+val DarkErrorContainer = Color(0xFFFF9A98)    // Signature Figma coral
+val DarkOnErrorContainer = Color(0xFF57090F)
 
 // =========================================================================
 // Brand & WCAG AA+ Verified Banknote & Coin Swatches
@@ -375,70 +412,70 @@ fun buildLightLedgerPalette(): LedgerPalette = LedgerPalette(
 
 fun buildDarkLedgerPalette(): LedgerPalette = LedgerPalette(
     isDark = true,
-    credit = DarkPrimary,
-    creditContainer = DarkPrimaryContainer,
-    onCreditContainer = DarkOnPrimaryContainer,
+    credit = Color(0xFF34D399),
+    creditContainer = Color(0xFF102A20),
+    onCreditContainer = Color(0xFFA7F3D0),
     debit = DarkError,
-    debitContainer = DarkErrorContainer,
-    onDebitContainer = DarkOnErrorContainer,
-    accent = DarkPrimary,
-    accentContainer = DarkPrimaryContainer,
-    onAccentContainer = DarkOnPrimaryContainer,
-    heroCardBg = Color(0xFF000000),
-    heroCardFg = Color(0xFF949B97),
-    heroAmountColor = Color(0xFFFFFFFF),
-    heroPillBg = Color(0xFF111312),
-    heroPillFg = Color(0xFFE5E8E6),
-    heroBadgeBg = DarkPrimaryContainer,
-    heroBadgeFg = DarkOnPrimaryContainer,
-    notesContainerBg = Color(0xFF000000),
-    notesContainerBorder = DarkOutlineVariant,
-    notesAccent = DarkPrimary,
-    notesBadgeBg = Color(0xFF131615),
-    notesBadgeFg = Color(0xFFA2B0A9),
-    notesTotalBg = Color(0xFF131615),
-    notesTotalFg = Color(0xFFEDF2EF),
-    coinsContainerBg = Color(0xFF000000),
-    coinsContainerBorder = DarkOutlineVariant,
-    coinsAccent = Color(0xFFD6B356),
-    coinsBadgeBg = Color(0xFF161511),
-    coinsBadgeFg = Color(0xFFD6B356),
-    coinsTotalBg = Color(0xFF161511),
-    coinsTotalFg = Color(0xFFF2EFE8),
-    registerContainerBg = Color(0xFF000000),
-    registerContainerBorder = DarkOutlineVariant,
+    debitContainer = Color(0xFFFF9A98),
+    onDebitContainer = Color(0xFF57090F),
+    accent = Color(0xFFC6E86B),
+    accentContainer = Color(0xFFC6E86B),
+    onAccentContainer = Color(0xFF141414),
+    heroCardBg = Color(0xFFCAED6F),
+    heroCardFg = Color(0xFF141414),
+    heroAmountColor = Color(0xFF141414),
+    heroPillBg = Color(0xFF141414),
+    heroPillFg = Color(0xFFF7F5EE),
+    heroBadgeBg = Color(0xFF141414),
+    heroBadgeFg = Color(0xFFF7F5EE),
+    notesContainerBg = DarkSurface,
+    notesContainerBorder = DarkOutline,
+    notesAccent = DarkOnSurface,
+    notesBadgeBg = Color(0xFF242429),
+    notesBadgeFg = DarkOnSurface,
+    notesTotalBg = Color(0xFF242429),
+    notesTotalFg = DarkOnSurface,
+    coinsContainerBg = DarkSurface,
+    coinsContainerBorder = DarkOutline,
+    coinsAccent = DarkOnSurface,
+    coinsBadgeBg = Color(0xFF242429),
+    coinsBadgeFg = DarkOnSurface,
+    coinsTotalBg = Color(0xFF242429),
+    coinsTotalFg = DarkOnSurface,
+    registerContainerBg = DarkSurface,
+    registerContainerBorder = DarkOutline,
     border = DarkOutlineVariant,
     strongBorder = DarkOutline,
     navBarBg = Color(0xFF000000),
-    navBarDivider = Color(0xFF1C201E),
-    navPillBg = Color(0xFF103629),
-    navActiveIcon = Color(0xFFD8FDD2),
-    navInactiveIcon = Color(0xFF98A09C),
-    navLabelActive = Color(0xFFF4F6F5),
-    navLabelInactive = Color(0xFF8C9490),
+    navBarDivider = Color(0xFF26262C),
+    navPillBg = Color(0xFFC6E86B),
+    navActiveIcon = Color(0xFF141414),
+    navInactiveIcon = Color(0xFFD6D4CD),
+    navLabelActive = Color(0xFFF7F5EE),
+    navLabelInactive = Color(0xFF9C9A93),
     calc = CalculatorPalette(
-        screenBg = DarkBackground,
-        cardBg = DarkSurfaceLowest,
-        cardBorder = DarkOutlineVariant,
-        inkPrimary = Color(0xFFFFFFFF),
-        inkMuted = DarkOnSurfaceVariant,
-        limeFill = DarkPrimaryContainer,
-        limeBorder = DarkOutline,
-        limeContent = DarkOnPrimaryContainer,
-        pinkFill = DarkErrorContainer,
-        pinkBorder = DarkError.copy(alpha = 0.48f),
-        pinkContent = DarkOnErrorContainer,
-        zeroKeyFill = DarkSurfaceHigh,
-        zeroKeyBorder = DarkOutlineVariant,
-        zeroKeyContent = DarkOnSurface,
-        equalsFill = DarkPrimary,
-        equalsBorder = DarkPrimary,
-        equalsContent = DarkOnPrimary,
-        digitFill = DarkSurfaceHigh,
-        digitBorder = DarkOutlineVariant,
+        screenBg = Color(0xFF000000),
+        cardBg = DarkSurface,
+        cardBorder = DarkOutline,
+        inkPrimary = DarkOnSurface,
+        inkMuted = Color(0xFF8C8A83),
+        limeFill = Color(0xFFC6E86B),
+        limeBorder = Color(0xFF3E5004),
+        limeContent = Color(0xFF141414),
+        pinkFill = Color(0xFFFF9A98),
+        pinkBorder = Color(0xFF57090F),
+        pinkContent = Color(0xFF57090F),
+        zeroKeyFill = Color(0xFFF7F5EE),
+        zeroKeyBorder = Color(0xFFF7F5EE),
+        zeroKeyContent = Color(0xFF141414),
+        equalsFill = Color(0xFFBA9AFF),
+        equalsBorder = Color(0xFF290166),
+        equalsContent = Color(0xFF290166),
+        digitFill = DarkSurface,
+        digitBorder = DarkOutline,
         digitContent = DarkOnSurface,
-        chipDisabledBorder = DarkOutlineVariant.copy(alpha = 0.5f),
-        chipDisabledContent = DarkOnSurfaceVariant.copy(alpha = 0.45f),
+        chipDisabledBorder = Color(0xFF2A2A30),
+        chipDisabledContent = Color(0xFF63625C),
     ),
 )
 

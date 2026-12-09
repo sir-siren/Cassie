@@ -64,7 +64,6 @@ fun CaisseNavigationBar(
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
     val motion = ExpressiveTheme.motion
-    val isLight = !palette.isDark
     val entries = AppDestination.entries
     val selectedIndex = entries.indexOf(activeTab).coerceAtLeast(0)
 
@@ -81,10 +80,10 @@ fun CaisseNavigationBar(
                 thickness = 1.dp,
                 color = palette.navBarDivider,
             )
-            val barHeight = if (isLight) 62.dp else 72.dp
-            val pillWidth = if (isLight) 70.dp else 64.dp
-            val pillHeight = if (isLight) 40.dp else 32.dp
-            val pillShape = if (isLight) RoundedCornerShape(10.dp) else CircleShape
+            val barHeight = 62.dp
+            val pillWidth = 70.dp
+            val pillHeight = 40.dp
+            val pillShape = RoundedCornerShape(10.dp)
             val pillBg by animateColorAsState(
                 targetValue = palette.navPillBg,
                 animationSpec = motion.fastEffectsSpec(),
@@ -104,7 +103,7 @@ fun CaisseNavigationBar(
                     animationSpec = motion.slidingPillSpec(),
                     label = "nav_sliding_pill_index",
                 )
-                val pillTopOffset = if (isLight) (barHeight - pillHeight) / 2 else 11.dp
+                val pillTopOffset = (barHeight - pillHeight) / 2
 
                 // Gliding active tab pill behind the tab icons
                 Box(
@@ -140,11 +139,6 @@ fun CaisseNavigationBar(
                             targetValue = if (isSelected) palette.navActiveIcon else palette.navInactiveIcon,
                             animationSpec = motion.fastEffectsSpec(),
                             label = "nav_icon_${dest.name}",
-                        )
-                        val labelColor by animateColorAsState(
-                            targetValue = if (isSelected) palette.navLabelActive else palette.navLabelInactive,
-                            animationSpec = motion.fastEffectsSpec(),
-                            label = "nav_label_${dest.name}",
                         )
                         val pressScale by animateFloatAsState(
                             targetValue = when {
@@ -194,18 +188,6 @@ fun CaisseNavigationBar(
                                             scaleX = pressScale
                                             scaleY = pressScale
                                         },
-                                )
-                            }
-                            if (!isLight) {
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = dest.label,
-                                    color = labelColor,
-                                    fontSize = 12.sp,
-                                    lineHeight = 14.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }

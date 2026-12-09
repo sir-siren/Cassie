@@ -76,7 +76,7 @@ fun CalculatorMarginSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (isLight) calc.screenBg else cs.surfaceContainerLow,
+        containerColor = calc.screenBg,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
     ) {
         Column(
@@ -143,12 +143,12 @@ fun CalculatorMarginSheet(
 
             if (marginResult != null) {
                 val profitColor = if (marginResult.profit.signum() >= 0) {
-                    if (isLight) calc.limeContent else cs.primary
+                    palette.accent
                 } else palette.debit
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = cs.surfaceContainerLowest,
-                    border = BorderStroke(1.dp, palette.border),
+                    shape = RoundedCornerShape(12.dp),
+                    color = cs.surface,
+                    border = BorderStroke(1.dp, palette.strongBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -205,9 +205,9 @@ fun CalculatorMarginSheet(
                             )
                             onDismiss()
                         },
-                        containerColor = if (isLight) calc.limeFill else cs.primary,
-                        contentColor = if (isLight) calc.limeContent else cs.onPrimary,
-                        border = if (isLight) BorderStroke(1.dp, calc.limeBorder) else null,
+                        containerColor = calc.limeFill,
+                        contentColor = calc.limeContent,
+                        border = BorderStroke(1.dp, calc.limeBorder),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                         modifier = Modifier
                             .weight(1f)

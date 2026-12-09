@@ -46,9 +46,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.R
-import com.cashcounter.ledger.core.designsystem.CaisseBrandMint
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
-import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
+import com.cashcounter.ledger.core.designsystem.DarkRedoContainer
+import com.cashcounter.ledger.core.designsystem.DarkRedoIcon
+import com.cashcounter.ledger.core.designsystem.DarkUndoContainer
+import com.cashcounter.ledger.core.designsystem.DarkUndoIcon
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.LightRedoContainer
 import com.cashcounter.ledger.core.designsystem.LightRedoIcon
@@ -286,164 +288,86 @@ private fun CounterTopBar(
 ) {
     val palette = ExpressiveTheme.palette
     val cs = MaterialTheme.colorScheme
-    val isLight = !palette.isDark
+    val isDark = palette.isDark
+    val undoBg = if (isDark) DarkUndoContainer else LightUndoContainer
+    val undoFg = if (isDark) DarkUndoIcon else LightUndoIcon
+    val redoBg = if (isDark) DarkRedoContainer else LightRedoContainer
+    val redoFg = if (isDark) DarkRedoIcon else LightRedoIcon
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (isLight) 8.dp else 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (isLight) {
-            Text(
-                text = stringResource(R.string.caisse),
-                style = ExpressiveTheme.typography.screenHeader,
-                color = cs.onBackground,
-                modifier = Modifier.weight(1f),
-            )
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = LightUndoContainer,
+        Text(
+            text = stringResource(R.string.caisse),
+            style = ExpressiveTheme.typography.screenHeader,
+            color = cs.onBackground,
+            modifier = Modifier.weight(1f),
+        )
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = undoBg,
+            border = if (isDark) BorderStroke(1.dp, undoFg.copy(alpha = 0.25f)) else null,
+        ) {
+            IconButton(
+                onClick = onUndo,
+                enabled = canUndo,
+                modifier = Modifier
+                    .size(40.dp)
+                    .testTag("counter_undo_button"),
             ) {
-                IconButton(
-                    onClick = onUndo,
-                    enabled = canUndo,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .testTag("counter_undo_button"),
-                ) {
-                    Icon(
-                        imageVector = CaisseIcons.Undo,
-                        contentDescription = "Undo last count change",
-                        modifier = Modifier.size(19.dp),
-                        tint = if (canUndo) LightUndoIcon else LightUndoIcon.copy(alpha = 0.72f),
-                    )
-                }
-            }
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = LightRedoContainer,
-            ) {
-                IconButton(
-                    onClick = onRedo,
-                    enabled = canRedo,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .testTag("counter_redo_button"),
-                ) {
-                    Icon(
-                        imageVector = CaisseIcons.Redo,
-                        contentDescription = "Redo count change",
-                        modifier = Modifier.size(19.dp),
-                        tint = if (canRedo) LightRedoIcon else LightRedoIcon.copy(alpha = 0.72f),
-                    )
-                }
-            }
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = if (hasValues) palette.debitContainer else cs.surface,
-                border = BorderStroke(
-                    width = 1.25.dp,
-                    color = if (hasValues) palette.calc.pinkBorder else palette.strongBorder,
-                ),
-            ) {
-                IconButton(
-                    onClick = onClearAll,
-                    enabled = hasValues,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .testTag("counter_clear_button"),
-                ) {
-                    Icon(
-                        imageVector = CaisseIcons.DeleteSweep,
-                        contentDescription = "Clear all counts",
-                        modifier = Modifier.size(19.dp),
-                        tint = if (hasValues) palette.onDebitContainer else palette.strongBorder,
-                    )
-                }
-            }
-        } else {
-            ExpressiveCookieBadge(
-                containerColor = CaisseBrandMint,
-                shape = ExpressiveTheme.shapes.cookie12,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_caisse_logo),
-                    contentDescription = "Caisse logo",
-                    modifier = Modifier.size(23.dp),
+                Icon(
+                    imageVector = CaisseIcons.Undo,
+                    contentDescription = "Undo last count change",
+                    modifier = Modifier.size(19.dp),
+                    tint = if (canUndo) undoFg else undoFg.copy(alpha = 0.55f),
                 )
             }
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = "Caisse",
-                style = ExpressiveTheme.typography.screenHeader,
-                color = cs.onBackground,
-                modifier = Modifier.weight(1f),
-            )
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = cs.surfaceContainerHigh,
-                border = BorderStroke(1.dp, palette.border),
+        }
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = redoBg,
+            border = if (isDark) BorderStroke(1.dp, redoFg.copy(alpha = 0.25f)) else null,
+        ) {
+            IconButton(
+                onClick = onRedo,
+                enabled = canRedo,
+                modifier = Modifier
+                    .size(40.dp)
+                    .testTag("counter_redo_button"),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onUndo,
-                        enabled = canUndo,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .testTag("counter_undo_button"),
-                    ) {
-                        Icon(
-                            imageVector = CaisseIcons.Undo,
-                            contentDescription = "Undo last count change",
-                            modifier = Modifier.size(18.dp),
-                            tint = if (canUndo) cs.onSurface else cs.onSurfaceVariant.copy(alpha = 0.35f),
-                        )
-                    }
-                    IconButton(
-                        onClick = onRedo,
-                        enabled = canRedo,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .testTag("counter_redo_button"),
-                    ) {
-                        Icon(
-                            imageVector = CaisseIcons.Redo,
-                            contentDescription = "Redo count change",
-                            modifier = Modifier.size(18.dp),
-                            tint = if (canRedo) cs.onSurface else cs.onSurfaceVariant.copy(alpha = 0.35f),
-                        )
-                    }
-                }
+                Icon(
+                    imageVector = CaisseIcons.Redo,
+                    contentDescription = "Redo count change",
+                    modifier = Modifier.size(19.dp),
+                    tint = if (canRedo) redoFg else redoFg.copy(alpha = 0.55f),
+                )
             }
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = if (hasValues) palette.debitContainer else cs.surfaceContainerHigh,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (hasValues) palette.debit.copy(alpha = 0.55f) else palette.border,
-                ),
+        }
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = if (hasValues) palette.debitContainer else cs.surface,
+            border = BorderStroke(
+                width = 1.25.dp,
+                color = if (hasValues) palette.calc.pinkBorder else palette.strongBorder,
+            ),
+        ) {
+            IconButton(
+                onClick = onClearAll,
+                enabled = hasValues,
+                modifier = Modifier
+                    .size(40.dp)
+                    .testTag("counter_clear_button"),
             ) {
-                IconButton(
-                    onClick = onClearAll,
-                    enabled = hasValues,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .testTag("counter_clear_button"),
-                ) {
-                    Icon(
-                        imageVector = CaisseIcons.DeleteSweep,
-                        contentDescription = "Clear all counts",
-                        modifier = Modifier.size(19.dp),
-                        tint = if (hasValues) {
-                            palette.onDebitContainer
-                        } else {
-                            cs.onSurfaceVariant.copy(alpha = 0.45f)
-                        },
-                    )
-                }
+                Icon(
+                    imageVector = CaisseIcons.DeleteSweep,
+                    contentDescription = "Clear all counts",
+                    modifier = Modifier.size(19.dp),
+                    tint = if (hasValues) palette.onDebitContainer else cs.onSurface.copy(alpha = 0.6f),
+                )
             }
         }
     }
@@ -493,10 +417,10 @@ private fun DenominationList(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val toolShape = RoundedCornerShape(if (!palette.isDark) 10.dp else 8.dp)
-                val toolBg = if (!palette.isDark) cs.surface else cs.surfaceContainerLow
-                val toolBorder = if (!palette.isDark) palette.strongBorder else palette.border
-                val toolIconTint = if (!palette.isDark) palette.accent else cs.primary
+                val toolShape = RoundedCornerShape(10.dp)
+                val toolBg = cs.surface
+                val toolBorder = palette.strongBorder
+                val toolIconTint = palette.accent
                 Surface(
                     onClick = {
                         CaisseHaptics.tick(view, hapticsEnabled)

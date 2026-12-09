@@ -100,11 +100,9 @@ import com.cashcounter.ledger.feature.history.components.SlipCompareSheet
 
 private val DetailCardShape = RoundedCornerShape(10.dp)
 private val FlowIconShape = RoundedCornerShape(6.dp)
-private val FilterChipShape = RoundedCornerShape(8.dp)
-private val LightFilterChipShape = RoundedCornerShape(12.dp)
-private val LightModeSwitcherShape = RoundedCornerShape(12.dp)
-private val SearchBoxShape = RoundedCornerShape(8.dp)
-private val LightSearchBoxShape = RoundedCornerShape(12.dp)
+private val FilterChipShape = RoundedCornerShape(12.dp)
+private val ModeSwitcherShape = RoundedCornerShape(12.dp)
+private val SearchBoxShape = RoundedCornerShape(12.dp)
 private val ChipShape4 = RoundedCornerShape(4.dp)
 
 @Composable
@@ -241,7 +239,6 @@ fun HistoryScreen(
                 }
             }
         } else {
-            val isLight = !ExpressiveTheme.palette.isDark
             HistoryFeedList(
                 state = state,
                 listState = listState,
@@ -254,9 +251,7 @@ fun HistoryScreen(
                 onFlowFilterChange = onFlowFilterChange,
                 onSelectRecord = onSelectRecord,
                 onLoadMore = onLoadMore,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = if (isLight) 0.dp else 8.dp),
+                modifier = Modifier.weight(1f),
             )
         }
     }
@@ -297,19 +292,13 @@ private fun HistoryTopHeader(
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
-    val isLight = !palette.isDark
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(
-                start = if (isLight) 16.dp else 8.dp,
-                end = if (isLight) 16.dp else 8.dp,
-                top = if (isLight) 6.dp else 4.dp,
-                bottom = if (isLight) 4.dp else 4.dp,
-            ),
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -321,14 +310,10 @@ private fun HistoryTopHeader(
             )
             Text(
                 text = styledNumericText("$totalCount saved ${if (totalCount == 1) "slip" else "slips"}"),
-                style = if (isLight) {
-                    MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                } else {
-                    MaterialTheme.typography.labelMedium
-                },
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
                 color = cs.onSurfaceVariant,
             )
         }
@@ -348,23 +333,23 @@ private fun HistoryTopHeader(
             animationSpec = motion.slidingPillSpec(),
             label = "history_mode_pill_w",
         )
-        val pillShape = RoundedCornerShape(if (isLight) 9.dp else 6.dp)
+        val pillShape = RoundedCornerShape(9.dp)
 
         Surface(
-            shape = if (isLight) LightModeSwitcherShape else FilterChipShape,
-            color = if (isLight) cs.surface else cs.surfaceContainerLow,
-            border = BorderStroke(1.dp, if (isLight) palette.strongBorder else palette.border),
+            shape = ModeSwitcherShape,
+            color = cs.surface,
+            border = BorderStroke(1.dp, palette.strongBorder),
         ) {
             Box(
                 modifier = Modifier
-                    .padding(if (isLight) 3.dp else 2.dp)
+                    .padding(3.dp)
                     .height(IntrinsicSize.Min),
             ) {
                 if (animatedPillW > 0f) {
                     Surface(
                         shape = pillShape,
-                        color = if (isLight) palette.calc.limeFill else cs.primaryContainer,
-                        border = if (isLight) BorderStroke(1.dp, palette.calc.limeBorder) else null,
+                        color = palette.calc.limeFill,
+                        border = BorderStroke(1.dp, palette.calc.limeBorder),
                         modifier = Modifier
                             .offset { IntOffset(animatedPillX.roundToInt(), 0) }
                             .width(with(density) { animatedPillW.toDp() })
@@ -373,7 +358,7 @@ private fun HistoryTopHeader(
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(if (isLight) 3.dp else 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     HistoryViewMode.entries.forEach { mode ->
@@ -381,12 +366,7 @@ private fun HistoryTopHeader(
                         val interactionSource = remember { MutableInteractionSource() }
                         val isPressed by interactionSource.collectIsPressedAsState()
                         val contentColor by animateColorAsState(
-                            targetValue = when {
-                                selected && isLight -> palette.strongBorder
-                                selected -> cs.onPrimaryContainer
-                                isLight -> palette.strongBorder
-                                else -> cs.onSurfaceVariant
-                            },
+                            targetValue = if (selected) palette.heroCardFg else cs.onSurface,
                             animationSpec = motion.fastEffectsSpec(),
                             label = "history_mode_fg_${mode.name}",
                         )
@@ -397,7 +377,7 @@ private fun HistoryTopHeader(
                         )
                         Row(
                             modifier = Modifier
-                                .defaultMinSize(minHeight = if (isLight) 36.dp else 32.dp)
+                                .defaultMinSize(minHeight = 36.dp)
                                 .onPlaced { coords ->
                                     tabBounds[mode] = coords.positionInParent().x to coords.size.width.toFloat()
                                 }
@@ -415,10 +395,7 @@ private fun HistoryTopHeader(
                                     scaleX = pressScale
                                     scaleY = pressScale
                                 }
-                                .padding(
-                                    horizontal = if (isLight) 13.dp else 10.dp,
-                                    vertical = if (isLight) 7.dp else 6.dp,
-                                )
+                                .padding(horizontal = 13.dp, vertical = 7.dp)
                                 .testTag("history_mode_${mode.name.lowercase()}"),
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -428,22 +405,16 @@ private fun HistoryTopHeader(
                                     imageVector = CaisseIcons.BarChart,
                                     contentDescription = null,
                                     tint = contentColor,
-                                    modifier = Modifier.size(if (isLight) 16.dp else 15.dp),
+                                    modifier = Modifier.size(16.dp),
                                 )
                             }
                             Text(
                                 text = mode.label,
                                 color = contentColor,
-                                style = if (isLight) {
-                                    ExpressiveTheme.typography.labelLargeEmphasized.copy(
-                                        fontSize = 14.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    )
-                                } else if (selected) {
-                                    ExpressiveTheme.typography.labelMediumEmphasized
-                                } else {
-                                    MaterialTheme.typography.labelMedium
-                                },
+                                style = ExpressiveTheme.typography.labelLargeEmphasized.copy(
+                                    fontSize = 14.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                ),
                             )
                         }
                     }
@@ -530,7 +501,6 @@ private fun HistoryFilterControls(
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
-    val isLight = !palette.isDark
     val motion = ExpressiveTheme.motion
     val focusManager = LocalFocusManager.current
     val view = LocalView.current
@@ -558,36 +528,27 @@ private fun HistoryFilterControls(
     )
     val filterToggleBg by animateColorAsState(
         targetValue = when {
-            isLight && activeFilter == CashFlowType.CASH_OUT -> palette.calc.pinkFill
-            isLight && (filtersExpanded || activeFilter != null) -> palette.calc.limeFill
-            isLight -> cs.surface
-            activeFilter == CashFlowType.CASH_IN -> palette.creditContainer
-            activeFilter == CashFlowType.CASH_OUT -> palette.debitContainer
-            filtersExpanded || activeFilter != null -> cs.primaryContainer
-            else -> cs.surfaceContainerLow
+            activeFilter == CashFlowType.CASH_OUT -> palette.calc.pinkFill
+            filtersExpanded || activeFilter != null -> palette.calc.limeFill
+            else -> cs.surface
         },
         animationSpec = motion.fastEffectsSpec(),
         label = "hist_filter_toggle_bg",
     )
     val filterToggleFg by animateColorAsState(
         targetValue = when {
-            isLight && activeFilter == CashFlowType.CASH_OUT -> palette.calc.pinkContent
-            isLight -> palette.strongBorder
-            activeFilter == CashFlowType.CASH_IN -> palette.onCreditContainer
-            activeFilter == CashFlowType.CASH_OUT -> palette.onDebitContainer
-            filtersExpanded || activeFilter != null -> cs.onPrimaryContainer
-            else -> cs.onSurfaceVariant
+            activeFilter == CashFlowType.CASH_OUT -> palette.calc.pinkContent
+            filtersExpanded || activeFilter != null -> palette.heroCardFg
+            else -> cs.onSurface
         },
         animationSpec = motion.fastEffectsSpec(),
         label = "hist_filter_toggle_fg",
     )
     val filterToggleBorder by animateColorAsState(
         targetValue = when {
-            isLight && activeFilter == CashFlowType.CASH_OUT -> palette.calc.pinkBorder
-            isLight && (filtersExpanded || activeFilter != null) -> palette.calc.limeBorder
-            isLight -> palette.strongBorder
-            filtersExpanded || activeFilter != null -> filterToggleFg.copy(alpha = 0.5f)
-            else -> palette.border
+            activeFilter == CashFlowType.CASH_OUT -> palette.calc.pinkBorder
+            filtersExpanded || activeFilter != null -> palette.calc.limeBorder
+            else -> palette.strongBorder
         },
         animationSpec = motion.fastEffectsSpec(),
         label = "hist_filter_toggle_border",
@@ -597,7 +558,7 @@ private fun HistoryFilterControls(
         modifier = modifier
             .fillMaxWidth()
             .testTag("history_filter_controls"),
-        verticalArrangement = Arrangement.spacedBy(if (isLight) 8.dp else 6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -605,32 +566,32 @@ private fun HistoryFilterControls(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
-                shape = if (isLight) LightSearchBoxShape else SearchBoxShape,
-                color = if (isLight) cs.surface else cs.surfaceContainerLow,
-                border = BorderStroke(1.dp, if (isLight) palette.strongBorder else palette.border),
+                shape = SearchBoxShape,
+                color = cs.surface,
+                border = BorderStroke(1.dp, palette.strongBorder),
                 modifier = Modifier
                     .weight(1f)
-                    .height(if (isLight) 42.dp else 38.dp),
+                    .height(42.dp),
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = if (isLight) 12.dp else 10.dp),
+                        .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Search,
                         contentDescription = null,
-                        tint = if (isLight) palette.strongBorder else cs.onSurfaceVariant,
-                        modifier = Modifier.size(if (isLight) 19.dp else 17.dp),
+                        tint = cs.onSurface,
+                        modifier = Modifier.size(19.dp),
                     )
                     BasicTextField(
                         value = searchField.value,
                         onValueChange = searchField.onValueChange,
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = if (isLight) 14.sp else 13.5.sp,
+                            fontSize = 14.sp,
                             color = cs.onSurface,
                         ),
                         cursorBrush = SolidColor(if (palette.isDark) cs.primary else palette.strongBorder),
@@ -644,9 +605,7 @@ private fun HistoryFilterControls(
                                 if (searchField.value.text.isEmpty()) {
                                     Text(
                                         text = "Search slips...",
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontSize = if (isLight) 14.sp else 13.5.sp,
-                                        ),
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                                         color = cs.onSurfaceVariant.copy(alpha = 0.85f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -685,12 +644,12 @@ private fun HistoryFilterControls(
                     filtersExpanded = !filtersExpanded
                 },
                 interactionSource = filterToggleInteraction,
-                shape = if (isLight) LightFilterChipShape else FilterChipShape,
+                shape = FilterChipShape,
                 color = filterToggleBg,
                 contentColor = filterToggleFg,
                 border = BorderStroke(1.dp, filterToggleBorder),
                 modifier = Modifier
-                    .height(if (isLight) 42.dp else 38.dp)
+                    .height(42.dp)
                     .graphicsLayer {
                         scaleX = filterToggleScale
                         scaleY = filterToggleScale
@@ -705,7 +664,7 @@ private fun HistoryFilterControls(
                     Text(
                         text = activeFilter?.label ?: "Filter",
                         style = ExpressiveTheme.typography.labelMediumEmphasized.copy(
-                            fontSize = if (isLight) 13.5.sp else 12.5.sp,
+                            fontSize = 13.5.sp,
                             fontWeight = if (filtersExpanded || activeFilter != null) FontWeight.Bold else FontWeight.SemiBold,
                         ),
                         maxLines = 1,
@@ -728,43 +687,34 @@ private fun HistoryFilterControls(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(if (isLight) 8.dp else 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 options.forEach { option ->
                     val selected = filterState.flowFilter == option
                     val bg by animateColorAsState(
                         targetValue = when {
-                            isLight && selected && option == CashFlowType.CASH_OUT -> palette.calc.pinkFill
-                            isLight && selected -> palette.calc.limeFill
-                            isLight -> cs.surface
-                            selected && option == CashFlowType.CASH_IN -> palette.creditContainer
-                            selected && option == CashFlowType.CASH_OUT -> palette.debitContainer
-                            selected -> cs.primaryContainer
-                            else -> cs.surfaceContainerLow
+                            selected && option == CashFlowType.CASH_OUT -> palette.calc.pinkFill
+                            selected -> palette.calc.limeFill
+                            else -> cs.surface
                         },
                         animationSpec = motion.fastEffectsSpec(),
                         label = "hist_flow_bg_${option?.name ?: "ALL"}",
                     )
                     val fg by animateColorAsState(
                         targetValue = when {
-                            isLight && selected && option == CashFlowType.CASH_OUT -> palette.calc.pinkContent
-                            isLight -> palette.strongBorder
-                            selected && option == CashFlowType.CASH_IN -> palette.onCreditContainer
-                            selected && option == CashFlowType.CASH_OUT -> palette.onDebitContainer
-                            selected -> cs.onPrimaryContainer
-                            else -> cs.onSurfaceVariant
+                            selected && option == CashFlowType.CASH_OUT -> palette.calc.pinkContent
+                            selected -> palette.heroCardFg
+                            else -> cs.onSurface
                         },
                         animationSpec = motion.fastEffectsSpec(),
                         label = "hist_flow_fg_${option?.name ?: "ALL"}",
                     )
                     val chipBorderColor by animateColorAsState(
                         targetValue = when {
-                            isLight && selected && option == CashFlowType.CASH_OUT -> palette.calc.pinkBorder
-                            isLight && selected -> palette.calc.limeBorder
-                            isLight -> palette.strongBorder
-                            selected -> fg.copy(alpha = 0.55f)
-                            else -> palette.border
+                            selected && option == CashFlowType.CASH_OUT -> palette.calc.pinkBorder
+                            selected -> palette.calc.limeBorder
+                            else -> palette.strongBorder
                         },
                         animationSpec = motion.fastEffectsSpec(),
                         label = "hist_flow_border_${option?.name ?: "ALL"}",
@@ -782,16 +732,13 @@ private fun HistoryFilterControls(
                             onFlowFilterChange(option)
                         },
                         interactionSource = chipInteraction,
-                        shape = if (isLight) LightFilterChipShape else FilterChipShape,
+                        shape = FilterChipShape,
                         color = bg,
                         contentColor = fg,
-                        border = BorderStroke(
-                            width = if (selected && !isLight) 1.25.dp else 1.dp,
-                            color = chipBorderColor,
-                        ),
+                        border = BorderStroke(1.dp, chipBorderColor),
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = if (isLight) 38.dp else 34.dp)
+                            .defaultMinSize(minHeight = 38.dp)
                             .graphicsLayer {
                                 scaleX = chipScale
                                 scaleY = chipScale
@@ -799,24 +746,15 @@ private fun HistoryFilterControls(
                             .testTag("history_filter_${option?.name?.lowercase() ?: "all"}"),
                     ) {
                         Box(
-                            modifier = Modifier.padding(
-                                horizontal = 4.dp,
-                                vertical = if (isLight) 8.dp else 6.dp,
-                            ),
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = option?.label ?: "All",
-                                style = if (isLight) {
-                                    ExpressiveTheme.typography.labelLargeEmphasized.copy(
-                                        fontSize = 13.5.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    )
-                                } else if (selected) {
-                                    ExpressiveTheme.typography.labelMediumEmphasized
-                                } else {
-                                    MaterialTheme.typography.labelMedium
-                                },
+                                style = ExpressiveTheme.typography.labelLargeEmphasized.copy(
+                                    fontSize = 13.5.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -845,8 +783,7 @@ private fun HistoryFeedList(
 ) {
     val bottomClearance = LocalBottomBarClearance.current
     val motion = ExpressiveTheme.motion
-    val isLight = !ExpressiveTheme.palette.isDark
-    val itemHorizontalPadding = if (isLight && includeInlineSummary) 16.dp else 0.dp
+    val itemHorizontalPadding = if (includeInlineSummary) 16.dp else 0.dp
 
     LazyColumn(
         state = listState,
@@ -855,7 +792,7 @@ private fun HistoryFeedList(
             top = if (isSearchingWithIme) 6.dp else 2.dp,
             bottom = bottomClearance + 14.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(if (isLight) 10.dp else 6.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (includeInlineSummary) {
             item(key = "history_summary_bento", contentType = "summary_bento") {
@@ -864,7 +801,7 @@ private fun HistoryFeedList(
                     onSelectWindow = onSelectWindow,
                     onExportPeriodAuditPdf = onExportPeriodAuditPdf,
                     horizontalInset = itemHorizontalPadding,
-                    modifier = Modifier.padding(bottom = if (isLight) 4.dp else 2.dp),
+                    modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
         }
@@ -914,7 +851,7 @@ private fun HistoryFeedList(
                         .fillMaxWidth()
                         .padding(
                             horizontal = itemHorizontalPadding,
-                            vertical = if (isLight) 12.dp else 24.dp,
+                            vertical = 12.dp,
                         ),
                 )
             }

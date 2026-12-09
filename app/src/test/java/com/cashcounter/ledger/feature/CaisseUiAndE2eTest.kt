@@ -227,12 +227,12 @@ class CaisseUiAndE2eTest {
         )
         assertNoTechnicalStorageJargonDisplayed()
 
-        // Verify Quick Actions Row
+        // Verify Quick Actions Row (3-up visible: Clear, +GST, Round; Reset on horizontal scroll)
         composeRule.onNodeWithTag("calc_quick_actions_row").assertIsDisplayed()
         composeRule.onNodeWithTag("calc_quick_clear_all").assertIsDisplayed()
-        composeRule.onNodeWithTag("calc_quick_reset_counts").assertIsDisplayed()
         composeRule.onNodeWithTag("calc_quick_gst").assertIsDisplayed()
         composeRule.onNodeWithTag("calc_quick_round").assertIsDisplayed()
+        composeRule.onNodeWithTag("calc_quick_reset_counts").performScrollTo().assertIsDisplayed()
 
         // Enter 1000 and tap +18% GST -> 1,180
         composeRule.onNodeWithTag("calc_key_1").performClick()
@@ -240,7 +240,7 @@ class CaisseUiAndE2eTest {
         composeRule.onNodeWithTag("calc_key_0").performClick()
         composeRule.onNodeWithTag("calc_key_0").performClick()
         waitForCondition { calcVm.uiState.value.numericValue != null }
-        composeRule.onNodeWithTag("calc_quick_gst").performClick()
+        composeRule.onNodeWithTag("calc_quick_gst").performScrollTo().performClick()
         waitForCondition { calcVm.uiState.value.expression == "1180" && calcVm.uiState.value.history.isNotEmpty() }
         composeRule.onNodeWithTag("calc_display_text").assertTextContains("1,180")
 

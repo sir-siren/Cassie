@@ -56,13 +56,10 @@ import com.cashcounter.ledger.domain.update.model.ReleaseInfo
 
 private val DialogShape = RoundedCornerShape(10.dp)
 private val DialogButtonShape = RoundedCornerShape(8.dp)
-private val LightWipeDialogShape = RoundedCornerShape(22.dp)
-private val DarkWipeDialogShape = RoundedCornerShape(16.dp)
-private val LightWipeIconShape = RoundedCornerShape(14.dp)
-private val DarkWipeIconShape = RoundedCornerShape(10.dp)
-private val LightWipeTipShape = RoundedCornerShape(14.dp)
-private val DarkWipeTipShape = RoundedCornerShape(10.dp)
-private val LightWipeActionShape = RoundedCornerShape(14.dp)
+private val WipeDialogShape = RoundedCornerShape(22.dp)
+private val WipeIconShape = RoundedCornerShape(14.dp)
+private val WipeTipShape = RoundedCornerShape(14.dp)
+private val WipeActionShape = RoundedCornerShape(14.dp)
 
 @Composable
 fun SettingsScreen(
@@ -111,18 +108,16 @@ fun SettingsScreen(
 
     var activeChangelog by remember { mutableStateOf<Pair<ChangelogRelease, ReleaseInfo?>?>(null) }
 
-    val isLight = !palette.isDark
-
     Column(modifier = modifier.fillMaxSize()) {
         Text(
             text = stringResource(R.string.tab_settings),
             style = ExpressiveTheme.typography.screenHeader,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(
-                start = if (isLight) 16.dp else 8.dp,
-                end = if (isLight) 16.dp else 8.dp,
-                top = if (isLight) 10.dp else 6.dp,
-                bottom = if (isLight) 8.dp else 4.dp,
+                start = 16.dp,
+                end = 16.dp,
+                top = 10.dp,
+                bottom = 8.dp,
             ),
         )
 
@@ -130,10 +125,10 @@ fun SettingsScreen(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = if (windowTier.isDualPane || isLight) 16.dp else 8.dp)
+                .padding(horizontal = 16.dp)
                 .testTag("settings_list"),
             contentPadding = PaddingValues(top = 2.dp, bottom = bottomClearance + 18.dp),
-            verticalArrangement = Arrangement.spacedBy(if (isLight) 16.dp else 10.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item(key = "settings_brand_hero", contentType = "settings_hero") {
@@ -340,19 +335,19 @@ private fun ClearAllDataConfirmDialog(
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
-    val isLight = !palette.isDark
+    val isDark = palette.isDark
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            shape = if (isLight) LightWipeDialogShape else DarkWipeDialogShape,
-            color = if (isLight) cs.surface else cs.surfaceContainerLow,
+            shape = WipeDialogShape,
+            color = cs.surface,
             contentColor = cs.onSurface,
-            border = BorderStroke(1.dp, if (isLight) palette.strongBorder else palette.strongBorder),
+            border = BorderStroke(1.dp, palette.strongBorder),
             tonalElevation = 0.dp,
-            shadowElevation = if (isLight) 8.dp else 0.dp,
+            shadowElevation = if (isDark) 0.dp else 8.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
@@ -370,13 +365,10 @@ private fun ClearAllDataConfirmDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Surface(
-                        shape = if (isLight) LightWipeIconShape else DarkWipeIconShape,
+                        shape = WipeIconShape,
                         color = cs.errorContainer,
-                        border = BorderStroke(
-                            1.dp,
-                            if (isLight) cs.onErrorContainer else cs.error.copy(alpha = 0.45f),
-                        ),
-                        modifier = Modifier.size(if (isLight) 48.dp else 44.dp),
+                        border = BorderStroke(1.dp, cs.onErrorContainer),
+                        modifier = Modifier.size(48.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -391,10 +383,7 @@ private fun ClearAllDataConfirmDialog(
                     Surface(
                         shape = CircleShape,
                         color = cs.errorContainer,
-                        border = BorderStroke(
-                            1.dp,
-                            if (isLight) cs.onErrorContainer else cs.error.copy(alpha = 0.4f),
-                        ),
+                        border = BorderStroke(1.dp, cs.onErrorContainer),
                     ) {
                         Text(
                             text = "PERMANENT ACTION",
@@ -412,14 +401,10 @@ private fun ClearAllDataConfirmDialog(
 
                 Text(
                     text = "Clear All Saved Data?",
-                    style = if (isLight) {
-                        ExpressiveTheme.typography.screenHeader.copy(
-                            fontSize = 28.sp,
-                            lineHeight = 32.sp,
-                        )
-                    } else {
-                        ExpressiveTheme.typography.titleLargeEmphasized
-                    },
+                    style = ExpressiveTheme.typography.screenHeader.copy(
+                        fontSize = 28.sp,
+                        lineHeight = 32.sp,
+                    ),
                     color = cs.onSurface,
                 )
 
@@ -437,11 +422,11 @@ private fun ClearAllDataConfirmDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Surface(
-                    shape = if (isLight) LightWipeTipShape else DarkWipeTipShape,
-                    color = if (isLight) cs.errorContainer.copy(alpha = 0.25f) else cs.surfaceContainerHigh,
+                    shape = WipeTipShape,
+                    color = if (isDark) cs.surfaceContainerHigh else cs.errorContainer.copy(alpha = 0.25f),
                     border = BorderStroke(
                         1.dp,
-                        if (isLight) cs.onErrorContainer.copy(alpha = 0.35f) else palette.border,
+                        if (isDark) palette.strongBorder else cs.onErrorContainer.copy(alpha = 0.35f),
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -455,7 +440,7 @@ private fun ClearAllDataConfirmDialog(
                         Icon(
                             imageVector = CaisseIcons.SaveAlt,
                             contentDescription = null,
-                            tint = if (isLight) cs.onErrorContainer else cs.onSurfaceVariant,
+                            tint = if (isDark) cs.onSurfaceVariant else cs.onErrorContainer,
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
@@ -465,7 +450,7 @@ private fun ClearAllDataConfirmDialog(
                                 lineHeight = 17.sp,
                                 fontWeight = FontWeight.Medium,
                             ),
-                            color = if (isLight) cs.onErrorContainer else cs.onSurfaceVariant,
+                            color = if (isDark) cs.onSurfaceVariant else cs.onErrorContainer,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -481,11 +466,8 @@ private fun ClearAllDataConfirmDialog(
                         onClick = onConfirm,
                         containerColor = cs.errorContainer,
                         contentColor = cs.onErrorContainer,
-                        border = BorderStroke(
-                            1.dp,
-                            if (isLight) cs.onErrorContainer else cs.error.copy(alpha = 0.55f),
-                        ),
-                        shape = if (isLight) LightWipeActionShape else DialogButtonShape,
+                        border = BorderStroke(1.dp, cs.onErrorContainer),
+                        shape = WipeActionShape,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                         hapticStyle = HapticStyle.HEAVY_CLEAR,
                         modifier = Modifier
@@ -509,13 +491,10 @@ private fun ClearAllDataConfirmDialog(
 
                     ExpressiveMorphButton(
                         onClick = onDismiss,
-                        containerColor = if (isLight) cs.surface else cs.surfaceContainerHigh,
-                        contentColor = if (isLight) palette.strongBorder else cs.onSurface,
-                        border = BorderStroke(
-                            1.dp,
-                            if (isLight) palette.strongBorder else palette.border,
-                        ),
-                        shape = if (isLight) LightWipeActionShape else DialogButtonShape,
+                        containerColor = cs.surface,
+                        contentColor = cs.onSurface,
+                        border = BorderStroke(1.dp, palette.strongBorder),
+                        shape = WipeActionShape,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                         hapticStyle = HapticStyle.CLICK,
                         modifier = Modifier

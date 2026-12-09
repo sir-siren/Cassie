@@ -319,7 +319,7 @@ private fun CashLedgerAppContentLazy(
 
         if (windowTier.isDualPane) {
             CompositionLocalProvider(LocalBottomBarClearance provides 0.dp) {
-                val scaffoldBg = if (activeTab == AppDestination.CALCULATOR && !palette.isDark) {
+                val scaffoldBg = if (activeTab == AppDestination.CALCULATOR) {
                     palette.calc.screenBg
                 } else {
                     MaterialTheme.colorScheme.background
@@ -405,7 +405,7 @@ private fun CashLedgerAppContentLazy(
         } else {
             val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
             CompositionLocalProvider(LocalBottomBarClearance provides 0.dp) {
-                val scaffoldBg = if (activeTab == AppDestination.CALCULATOR && !palette.isDark) {
+                val scaffoldBg = if (activeTab == AppDestination.CALCULATOR) {
                     palette.calc.screenBg
                 } else {
                     MaterialTheme.colorScheme.background
