@@ -1,0 +1,56 @@
+# Caisse Desktop (Pure Rust + GPUI) — Build, Test, Lint & Windows Release Tasks (mise)
+# Tuned for Intel Core i3-3310 (Ivy Bridge, 64-bit), Intel HD Graphics 4000 (D3D11), 8 GB DDR3.
+# Run `mise tasks` inside `Cassie rust/` to list all commands.
+
+[tools]
+rust = "latest"
+
+[env]
+CAISSE_VERSION = "3.0.4"
+CARGO_TERM_COLOR = "always"
+
+[tasks.build]
+description = "Build optimized release binary for the current desktop platform"
+run = "cargo build --release -p caisse-desktop"
+
+[tasks.build-windows]
+description = "Build 64-bit Windows MSVC release binary (statically linked CRT, safe for Intel i3-3310 + HD 4000)"
+run = "cargo build --release --target x86_64-pc-windows-msvc -p caisse-desktop"
+
+[tasks.build-ivybridge]
+description = "Build maximum-speed 64-bit Windows binary explicitly tuned for Intel Core i3-3310 (Ivy Bridge: SSE4.2 + AVX1, no AVX2)"
+run = """
+RUSTFLAGS="-C target-cpu=ivybridge -C target-feature=+crt-static" cargo build --release --target x86_64-pc-windows-msvc -p caisse-desktop
+"""
+
+[tasks.build-windows-gnu]
+description = "Cross-compile core & Windows GNU target using MinGW-w64 toolchain"
+run = "cargo build --release --target x86_64-pc-windows-gnu -p caisse-desktop"
+
+[tasks.dev]
+description = "Build fast debug binary for development"
+run = "cargo build -p caisse-desktop"
+
+[tasks.run]
+description = "Launch Caisse Desktop (release profile)"
+run = "cargo run --release -p caisse-desktop"
+
+[tasks.test]
+description = "Run all Rust unit and integration tests across the workspace"
+run = "cargo test --workspace"
+
+[tasks.lint]
+description = "Run strict Clippy static analysis with all warnings denied"
+run = "cargo clippy --workspace --all-targets -- -D warnings"
+
+[tasks.fmt]
+description = "Format all Rust source files with rustfmt"
+run = "cargo fmt --all"
+
+[tasks.fmt-check]
+description = "Verify Rust formatting without modifying files"
+run = "cargo fmt --all -- --check"
+
+[tasks.check]
+description = "Run full quality gate: fmt-check, clippy, unit tests, and release build"
+depends = ["fmt-check", "lint", "test", "build"]

@@ -34,3 +34,17 @@ build/
 *.aab
 /release-dist/
 mapping.txt
+
+# Rust / Cargo / Windows Desktop (Cassie rust/)
+# Note: Cargo.lock is intentionally tracked for binary applications
+target/
+**/target/
+**/*.rs.bk
+*.pdb
+*.exe
+*.msi
+*.caisse
+Cassie rust/*.pdf
+Cassie rust/*.png
+Cassie rust/*.csv
+
