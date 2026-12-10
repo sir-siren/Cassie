@@ -216,6 +216,7 @@ fun CaisseToggle(
     enabled: Boolean = true,
     hapticsOverride: Boolean? = null,
     pillTrack: Boolean = false,
+    onAccentContainer: Boolean = false,
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
@@ -228,6 +229,7 @@ fun CaisseToggle(
     val trackColor by animateColorAsState(
         targetValue = when {
             !enabled -> cs.surfaceContainerHighest
+            checked && onAccentContainer -> palette.heroCardFg
             checked -> palette.calc.limeFill
             else -> cs.surface
         },
@@ -237,6 +239,7 @@ fun CaisseToggle(
     val trackBorderColor by animateColorAsState(
         targetValue = when {
             !enabled -> palette.border.copy(alpha = 0.4f)
+            checked && onAccentContainer -> palette.heroCardFg
             checked -> palette.calc.limeBorder.copy(alpha = if (palette.isDark) 0.55f else 0.35f)
             else -> palette.strongBorder
         },
@@ -246,6 +249,7 @@ fun CaisseToggle(
     val thumbColor by animateColorAsState(
         targetValue = when {
             !enabled -> cs.onSurfaceVariant.copy(alpha = 0.45f)
+            checked && onAccentContainer -> palette.calc.limeFill
             checked -> palette.heroCardFg
             else -> if (palette.isDark) cs.onSurface else palette.strongBorder
         },

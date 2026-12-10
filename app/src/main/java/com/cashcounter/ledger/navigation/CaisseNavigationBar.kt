@@ -1,7 +1,6 @@
 package com.cashcounter.ledger.navigation
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,13 +22,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -43,16 +39,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 
 /**
  * Full-width flat bottom navigation bar for Light & AMOLED Dark themes with a buttery
- * spring-gliding active pill indicator, 24dp filled/outlined icons, pointer hover feedback
+ * spring-gliding active pill indicator, crisp icons, pointer hover feedback
  * for tablets/ChromeOS, and zero grey touch ripple wash.
  */
 @Composable
@@ -80,9 +73,9 @@ fun CaisseNavigationBar(
                 thickness = 1.dp,
                 color = palette.navBarDivider,
             )
-            val barHeight = 62.dp
-            val pillWidth = 70.dp
-            val pillHeight = 40.dp
+            val barHeight = 52.dp
+            val pillWidth = 64.dp
+            val pillHeight = 34.dp
             val pillShape = RoundedCornerShape(10.dp)
             val pillBg by animateColorAsState(
                 targetValue = palette.navPillBg,
@@ -183,7 +176,7 @@ fun CaisseNavigationBar(
                                     contentDescription = dest.label,
                                     tint = iconTint,
                                     modifier = Modifier
-                                        .size(24.dp)
+                                        .size(22.dp)
                                         .graphicsLayer {
                                             scaleX = pressScale
                                             scaleY = pressScale

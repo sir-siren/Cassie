@@ -128,8 +128,11 @@ fun DenominationSectionContainer(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = if (compact) 8.dp else 11.dp),
-            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
+                .padding(
+                    horizontal = if (compact) 8.dp else 11.dp,
+                    vertical = if (compact) 6.dp else 13.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 12.dp),
         ) {
             Row(
                 modifier = Modifier
@@ -145,7 +148,7 @@ fun DenominationSectionContainer(
                     Surface(
                         shape = if (isCoinsSection) CircleShape else LightPillShape8,
                         color = badgeBg,
-                        modifier = Modifier.size(if (compact) 24.dp else 26.dp),
+                        modifier = Modifier.size(if (compact) 22.dp else 28.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -236,11 +239,11 @@ fun DenominationSectionContainer(
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .defaultMinSize(minHeight = if (compact) 28.dp else 32.dp)
+                                    .defaultMinSize(minHeight = if (compact) 25.dp else 34.dp)
                                     .testTag(if (isCoinsSection) "coins_bundle_$preset" else "notes_bundle_$preset"),
                             ) {
                                 Box(
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = if (compact) 3.5.dp else 5.dp),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = if (compact) 2.5.dp else 6.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
@@ -373,13 +376,16 @@ fun DenominationRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 9.dp, vertical = if (compact) 4.dp else 6.5.dp),
+                .padding(
+                    horizontal = if (compact) 8.dp else 11.dp,
+                    vertical = if (compact) 2.5.dp else 10.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp),
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 3.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 4.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -389,17 +395,20 @@ fun DenominationRow(
                         shape = LightPillShape8,
                         color = badgeColors.fill,
                         border = BorderStroke(1.25.dp, badgeColors.border),
-                        modifier = Modifier.defaultMinSize(minWidth = if (compact) 54.dp else 64.dp),
+                        modifier = Modifier.defaultMinSize(minWidth = if (compact) 50.dp else 68.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = if (compact) 7.dp else 9.dp, vertical = if (compact) 2.5.dp else 3.5.dp),
+                            modifier = Modifier.padding(
+                                horizontal = if (compact) 6.dp else 10.dp,
+                                vertical = if (compact) 1.5.dp else 4.5.dp,
+                            ),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
                             Text(
                                 text = "₹${spec.label}",
                                 style = ExpressiveTheme.typography.numericTitle.copy(
-                                    fontSize = if (compact) 13.sp else 14.sp,
+                                    fontSize = if (compact) 12.sp else 14.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                 ),
                                 color = badgeColors.content,
@@ -427,7 +436,7 @@ fun DenominationRow(
                                 contentColor = palette.onDebitContainer,
                                 border = BorderStroke(1.dp, palette.debit.copy(alpha = 0.28f)),
                                 modifier = Modifier
-                                    .requiredSize(if (compact) 22.dp else 25.dp)
+                                    .requiredSize(if (compact) 20.dp else 26.dp)
                                     .testTag("denom_clear_${spec.id}"),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -449,7 +458,7 @@ fun DenominationRow(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
                     },
-                    maxFontSize = if (compact) 13.sp else 14.5.sp,
+                    maxFontSize = if (compact) 12.sp else 15.sp,
                     minFontSize = 10.sp,
                     fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Medium,
                     maxLines = 1,
@@ -460,11 +469,12 @@ fun DenominationRow(
                 )
             }
 
-            val stepperSize = if (compact) 36.dp else 39.dp
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
+            val stepperSize = if (compact) 32.dp else 44.dp
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp),
+                ) {
                 ExpressiveRepeatStepperButton(
                     icon = CaisseIcons.Remove,
                     contentDescription = "Decrease ₹${spec.label} ${spec.displayKind} count",
@@ -561,6 +571,7 @@ fun DenominationRow(
                     onStep = handleStep,
                     modifier = Modifier.testTag("denom_inc_${spec.id}"),
                 )
+                }
             }
         }
     }

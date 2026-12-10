@@ -352,12 +352,13 @@ private fun DenominationList(
     }
     val focusManager = LocalFocusManager.current
     val onClearFocus: () -> Unit = remember(focusManager) { { focusManager.clearFocus() } }
+    val compact = ExpressiveTheme.compactDensity
 
     LazyColumn(
         state = listState,
         modifier = modifier.testTag("counter_denomination_list"),
-        contentPadding = PaddingValues(top = 12.dp, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(top = if (compact) 7.dp else 12.dp, bottom = bottomPadding),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 9.dp else 14.dp),
     ) {
         if (noteRows.isNotEmpty()) {
             item(key = "notes_container", contentType = "denomination_container") {

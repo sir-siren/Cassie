@@ -51,7 +51,9 @@ import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.WordsLanguage
+import com.cashcounter.ledger.core.ui.ApplyWindowBlurBehind
 import com.cashcounter.ledger.core.ui.AutoSizeAmountText
+import com.cashcounter.ledger.core.ui.RegisterBackdropBlurEffect
 import com.cashcounter.ledger.core.ui.denominationAccentColor
 import com.cashcounter.ledger.domain.counter.math.NumberToWordsConverter
 import java.math.BigInteger
@@ -75,6 +77,7 @@ fun HistoryDetailSheet(
     onExportPdf: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    RegisterBackdropBlurEffect()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -83,6 +86,7 @@ fun HistoryDetailSheet(
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = TopSheetShape,
     ) {
+        ApplyWindowBlurBehind()
         HistoryDetailContent(
             record = record,
             wordsLanguage = wordsLanguage,

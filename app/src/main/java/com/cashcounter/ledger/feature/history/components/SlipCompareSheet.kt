@@ -46,7 +46,9 @@ import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.WordsLanguage
+import com.cashcounter.ledger.core.ui.ApplyWindowBlurBehind
 import com.cashcounter.ledger.core.ui.AutoSizeAmountText
+import com.cashcounter.ledger.core.ui.RegisterBackdropBlurEffect
 import com.cashcounter.ledger.core.ui.denominationAccentColor
 import com.cashcounter.ledger.domain.history.SlipDiffEngine
 import java.math.BigInteger
@@ -72,6 +74,7 @@ fun SlipCompareSheet(
     val currency = Currencies.INR
     val useIndianGrouping = wordsLanguage.usesIndianGrouping
 
+    RegisterBackdropBlurEffect()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -79,6 +82,7 @@ fun SlipCompareSheet(
         contentColor = cs.onSurface,
         shape = SheetShape,
     ) {
+        ApplyWindowBlurBehind()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

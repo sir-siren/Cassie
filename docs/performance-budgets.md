@@ -1,6 +1,6 @@
 # Caisse Performance Budgets
 
-This document defines the target hardware tiers, measurable performance budgets, engineering guardrails, and verification workflow for **Caisse** (`v3.0.3`, `minSdk = 24`, `targetSdk = 36`).
+This document defines the target hardware tiers, measurable performance budgets, engineering guardrails, and verification workflow for **Caisse** (`v3.0.4`, `minSdk = 24`, `targetSdk = 36`).
 
 ---
 
@@ -80,8 +80,8 @@ The cloud build container has no physical Android device or ADB emulator attache
 android profiler
 
 # Inspect APK/AAB binary size and DEX metrics
-android analyze release/caisse-v3.0.3-release.apk
-android analyze release/caisse-v3.0.3-release.aab
+android analyze release/caisse-v3.0.4-release.apk
+android analyze release/caisse-v3.0.4-release.aab
 
 # Inspect real-device cold startup timing via adb (on local workstation)
 adb shell am start-activity -W -n com.cashcounter.ledger/.MainActivity

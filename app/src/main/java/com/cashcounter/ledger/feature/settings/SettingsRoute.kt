@@ -21,6 +21,7 @@ import com.cashcounter.ledger.core.common.runSuspendCatching
 import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
 import com.cashcounter.ledger.core.export.CalculationHistoryPdfExporter
 import com.cashcounter.ledger.core.export.CashSlipPdfExporter
+import com.cashcounter.ledger.core.safety.FailsafeEventBus
 import com.cashcounter.ledger.core.security.SensitiveBuffer
 import com.cashcounter.ledger.core.ui.BiometricLockController
 import com.cashcounter.ledger.core.ui.CaisseHaptics
@@ -55,10 +56,7 @@ fun SettingsRoute(
         safeCoroutineExceptionHandler { err ->
             Log.e(SETTINGS_ROUTE_TAG, "Unhandled Settings route coroutine failure", err)
             viewModel.endOperation()
-            SafePlatformActions.safeToast(
-                context = context,
-                message = "Action could not be completed safely",
-            )
+            FailsafeEventBus.reportThrowable("Settings action paused", err)
         }
     }
     var showWipeConfirm by remember { mutableStateOf(false) }
@@ -119,17 +117,19 @@ fun SettingsRoute(
                             maxBytes = BackupCodec.MAX_BACKUP_BYTES,
                         )
                         if (readResult == null) {
-                            SafePlatformActions.safeToast(
-                                context = context,
-                                message = "Could not read backup (file missing or exceeds 10 MB limit)",
-                                longDuration = true,
+                            FailsafeEventBus.report(
+                                title = "Backup file unreadable",
+                                detail = "The selected file is missing or exceeds the 10 MB backup limit.",
                             )
                             return@launch
                         }
 
                         val validationError = viewModel.stageBackupRestore(readResult)
                         if (validationError != null) {
-                            SafePlatformActions.safeToast(context, validationError, longDuration = true)
+                            FailsafeEventBus.report(
+                                title = "Backup verification failed",
+                                detail = validationError,
+                            )
                         }
                     } finally {
                         viewModel.endOperation()
@@ -568,7 +568,10 @@ fun SettingsRoute(
                                 SafePlatformActions.safeToast(context, msg, longDuration = true)
                             }
                             is BackupRestoreSummary.Failed -> {
-                                SafePlatformActions.safeToast(context, summary.message, longDuration = true)
+                                FailsafeEventBus.report(
+                                    title = "Restore couldn't finish",
+                                    detail = summary.message,
+                                )
                             }
                         }
                     } finally {

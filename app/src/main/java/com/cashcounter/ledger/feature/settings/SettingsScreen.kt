@@ -46,9 +46,11 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.HapticStyle
 import com.cashcounter.ledger.core.model.WordsLanguage
+import com.cashcounter.ledger.core.ui.ApplyWindowBlurBehind
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalBottomBarClearance
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
+import com.cashcounter.ledger.core.ui.RegisterBackdropBlurEffect
 import com.cashcounter.ledger.core.ui.WindowSizeTier
 import com.cashcounter.ledger.domain.update.ChangelogParser
 import com.cashcounter.ledger.domain.update.ChangelogRelease
@@ -103,6 +105,7 @@ fun SettingsScreen(
 ) {
     val bottomClearance = LocalBottomBarClearance.current
     val palette = ExpressiveTheme.palette
+    val compact = ExpressiveTheme.compactDensity
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
 
@@ -128,7 +131,7 @@ fun SettingsScreen(
                 .padding(horizontal = if (windowTier.isDualPane) 10.dp else 8.dp)
                 .testTag("settings_list"),
             contentPadding = PaddingValues(top = 4.dp, bottom = bottomClearance + 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item(key = "settings_brand_hero", contentType = "settings_hero") {
@@ -160,7 +163,6 @@ fun SettingsScreen(
                     state = state,
                     onThemeModeChange = onThemeModeChange,
                     onCompactDensityChange = onCompactDensityChange,
-                    onShopNameChange = onShopNameChange,
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 720.dp),
@@ -228,6 +230,7 @@ fun SettingsScreen(
 
     val pendingPreview = state.pendingRestorePreview
     if (pendingPreview != null) {
+        RegisterBackdropBlurEffect()
         AlertDialog(
             onDismissRequest = onDismissPendingRestore,
             shape = DialogShape,
@@ -236,6 +239,7 @@ fun SettingsScreen(
             textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("settings_restore_preview_dialog"),
             icon = {
+                ApplyWindowBlurBehind()
                 Icon(
                     imageVector = CaisseIcons.Restore,
                     contentDescription = null,
@@ -337,10 +341,12 @@ private fun ClearAllDataConfirmDialog(
     val palette = ExpressiveTheme.palette
     val isDark = palette.isDark
 
+    RegisterBackdropBlurEffect()
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        ApplyWindowBlurBehind()
         Surface(
             shape = WipeDialogShape,
             color = cs.surface,

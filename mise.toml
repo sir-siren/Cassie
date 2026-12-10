@@ -7,7 +7,7 @@ gradle = "latest"
 
 [env]
 GRADLE_OPTS = "-Dorg.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8"
-CAISSE_VERSION = "3.0.3"
+CAISSE_VERSION = "3.0.4"
 GITHUB_REPO = "sir-siren/Cassie"
 
 [tasks.build]
@@ -38,7 +38,7 @@ depends = ["test", "lint", "build"]
 description = "Run tests + lint, build signed release APK & AAB, and package versioned artifacts + SHA-256 checksums into ./release/"
 run = """
 set -euo pipefail
-VERSION="${CAISSE_VERSION:-3.0.3}"
+VERSION="${CAISSE_VERSION:-3.0.4}"
 gradle :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:bundleRelease --console=plain
 mkdir -p release
 cp -f app/build/outputs/apk/release/app-release.apk "release/caisse-v${VERSION}-release.apk"
@@ -59,7 +59,7 @@ run = "android describe"
 description = "Analyze the packaged release APK & AAB sizes and DEX metrics via Android CLI"
 run = """
 set -euo pipefail
-VERSION="${CAISSE_VERSION:-3.0.3}"
+VERSION="${CAISSE_VERSION:-3.0.4}"
 android analyze "release/caisse-v${VERSION}-release.apk"
 android analyze "release/caisse-v${VERSION}-release.aab"
 """

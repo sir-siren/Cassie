@@ -7,7 +7,6 @@ import android.net.Uri
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +38,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -60,6 +58,7 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.HapticStyle
 import com.cashcounter.ledger.core.export.CashSlipImageExporter
 import com.cashcounter.ledger.core.export.CashSlipPdfExporter
+import com.cashcounter.ledger.core.safety.FailsafeEventBus
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalExternalPickerGuard
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
@@ -92,8 +91,8 @@ fun CounterRoute(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val safeHandler = remember(context) {
-        safeCoroutineExceptionHandler {
-            SafePlatformActions.safeToast(context, "Action could not be completed safely")
+        safeCoroutineExceptionHandler { err ->
+            FailsafeEventBus.reportThrowable("Counter action paused", err)
         }
     }
     var showTargetInput by rememberSaveable { mutableStateOf(false) }
@@ -138,7 +137,10 @@ fun CounterRoute(
                 CaisseHaptics.confirm(view, hapticsEnabled)
                 SafePlatformActions.safeToast(context, "Cash slip saved as PDF")
             } else {
-                SafePlatformActions.safeToast(context, "Could not save PDF file")
+                FailsafeEventBus.report(
+                    title = "PDF export couldn't complete",
+                    detail = "Unable to write the cash slip PDF to the selected location.",
+                )
             }
         }
     }
@@ -161,7 +163,10 @@ fun CounterRoute(
                 CaisseHaptics.confirm(view, hapticsEnabled)
                 SafePlatformActions.safeToast(context, "Cash slip saved as CSV")
             } else {
-                SafePlatformActions.safeToast(context, "Could not save CSV file")
+                FailsafeEventBus.report(
+                    title = "CSV export couldn't complete",
+                    detail = "Unable to write the cash slip CSV to the selected location.",
+                )
             }
         }
     }
@@ -217,7 +222,10 @@ fun CounterRoute(
                         }.getOrDefault(false)
                     }
                     if (!ok) {
-                        SafePlatformActions.safeToast(context, "Could not share slip image")
+                        FailsafeEventBus.report(
+                            title = "Image share unavailable",
+                            detail = "Could not render or share the slip image on this device.",
+                        )
                     }
                 }
             }
@@ -364,12 +372,6 @@ fun CounterRoute(
         }
     }
 
-    val backdropBlur by animateDpAsState(
-        targetValue = if (showShareDrawer) 10.dp else 0.dp,
-        animationSpec = ExpressiveTheme.motion.fastEffectsSpec(),
-        label = "counter_share_blur",
-    )
-
     CounterScreen(
         state = state,
         windowTier = windowTier,
@@ -393,7 +395,7 @@ fun CounterRoute(
         onSave = onSave,
         onCopy = onCopy,
         onShare = onOpenShareDrawer,
-        modifier = if (backdropBlur > 0.dp) modifier.blur(backdropBlur) else modifier,
+        modifier = modifier,
     )
 
     if (showShareDrawer) {
@@ -426,10 +428,12 @@ private fun ClearCounterConfirmDialog(
     val cs = MaterialTheme.colorScheme
     val isDark = palette.isDark
 
+    com.cashcounter.ledger.core.ui.RegisterBackdropBlurEffect()
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        com.cashcounter.ledger.core.ui.ApplyWindowBlurBehind()
         Surface(
             shape = ClearDialogShape,
             color = cs.surface,

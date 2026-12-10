@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -26,6 +28,7 @@ import com.cashcounter.ledger.core.model.ShiftTag
 import com.cashcounter.ledger.core.model.TillVarianceStatus
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.model.WordsLanguage
+import com.cashcounter.ledger.core.safety.FailsafeEventBus
 import com.cashcounter.ledger.core.testing.FakePreferencesRepository
 import com.cashcounter.ledger.data.calculator.RoomCalculatorHistoryRepository
 import com.cashcounter.ledger.data.counter.RoomCashCountRepository
@@ -208,7 +211,7 @@ class CaisseUiAndE2eTest {
 
     @Test
     fun calculatorRemovesPrecisionBadgeSupportsGstAndOffersPdfExportInTape() {
-        mountApp(UserSettings(themeMode = "DARK", onboardingCompleted = true))
+        mountApp(UserSettings(themeMode = "DARK", onboardingCompleted = true, confirmBeforeClear = true))
 
         // Put a count in Counter to test Reset Counts quick action
         composeRule.onNodeWithTag("denom_input_N500").performTextInput("4")
@@ -227,28 +230,37 @@ class CaisseUiAndE2eTest {
         )
         assertNoTechnicalStorageJargonDisplayed()
 
-        // Verify Quick Actions Row (3-up visible: Clear, +GST, Round; Reset on horizontal scroll)
+        // Verify Quick Actions Row contains ONLY Clear, +GST, Round and starts disabled (50% standby) until typed
         composeRule.onNodeWithTag("calc_quick_actions_row").assertIsDisplayed()
-        composeRule.onNodeWithTag("calc_quick_clear_all").assertIsDisplayed()
-        composeRule.onNodeWithTag("calc_quick_gst").assertIsDisplayed()
-        composeRule.onNodeWithTag("calc_quick_round").assertIsDisplayed()
-        composeRule.onNodeWithTag("calc_quick_reset_counts").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("calc_quick_clear_all").assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNodeWithTag("calc_quick_gst").assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNodeWithTag("calc_quick_round").assertIsDisplayed().assertIsNotEnabled()
+        assertEquals(0, composeRule.onAllNodesWithTag("calc_quick_reset_counts").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("calc_split_notes_button").fetchSemanticsNodes().size)
 
-        // Enter 1000 and tap +18% GST -> 1,180
+        // Enter 1000 -> chips activate, tap +18% GST -> 1,180
         composeRule.onNodeWithTag("calc_key_1").performClick()
         composeRule.onNodeWithTag("calc_key_0").performClick()
         composeRule.onNodeWithTag("calc_key_0").performClick()
         composeRule.onNodeWithTag("calc_key_0").performClick()
         waitForCondition { calcVm.uiState.value.numericValue != null }
-        composeRule.onNodeWithTag("calc_quick_gst").performScrollTo().performClick()
+        composeRule.onNodeWithTag("calc_quick_gst").assertIsEnabled().performClick()
         waitForCondition { calcVm.uiState.value.expression == "1180" && calcVm.uiState.value.history.isNotEmpty() }
         composeRule.onNodeWithTag("calc_display_text").assertTextContains("1,180")
 
-        // Open Calculation Tape sheet -> verify PDF export button is displayed and no SQLite text exists
+        // Open Calculation Tape sheet -> verify PDF export button & Confirm Clear dialog when enabled
         composeRule.onNodeWithTag("calc_tape_button").performClick()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("calc_export_pdf_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("calc_clear_tape_button").assertIsDisplayed().performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calc_clear_history_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("calc_clear_history_cancel_button").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        assertTrue(calcVm.uiState.value.history.isNotEmpty())
         assertNoTechnicalStorageJargonDisplayed()
     }
 
@@ -416,12 +428,13 @@ class CaisseUiAndE2eTest {
         assertEquals(0, composeRule.onAllNodesWithTag("history_flow_chart").fetchSemanticsNodes().size)
         composeRule.onNodeWithText("Morning Shift").assertIsDisplayed()
 
-        // Switch to Analytics -> verify Today / 7 Days / 30 Days / Month / All Time chips & 7d/30d bar charts
+        // Switch to Analytics -> verify Today / 7 Days / 30 Days / Month / All Time ALL display the real bar chart
         composeRule.onNodeWithTag("history_mode_analytics").assertIsDisplayed().performClick()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("history_window_selector").assertIsDisplayed()
         composeRule.onNodeWithTag("history_window_today").assertIsDisplayed()
+        composeRule.onNodeWithTag("history_flow_chart").assertIsDisplayed()
         composeRule.onNodeWithTag("history_window_seven_days").assertIsDisplayed().performClick()
         waitForCondition {
             historyVm.uiState.value.filterState.summaryWindow == SummaryWindow.SEVEN_DAYS
@@ -430,6 +443,16 @@ class CaisseUiAndE2eTest {
         composeRule.onNodeWithTag("history_window_thirty_days").assertIsDisplayed().performClick()
         waitForCondition {
             historyVm.uiState.value.filterState.summaryWindow == SummaryWindow.THIRTY_DAYS
+        }
+        composeRule.onNodeWithTag("history_flow_chart").assertIsDisplayed()
+        composeRule.onNodeWithTag("history_window_this_month").performScrollTo().performClick()
+        waitForCondition {
+            historyVm.uiState.value.filterState.summaryWindow == SummaryWindow.THIS_MONTH
+        }
+        composeRule.onNodeWithTag("history_flow_chart").assertIsDisplayed()
+        composeRule.onNodeWithTag("history_window_all_time").performScrollTo().performClick()
+        waitForCondition {
+            historyVm.uiState.value.filterState.summaryWindow == SummaryWindow.ALL_TIME
         }
         composeRule.onNodeWithTag("history_flow_chart").assertIsDisplayed()
 
@@ -485,6 +508,7 @@ class CaisseUiAndE2eTest {
         composeRule.onNodeWithTag("settings_list").performScrollToKey("settings_appearance")
         assertEquals(0, composeRule.onAllNodesWithText("ACCENT COLOR", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithText("DEFAULT STARTUP", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("settings_shop_name_input").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("settings_density_compact").performScrollTo().performClick()
         waitForCondition { settingsVm.uiState.value.settings.compactDensity }
 
@@ -495,5 +519,18 @@ class CaisseUiAndE2eTest {
         composeRule.onNodeWithTag("settings_gst_12").performScrollTo().performClick()
         waitForCondition { settingsVm.uiState.value.settings.defaultGstPercent == 12 }
         assertNoTechnicalStorageJargonDisplayed()
+
+        // Verify Failsafe Info Chip Card displays a clear notice and closes cleanly without crashing
+        FailsafeEventBus.report(
+            title = "Export paused safely",
+            detail = "No storage folder was available.",
+        )
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("failsafe_info_chip_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("failsafe_chip_close").assertIsDisplayed().performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithTag("failsafe_info_chip_card").fetchSemanticsNodes().size)
     }
 }

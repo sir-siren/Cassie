@@ -68,26 +68,11 @@ fun HistoryAnalyticsPanel(
     snapshot: HistoryAnalyticsSnapshot,
     wordsLanguage: WordsLanguage,
     modifier: Modifier = Modifier,
-    dailyFlowPoints: List<DailyFlowPoint> = emptyList(),
+    @Suppress("UNUSED_PARAMETER") dailyFlowPoints: List<DailyFlowPoint> = emptyList(),
 ) {
     val cs = MaterialTheme.colorScheme
     val useIndianGrouping = wordsLanguage.usesIndianGrouping
     val currency = Currencies.INR
-    val showPeriodFlowChart = (window == SummaryWindow.SEVEN_DAYS || window == SummaryWindow.THIRTY_DAYS) &&
-        dailyFlowPoints.isNotEmpty()
-
-    if (snapshot.slipCount == 0 && !showPeriodFlowChart) {
-        EmptyStateBox(
-            icon = CaisseIcons.BarChart,
-            title = "No Analytics for ${window.label}",
-            subtitle = "Save cash slips during this period to inspect cash flow trends, payment channels, and note share.",
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(vertical = 24.dp)
-                .testTag("history_analytics_empty"),
-        )
-        return
-    }
 
     Column(
         modifier = modifier
@@ -95,13 +80,8 @@ fun HistoryAnalyticsPanel(
             .testTag("history_analytics_panel"),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // 1. Trend Bar Chart (7-day / 30-day grouped bar chart or interactive bucket chart)
-        if (showPeriodFlowChart) {
-            HistoryFlowChart(
-                window = window,
-                points = dailyFlowPoints,
-            )
-        } else if (snapshot.trendBuckets.isNotEmpty()) {
+        // 1. Unified Real-Data Bar Chart across ALL filter windows (Today, 7 Days, 30 Days, Month, All Time)
+        if (snapshot.trendBuckets.isNotEmpty()) {
             TrendBarChartCard(
                 window = window,
                 buckets = snapshot.trendBuckets,
@@ -113,7 +93,7 @@ fun HistoryAnalyticsPanel(
             EmptyStateBox(
                 icon = CaisseIcons.BarChart,
                 title = "No Slips in ${window.label}",
-                subtitle = "Save cash slips during this period to see channel mix and top denomination share.",
+                subtitle = "Save cash slips during this period to populate bar totals, channel mix, and top denomination share.",
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 12.dp)
@@ -156,16 +136,29 @@ private fun TrendBarChartCard(
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
     val currency = Currencies.INR
-    var selectedIdx by remember(buckets) { mutableIntStateOf(buckets.lastIndex.coerceAtLeast(0)) }
+    val defaultIndex = remember(buckets) {
+        val lastNonEmpty = buckets.indexOfLast { it.slipCount > 0 }
+        if (lastNonEmpty >= 0) lastNonEmpty else buckets.lastIndex.coerceAtLeast(0)
+    }
+    var selectedIdx by remember(buckets) { mutableIntStateOf(defaultIndex) }
     val activeBucket = buckets.getOrNull(selectedIdx)
 
-    val maxVal = remember(buckets) {
-        var m = BigInteger.ONE
+    // Precompute normalized bar ratios outside Canvas draw pass for zero per-frame allocations
+    val barRatios = remember(buckets) {
+        var maxBig = BigInteger.ONE
         for (b in buckets) {
             val candidate = b.maxFlow
-            if (candidate > m) m = candidate
+            if (candidate > maxBig) maxBig = candidate
         }
-        m.toDouble().coerceAtLeast(1.0)
+        val maxDouble = maxBig.toDouble().coerceAtLeast(1.0)
+        val inRatios = FloatArray(buckets.size)
+        val outRatios = FloatArray(buckets.size)
+        for (i in buckets.indices) {
+            val b = buckets[i]
+            inRatios[i] = if (b.cashIn.signum() > 0) (b.cashIn.toDouble() / maxDouble).toFloat().coerceIn(0f, 1f) else 0f
+            outRatios[i] = if (b.cashOut.signum() > 0) (b.cashOut.toDouble() / maxDouble).toFloat().coerceIn(0f, 1f) else 0f
+        }
+        inRatios to outRatios
     }
 
     Surface(
@@ -285,25 +278,31 @@ private fun TrendBarChartCard(
                     strokeWidth = 1.dp.toPx(),
                 )
 
-                buckets.forEachIndexed { idx, bucket ->
+                val inRatios = barRatios.first
+                val outRatios = barRatios.second
+                val minBarPx = 4.dp.toPx()
+                val stubBarPx = 2.dp.toPx()
+                val highlightRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                val barGap = 3.dp.toPx()
+                val barW = ((colWidth - 14.dp.toPx() - barGap) / 2f).coerceIn(4.dp.toPx(), 18.dp.toPx())
+                val stubColor = trackColor.copy(alpha = 0.40f)
+
+                for (idx in 0 until count) {
                     val left = idx * colWidth
                     if (idx == selectedIdx) {
                         drawRoundRect(
                             color = highlightBg,
                             topLeft = Offset(left + 2.dp.toPx(), 0f),
                             size = Size(colWidth - 4.dp.toPx(), baseY),
-                            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                            cornerRadius = highlightRadius,
                         )
                     }
-                    val barGap = 3.dp.toPx()
-                    val barW = ((colWidth - 14.dp.toPx() - barGap) / 2f).coerceIn(4.dp.toPx(), 18.dp.toPx())
                     val groupStart = left + (colWidth - (barW * 2f + barGap)) / 2f
+                    val inRatio = inRatios[idx]
+                    val outRatio = outRatios[idx]
 
-                    val inRatio = (bucket.cashIn.toDouble() / maxVal).toFloat().coerceIn(0f, 1f)
-                    val outRatio = (bucket.cashOut.toDouble() / maxVal).toFloat().coerceIn(0f, 1f)
-
-                    val inH = if (bucket.cashIn.signum() > 0) (chartHeight * inRatio).coerceAtLeast(4.dp.toPx()) else 0f
-                    val outH = if (bucket.cashOut.signum() > 0) (chartHeight * outRatio).coerceAtLeast(4.dp.toPx()) else 0f
+                    val inH = if (inRatio > 0f) (chartHeight * inRatio).coerceAtLeast(minBarPx) else 0f
+                    val outH = if (outRatio > 0f) (chartHeight * outRatio).coerceAtLeast(minBarPx) else 0f
 
                     if (inH > 0f) {
                         drawRoundRect(
@@ -312,12 +311,26 @@ private fun TrendBarChartCard(
                             size = Size(barW, inH),
                             cornerRadius = corner,
                         )
+                    } else {
+                        drawRoundRect(
+                            color = stubColor,
+                            topLeft = Offset(groupStart, baseY - stubBarPx),
+                            size = Size(barW, stubBarPx),
+                            cornerRadius = corner,
+                        )
                     }
                     if (outH > 0f) {
                         drawRoundRect(
                             color = if (idx == selectedIdx) outColor else outColor.copy(alpha = 0.72f),
                             topLeft = Offset(groupStart + barW + barGap, baseY - outH),
                             size = Size(barW, outH),
+                            cornerRadius = corner,
+                        )
+                    } else {
+                        drawRoundRect(
+                            color = stubColor,
+                            topLeft = Offset(groupStart + barW + barGap, baseY - stubBarPx),
+                            size = Size(barW, stubBarPx),
                             cornerRadius = corner,
                         )
                     }
@@ -402,7 +415,8 @@ private fun ChannelMixCard(
                 )
             }
 
-            // Stacked horizontal bar
+            // Stacked horizontal bar (pre-filtered outside draw pass)
+            val activeSegments = remember(channels) { channels.filter { it.amount.signum() > 0 } }
             val trackBg = cs.surfaceContainerHigh
             Canvas(
                 modifier = Modifier
@@ -411,10 +425,10 @@ private fun ChannelMixCard(
             ) {
                 val radius = CornerRadius(size.height / 2f, size.height / 2f)
                 drawRoundRect(color = trackBg, cornerRadius = radius)
-                if (totalAll <= 0.0) return@Canvas
+                if (totalAll <= 0.0 || activeSegments.isEmpty()) return@Canvas
                 var cursorX = 0f
-                val activeSegments = channels.filter { it.amount.signum() > 0 }
-                activeSegments.forEachIndexed { idx, seg ->
+                for (idx in activeSegments.indices) {
+                    val seg = activeSegments[idx]
                     val frac = (seg.amount.toDouble() / totalAll).toFloat().coerceIn(0f, 1f)
                     val w = if (idx == activeSegments.lastIndex) {
                         (size.width - cursorX).coerceAtLeast(0f)

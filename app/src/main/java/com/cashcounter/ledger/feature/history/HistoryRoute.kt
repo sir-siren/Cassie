@@ -20,6 +20,7 @@ import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
 import com.cashcounter.ledger.core.export.CashSlipImageExporter
 import com.cashcounter.ledger.core.export.CashSlipPdfExporter
 import com.cashcounter.ledger.core.model.CashCountRecord
+import com.cashcounter.ledger.core.safety.FailsafeEventBus
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalExternalPickerGuard
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
@@ -51,8 +52,8 @@ fun HistoryRoute(
     val pickerGuard = LocalExternalPickerGuard.current
     val scope = rememberCoroutineScope()
     val safeHandler = remember(context) {
-        safeCoroutineExceptionHandler {
-            SafePlatformActions.safeToast(context, "Action could not be completed safely")
+        safeCoroutineExceptionHandler { err ->
+            FailsafeEventBus.reportThrowable("History action paused", err)
         }
     }
     var pendingPdfRecord by remember { mutableStateOf<CashCountRecord?>(null) }
@@ -78,7 +79,10 @@ fun HistoryRoute(
                 CaisseHaptics.confirm(view, hapticsEnabled)
                 SafePlatformActions.safeToast(context, "Cash slip saved as PDF")
             } else {
-                SafePlatformActions.safeToast(context, "Could not save PDF file")
+                FailsafeEventBus.report(
+                    title = "PDF export couldn't complete",
+                    detail = "Unable to write the selected cash slip PDF.",
+                )
             }
         }
     }
@@ -105,7 +109,10 @@ fun HistoryRoute(
                 CaisseHaptics.confirm(view, hapticsEnabled)
                 SafePlatformActions.safeToast(context, "$periodLabel audit PDF saved (${records.size} slips)")
             } else {
-                SafePlatformActions.safeToast(context, "Could not save audit PDF")
+                FailsafeEventBus.report(
+                    title = "Audit PDF couldn't complete",
+                    detail = "Unable to save the $periodLabel audit report to the chosen folder.",
+                )
             }
         }
     }
@@ -206,7 +213,10 @@ fun HistoryRoute(
                     }.getOrDefault(false)
                 }
                 if (!ok) {
-                    SafePlatformActions.safeToast(context, "Could not share slip image")
+                    FailsafeEventBus.report(
+                        title = "Image share unavailable",
+                        detail = "Could not render or share the slip image on this device.",
+                    )
                 }
             }
         },

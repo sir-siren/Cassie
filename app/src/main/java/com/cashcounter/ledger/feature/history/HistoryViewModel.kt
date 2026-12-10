@@ -12,6 +12,7 @@ import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.FlowPeriodSummary
 import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
+import com.cashcounter.ledger.domain.history.AnalyticsRange
 import com.cashcounter.ledger.domain.history.HistoryAnalyticsEngine
 import com.cashcounter.ledger.domain.history.HistoryAnalyticsSnapshot
 import com.cashcounter.ledger.domain.settings.repository.PreferencesRepository
@@ -33,7 +34,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.math.BigInteger
 import java.util.Calendar
 
 private data class PeriodMetrics(
@@ -87,17 +87,26 @@ class HistoryViewModel(
                 }
             } else {
                 cashCountRepository.observeSince(sinceMillis).map { records ->
-                    val summary = summarizeRecords(records)
-                    val points = buildDailyFlowPoints(
-                        window = window,
+                    val analytics = HistoryAnalyticsEngine.analyzeForRange(
+                        range = window.toAnalyticsRange(),
                         records = records,
                         nowMillis = nowMillis,
                     )
-                    val analytics = HistoryAnalyticsEngine.analyze(
-                        records = records,
-                        groupByMonth = window == SummaryWindow.ALL_TIME,
-                        maxBuckets = if (window == SummaryWindow.ALL_TIME) 8 else 7,
+                    val summary = FlowPeriodSummary(
+                        cashIn = analytics.totalCashIn,
+                        cashOut = analytics.totalCashOut,
+                        slipCount = analytics.slipCount,
+                        upiTotal = analytics.totalUpi,
+                        cardTotal = analytics.totalCard,
+                        bankTotal = analytics.totalBank,
                     )
+                    val points = analytics.trendBuckets.map { bucket ->
+                        DailyFlowPoint(
+                            label = bucket.label,
+                            cashIn = bucket.cashIn,
+                            cashOut = bucket.cashOut,
+                        )
+                    }
                     PeriodMetrics(summary = summary, dailyFlowPoints = points, analytics = analytics)
                 }
             }
@@ -302,7 +311,6 @@ class HistoryViewModel(
     companion object {
         const val PAGE_SIZE = 50
         private const val SEARCH_DEBOUNCE_MS = 200L
-        private const val MILLIS_PER_DAY = 86_400_000L
 
         internal fun windowStartMillis(window: SummaryWindow, nowMillis: Long): Long = when (window) {
             SummaryWindow.TODAY -> DateFormatter.startOfDaysAgo(0, nowMillis)
@@ -319,31 +327,12 @@ class HistoryViewModel(
             SummaryWindow.ALL_TIME -> 0L
         }
 
-        private fun summarizeRecords(records: List<CashCountRecord>): FlowPeriodSummary {
-            var inBig = BigInteger.ZERO
-            var outBig = BigInteger.ZERO
-            var upiBig = BigInteger.ZERO
-            var cardBig = BigInteger.ZERO
-            var bankBig = BigInteger.ZERO
-
-            for (rec in records) {
-                when (rec.flowType) {
-                    CashFlowType.CASH_IN -> inBig = inBig.add(rec.cashTotal)
-                    CashFlowType.CASH_OUT -> outBig = outBig.add(rec.cashTotal)
-                    CashFlowType.COUNT_ONLY -> Unit
-                }
-                upiBig = upiBig.add(rec.upiAmount)
-                cardBig = cardBig.add(rec.cardAmount)
-                bankBig = bankBig.add(rec.bankAmount)
-            }
-            return FlowPeriodSummary(
-                cashIn = inBig,
-                cashOut = outBig,
-                slipCount = records.size,
-                upiTotal = upiBig,
-                cardTotal = cardBig,
-                bankTotal = bankBig,
-            )
+        internal fun SummaryWindow.toAnalyticsRange(): AnalyticsRange = when (this) {
+            SummaryWindow.TODAY -> AnalyticsRange.TODAY
+            SummaryWindow.SEVEN_DAYS -> AnalyticsRange.SEVEN_DAYS
+            SummaryWindow.THIRTY_DAYS -> AnalyticsRange.THIRTY_DAYS
+            SummaryWindow.THIS_MONTH -> AnalyticsRange.THIS_MONTH
+            SummaryWindow.ALL_TIME -> AnalyticsRange.ALL_TIME
         }
 
         internal fun buildDailyFlowPoints(
@@ -351,58 +340,18 @@ class HistoryViewModel(
             records: List<CashCountRecord>,
             nowMillis: Long,
         ): List<DailyFlowPoint> {
-            if (window == SummaryWindow.TODAY) return emptyList()
-            if (window == SummaryWindow.THIS_MONTH || window == SummaryWindow.ALL_TIME) {
-                val snapshot = HistoryAnalyticsEngine.analyze(
-                    records = records,
-                    groupByMonth = window == SummaryWindow.ALL_TIME,
-                    maxBuckets = 6,
-                )
-                return snapshot.trendBuckets.map { b ->
-                    DailyFlowPoint(label = b.label, cashIn = b.cashIn, cashOut = b.cashOut)
-                }
-            }
-
-            val bucketCount = if (window == SummaryWindow.SEVEN_DAYS) 7 else 6
-            val daysPerBucket = if (window == SummaryWindow.SEVEN_DAYS) 1 else 5
-            val isWeekdayLabel = window == SummaryWindow.SEVEN_DAYS
-
-            val windowStart = DateFormatter.startOfDaysAgo(window.daysBack, nowMillis)
-            val bucketSpanMillis = daysPerBucket * MILLIS_PER_DAY
-            val inBuckets = Array(bucketCount) { BigInteger.ZERO }
-            val outBuckets = Array(bucketCount) { BigInteger.ZERO }
-
-            for (rec in records) {
-                if (rec.timestamp < windowStart) continue
-                val idx = ((rec.timestamp - windowStart) / bucketSpanMillis)
-                    .toInt()
-                    .coerceIn(0, bucketCount - 1)
-                when (rec.flowType) {
-                    CashFlowType.CASH_IN -> inBuckets[idx] = inBuckets[idx].add(rec.cashTotal)
-                    CashFlowType.CASH_OUT -> outBuckets[idx] = outBuckets[idx].add(rec.cashTotal)
-                    CashFlowType.COUNT_ONLY -> Unit
-                }
-            }
-
-            val cal = Calendar.getInstance()
-            val result = ArrayList<DailyFlowPoint>(bucketCount)
-            for (idx in 0 until bucketCount) {
-                cal.timeInMillis = windowStart
-                cal.add(Calendar.DAY_OF_YEAR, idx * daysPerBucket)
-                val label = if (isWeekdayLabel) {
-                    DateFormatter.formatShortWeekday(cal.timeInMillis)
-                } else {
-                    DateFormatter.formatDayMonthShort(cal.timeInMillis)
-                }
-                result.add(
-                    DailyFlowPoint(
-                        label = label,
-                        cashIn = inBuckets[idx],
-                        cashOut = outBuckets[idx],
-                    ),
+            val snapshot = HistoryAnalyticsEngine.analyzeForRange(
+                range = window.toAnalyticsRange(),
+                records = records,
+                nowMillis = nowMillis,
+            )
+            return snapshot.trendBuckets.map { bucket ->
+                DailyFlowPoint(
+                    label = bucket.label,
+                    cashIn = bucket.cashIn,
+                    cashOut = bucket.cashOut,
                 )
             }
-            return result
         }
     }
 }

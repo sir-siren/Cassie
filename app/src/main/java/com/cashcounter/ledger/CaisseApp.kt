@@ -2,6 +2,7 @@ package com.cashcounter.ledger
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -38,7 +39,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -55,12 +58,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.cashcounter.ledger.core.designsystem.CaisseBrandMint
 import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.model.UserSettings
+import com.cashcounter.ledger.core.safety.FailsafeEventBus
+import com.cashcounter.ledger.core.ui.BackdropBlurState
+import com.cashcounter.ledger.core.ui.CaisseFailsafeChipCard
 import com.cashcounter.ledger.core.ui.CaisseHaptics
+import com.cashcounter.ledger.core.ui.LocalBackdropBlurState
 import com.cashcounter.ledger.core.ui.LocalBottomBarClearance
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.LocalWindowPosture
@@ -236,15 +244,26 @@ private fun CashLedgerAppContentLazy(
         false
     }
 
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .then(keyboardShortcutModifier),
-    ) {
-        val windowTier = WindowSizeTier.fromWidth(maxWidth)
-        val windowPosture = WindowPosture.resolve(maxWidth, maxHeight)
-        val palette = ExpressiveTheme.palette
-        val motion = ExpressiveTheme.motion
+    val backdropBlurState = remember { BackdropBlurState() }
+    val failsafeNotice by FailsafeEventBus.notice.collectAsStateWithLifecycle()
+    val backdropBlurRadius by animateDpAsState(
+        targetValue = if (backdropBlurState.isBlurred) 10.dp else 0.dp,
+        animationSpec = ExpressiveTheme.motion.fastEffectsSpec(),
+        label = "root_modal_backdrop_blur",
+    )
+
+    CompositionLocalProvider(LocalBackdropBlurState provides backdropBlurState) {
+        Box(modifier = modifier.fillMaxSize()) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (backdropBlurRadius > 0.dp) Modifier.blur(backdropBlurRadius) else Modifier)
+                    .then(keyboardShortcutModifier),
+            ) {
+                val windowTier = WindowSizeTier.fromWidth(maxWidth)
+                val windowPosture = WindowPosture.resolve(maxWidth, maxHeight)
+                val palette = ExpressiveTheme.palette
+                val motion = ExpressiveTheme.motion
 
         val screenContent: @Composable (Modifier) -> Unit = { contentMod ->
             CompositionLocalProvider(LocalWindowPosture provides windowPosture) {
@@ -436,6 +455,13 @@ private fun CashLedgerAppContentLazy(
                     }
                 }
             }
+        }
+            }
+            CaisseFailsafeChipCard(
+                notice = failsafeNotice,
+                onDismiss = FailsafeEventBus::dismiss,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
         }
     }
 }

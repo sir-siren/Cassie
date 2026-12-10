@@ -215,7 +215,9 @@ class BackupAndFeaturesTest {
             ),
         )
 
-        assertTrue(HistoryViewModel.buildDailyFlowPoints(SummaryWindow.TODAY, records, now).isEmpty())
+        val today = HistoryViewModel.buildDailyFlowPoints(SummaryWindow.TODAY, records, now)
+        assertEquals(6, today.size)
+        assertEquals(BigInteger.valueOf(3000), today.fold(BigInteger.ZERO) { acc, pt -> acc.add(pt.cashIn) })
 
         val sevenDay = HistoryViewModel.buildDailyFlowPoints(SummaryWindow.SEVEN_DAYS, records, now)
         assertEquals(7, sevenDay.size)

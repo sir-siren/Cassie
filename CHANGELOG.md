@@ -2,6 +2,33 @@
 
 All notable changes to **Caisse** are documented in this file.
 
+## [3.0.4] - 2026-12-10
+
+### New Features
+
+- **Real Analytics Bar Charts Across Every Time Range**: History Analytics now displays real cash-flow bar charts for **Today** (4-hour intervals), **7 Days** (daily bars), **30 Days** (5-day spans), **Month** (weekly spans), and **All Time** (adaptive daily, monthly, and multi-year breakdowns).
+- **Calculator History Confirm-Before-Clear**: When **Confirm Before Clear** is enabled in Settings, clearing the Calculator history tape now opens a themed, blurred confirmation dialog before deleting saved calculations.
+- **Non-Crashing Failsafe Info Chip Card**: Unexpected or interrupted actions (such as failed exports or unreadable backup files) now surface a clear floating info chip card explaining what happened with a one-tap **×** close button instead of failing abruptly.
+
+### Visual Upgrades
+
+- **Universal Background Blur on Every Popup & Drawer**: All confirmation dialogs, bottom sheets, backup dialogs, share drawers, and the What's New sheet softly blur the screen behind them when open—with zero rendering cost when closed.
+- **3/4-Screen Draggable What's New Drawer**: The **What's New** sheet now opens cleanly at 3/4 screen height and expands smoothly to full screen only when you drag the top handle upward.
+- **Sleeker Medium Bottom Navbar & Full-Green Settings Toggles**: Trimmed the bottom navigation bar height to a balanced medium profile, and updated the **Counter & Calculator** toggle cards in Settings so active tiles turn fully green to match the rest of the app.
+- **Working Compact vs Comfortable Row Density**: Switching **Row Density** in Settings now visibly adjusts row heights, padding, stepper button sizing, and spacing across Counter, History, and Settings.
+- **Focused Calculator Quick Chips & Smart 50% Standby State**: Kept only **Clear**, **+GST**, and **Round** in the Calculator quick bar with theme-matched Light & Dark colors; when no number is entered yet, action buttons stay softly dimmed at 50% opacity and light up as soon as you type.
+
+### Performance & Memory Safety
+
+- **Single-Pass `O(N)` Analytics & Zero-Allocation Chart Drawing**: Unified History Analytics into one single-pass aggregation engine and precomputed chart bar geometry outside Canvas draw passes for buttery-smooth scrolling and lower battery draw.
+- **Native Cold/Hot Start & Battery-First Motion**: Cached default denomination rows, kept lazy per-tab initialization, eliminated idle background animations, and enforced zero force-unwraps across production code for rock-solid memory safety.
+
+### Fixes & Removals
+
+- Removed the **Shop / Business Header** field from Settings Appearance.
+- Removed **Petty Cash** and **Bank Deposit** shift tags from the Counter screen, keeping **Morning Shift** and **Evening Shift**.
+- Removed extra Calculator quick chips (**Reset**, **Split**, **−GST**, **−10%**, **Margin**) and fixed light/white background mismatches on Calculator chips.
+
 ## [3.0.3] - 2026-12-10
 
 ### New Features

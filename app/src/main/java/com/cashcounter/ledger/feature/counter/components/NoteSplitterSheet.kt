@@ -51,8 +51,10 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.Currencies
+import com.cashcounter.ledger.core.ui.ApplyWindowBlurBehind
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
+import com.cashcounter.ledger.core.ui.RegisterBackdropBlurEffect
 import com.cashcounter.ledger.core.ui.caisseTextFieldColors
 import com.cashcounter.ledger.core.ui.filterAsciiDigits
 import com.cashcounter.ledger.domain.counter.math.NoteSplitterEngine
@@ -115,12 +117,14 @@ fun NoteSplitterSheet(
         )
     }
 
+    RegisterBackdropBlurEffect()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = cs.surfaceContainerLow,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
     ) {
+        ApplyWindowBlurBehind()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

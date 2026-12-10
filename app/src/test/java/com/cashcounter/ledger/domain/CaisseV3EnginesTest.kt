@@ -11,6 +11,7 @@ import com.cashcounter.ledger.core.security.SensitiveBuffer
 import com.cashcounter.ledger.domain.calculator.math.CalculatorEngine
 import com.cashcounter.ledger.domain.counter.math.BankBundleFormatter
 import com.cashcounter.ledger.domain.counter.math.NoteSplitterEngine
+import com.cashcounter.ledger.domain.history.AnalyticsRange
 import com.cashcounter.ledger.domain.history.HistoryAnalyticsEngine
 import com.cashcounter.ledger.domain.history.SlipDiffEngine
 import com.cashcounter.ledger.domain.settings.backup.BackupCodec
@@ -167,6 +168,78 @@ class CaisseV3EnginesTest {
     }
 
     @Test
+    fun historyAnalyticsEngine_analyzeForRangeCoversTodayDaysMonthsAndYearsWithRealData() {
+        val cal = java.util.Calendar.getInstance().apply {
+            set(2026, java.util.Calendar.DECEMBER, 10, 14, 30, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val now = cal.timeInMillis
+        val oneDay = 86_400_000L
+
+        fun slip(id: Long, ts: Long, cashIn: Long, flow: CashFlowType = CashFlowType.CASH_IN) = CashCountRecord(
+            id = id,
+            counts = mapOf("N500" to BigInteger.valueOf(cashIn / 500L)),
+            cashTotal = BigInteger.valueOf(cashIn),
+            grandTotal = BigInteger.valueOf(cashIn),
+            totalPieces = BigInteger.valueOf(cashIn / 500L),
+            flowType = flow,
+            timestamp = ts,
+        )
+
+        val todaySnap = HistoryAnalyticsEngine.analyzeForRange(
+            range = AnalyticsRange.TODAY,
+            records = listOf(slip(1L, now, 2_500L)),
+            nowMillis = now,
+        )
+        assertEquals(6, todaySnap.trendBuckets.size)
+        assertEquals(BigInteger.valueOf(2_500L), todaySnap.trendBuckets.fold(BigInteger.ZERO) { acc, b -> acc.add(b.cashIn) })
+
+        val sevenDaySnap = HistoryAnalyticsEngine.analyzeForRange(
+            range = AnalyticsRange.SEVEN_DAYS,
+            records = listOf(
+                slip(1L, now, 1_500L),
+                slip(2L, now - 3 * oneDay, 2_000L, CashFlowType.CASH_OUT),
+            ),
+            nowMillis = now,
+        )
+        assertEquals(7, sevenDaySnap.trendBuckets.size)
+        assertEquals(BigInteger.valueOf(1_500L), sevenDaySnap.totalCashIn)
+        assertEquals(BigInteger.valueOf(2_000L), sevenDaySnap.totalCashOut)
+
+        val thirtyDaySnap = HistoryAnalyticsEngine.analyzeForRange(
+            range = AnalyticsRange.THIRTY_DAYS,
+            records = listOf(slip(1L, now - 12 * oneDay, 4_000L)),
+            nowMillis = now,
+        )
+        assertEquals(6, thirtyDaySnap.trendBuckets.size)
+        assertEquals(BigInteger.valueOf(4_000L), thirtyDaySnap.trendBuckets.fold(BigInteger.ZERO) { acc, b -> acc.add(b.cashIn) })
+
+        val monthSnap = HistoryAnalyticsEngine.analyzeForRange(
+            range = AnalyticsRange.THIS_MONTH,
+            records = listOf(slip(1L, now, 3_000L)),
+            nowMillis = now,
+        )
+        assertTrue(monthSnap.trendBuckets.size in 4..5)
+        assertEquals(BigInteger.valueOf(3_000L), monthSnap.trendBuckets.fold(BigInteger.ZERO) { acc, b -> acc.add(b.cashIn) })
+
+        val twoYearsAgo = (cal.clone() as java.util.Calendar).apply {
+            add(java.util.Calendar.YEAR, -2)
+        }.timeInMillis
+        val allTimeMultiYear = HistoryAnalyticsEngine.analyzeForRange(
+            range = AnalyticsRange.ALL_TIME,
+            records = listOf(
+                slip(1L, twoYearsAgo, 5_000L),
+                slip(2L, now, 7_000L),
+            ),
+            nowMillis = now,
+        )
+        assertEquals(3, allTimeMultiYear.trendBuckets.size)
+        assertEquals("2024", allTimeMultiYear.trendBuckets.first().label)
+        assertEquals("2026", allTimeMultiYear.trendBuckets.last().label)
+        assertEquals(BigInteger.valueOf(12_000L), allTimeMultiYear.totalCashIn)
+    }
+
+    @Test
     fun slipDiffEngine_computesExactDenominationAndSettlementDeltas() {
         val base = CashCountRecord(
             id = 1L,
@@ -197,8 +270,8 @@ class CaisseV3EnginesTest {
 
     @Test
     fun changelogParser_parsesBundledV3ReleaseWithoutStorageJargon() {
-        val rel = ChangelogParser.bundledRelease("3.0.3")
-        assertEquals("3.0.3", rel.version)
+        val rel = ChangelogParser.bundledRelease("3.0.4")
+        assertEquals("3.0.4", rel.version)
         assertEquals(4, rel.sections.size)
         assertEquals(ChangelogCategory.NEW_FEATURES, rel.sections[0].category)
         assertEquals(ChangelogCategory.VISUAL_UPGRADES, rel.sections[1].category)

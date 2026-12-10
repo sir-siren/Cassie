@@ -48,8 +48,10 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.DrawerTemplate
+import com.cashcounter.ledger.core.ui.ApplyWindowBlurBehind
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
+import com.cashcounter.ledger.core.ui.RegisterBackdropBlurEffect
 import com.cashcounter.ledger.core.ui.caisseTextFieldColors
 import java.math.BigInteger
 
@@ -79,12 +81,14 @@ fun CounterFloatTemplatesSheet(
     var templateName by remember { mutableStateOf("") }
     var customDrawer by remember(currentDrawerName) { mutableStateOf(currentDrawerName) }
 
+    RegisterBackdropBlurEffect()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = cs.surfaceContainerLow,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
     ) {
+        ApplyWindowBlurBehind()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

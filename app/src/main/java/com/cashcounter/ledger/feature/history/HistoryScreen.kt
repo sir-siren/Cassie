@@ -1005,9 +1005,12 @@ private fun HistorySlipRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = if (compact) 8.dp else 12.dp),
+                .padding(
+                    horizontal = if (compact) 10.dp else 14.dp,
+                    vertical = if (compact) 5.dp else 14.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1016,7 +1019,7 @@ private fun HistorySlipRow(
                 Box(
                     modifier = Modifier
                         .width(3.dp)
-                        .height(if (compact) 28.dp else 34.dp)
+                        .height(if (compact) 22.dp else 38.dp)
                         .drawWithCache {
                             val corner = CornerRadius(4.dp.toPx())
                             onDrawBehind {
@@ -1027,7 +1030,7 @@ private fun HistorySlipRow(
                 Surface(
                     shape = FlowIconShape,
                     color = iconBg,
-                    modifier = Modifier.size(if (compact) 34.dp else 38.dp),
+                    modifier = Modifier.size(if (compact) 30.dp else 42.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(

@@ -7,7 +7,7 @@ This guide walks through the exact, step-by-step setup to enable **automated sig
 ## How the Full Pipeline Works
 
 ```text
-Push tag v3.0.3 (or click "Run workflow" in GitHub Actions)
+Push tag v3.0.4 (or click "Run workflow" in GitHub Actions)
   │
   ▼
 .github/workflows/release.yml
@@ -105,23 +105,23 @@ You can trigger `.github/workflows/release.yml` in **two ways**:
 
 ### Option A — Push a Semantic Version Tag (Recommended)
 
-1. Run `mise run check` locally, then update the default version in `app/build.gradle.kts` (`3.0.3` → `3.0.4`, `30_003` → `30_004`) and `mise.toml`, then commit and push to `main`:
+1. Run `mise run check` locally, then update the default version in `app/build.gradle.kts` (`3.0.4` → `3.0.5`, `30_004` → `30_005`) and `mise.toml`, then commit and push to `main`:
     ```bash
     git add app/build.gradle.kts mise.toml CHANGELOG.md README.md
-    git commit -m "chore(release): bump version to 3.0.4"
+    git commit -m "chore(release): bump version to 3.0.5"
     git push origin main
     ```
 2. Create and push the matching SemVer tag:
     ```bash
-    git tag v3.0.4
-    git push origin v3.0.4
+    git tag v3.0.5
+    git push origin v3.0.5
     ```
 
 ### Option B — Manual Trigger from the GitHub Website
 
 1. Open **Actions** → **Build & Publish Android Release**
 2. Click **Run workflow**
-3. Enter the tag name (for example `v3.0.3` or `v3.0.4`)
+3. Enter the tag name (for example `v3.0.4` or `v3.0.5`)
 4. Leave **Mark as pre-release** unchecked for a production update (check it for beta builds like `v3.1.0-beta.1` that should **not** trigger stable in-app updates)
 5. Click **Run workflow**
 

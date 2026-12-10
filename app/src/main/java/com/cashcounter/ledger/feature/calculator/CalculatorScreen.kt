@@ -9,7 +9,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -68,25 +67,19 @@ import com.cashcounter.ledger.core.designsystem.GoogleSansFlexDisplay
 import com.cashcounter.ledger.core.designsystem.HapticStyle
 import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.CalculationRecord
+import com.cashcounter.ledger.core.ui.ApplyWindowBlurBehind
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.EmptyStateBox
 import com.cashcounter.ledger.core.ui.LedgerCard
 import com.cashcounter.ledger.core.ui.LocalBottomBarClearance
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
+import com.cashcounter.ledger.core.ui.RegisterBackdropBlurEffect
 import com.cashcounter.ledger.core.ui.WindowSizeTier
-import java.math.BigDecimal
 
 private val LightReadoutDeckShape = RoundedCornerShape(16.dp)
-private val DarkReadoutDeckShape = RoundedCornerShape(12.dp)
-private val TapeCardShape = RoundedCornerShape(14.dp)
 private val LightTapeCardShape = RoundedCornerShape(16.dp)
 private val TopSheetShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
-private val LightHistoryButtonShape = RoundedCornerShape(14.dp)
 private val LightActionButtonShape = RoundedCornerShape(12.dp)
-private val DarkActionButtonShape = RoundedCornerShape(8.dp)
-private val LightQuickChipShape = RoundedCornerShape(10.dp)
-private val DarkQuickChipShape = RoundedCornerShape(8.dp)
-private val ChipShape4 = RoundedCornerShape(6.dp)
 private val LightTapeBadgeShape = RoundedCornerShape(8.dp)
 
 @Composable
@@ -124,8 +117,8 @@ fun CalculatorScreen(
     val palette = ExpressiveTheme.palette
     val calc = palette.calc
     val gstRate = state.settings.defaultGstPercent
-    val hasValue = state.numericValue != null && state.errorText == null
-    val hasNonZeroValue = hasValue && state.numericValue?.compareTo(BigDecimal.ZERO) != 0
+    val hasTypedNumber = state.expression.isNotBlank() && state.numericValue != null && state.errorText == null
+    val canClearInput = state.expression.isNotBlank() || state.errorText != null
 
     Column(
         modifier = modifier
@@ -221,16 +214,12 @@ fun CalculatorScreen(
                         onApplyToTarget = onApplyToTarget,
                     )
                     CalculatorQuickActionsRow(
-                        hasNonZeroValue = hasNonZeroValue,
+                        hasTypedNumber = hasTypedNumber,
+                        canClearInput = canClearInput,
                         defaultGstRate = gstRate,
                         onClearAll = onClearAll,
-                        onResetCounts = onResetCounts,
                         onQuickGst = onQuickGst,
                         onQuickRound = onQuickRound,
-                        onOpenSplitter = onOpenSplitter,
-                        onReverseGst = onReverseGst,
-                        onQuickDiscount = onQuickDiscount,
-                        onOpenMargin = onOpenMargin,
                     )
                     CalculatorKeypad(
                         onDigit = onDigit,
@@ -280,16 +269,12 @@ fun CalculatorScreen(
                     onApplyToTarget = onApplyToTarget,
                 )
                 CalculatorQuickActionsRow(
-                    hasNonZeroValue = hasNonZeroValue,
+                    hasTypedNumber = hasTypedNumber,
+                    canClearInput = canClearInput,
                     defaultGstRate = gstRate,
                     onClearAll = onClearAll,
-                    onResetCounts = onResetCounts,
                     onQuickGst = onQuickGst,
                     onQuickRound = onQuickRound,
-                    onOpenSplitter = onOpenSplitter,
-                    onReverseGst = onReverseGst,
-                    onQuickDiscount = onQuickDiscount,
-                    onOpenMargin = onOpenMargin,
                 )
                 CalculatorKeypad(
                     onDigit = onDigit,
@@ -338,7 +323,7 @@ private fun CalculatorReadoutDeck(
         state.displayResult.length > 10 -> 48.sp
         else -> 64.sp
     }
-    val hasValue = state.numericValue != null && state.errorText == null
+    val hasValue = state.expression.isNotBlank() && state.numericValue != null && state.errorText == null
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -465,8 +450,6 @@ private fun ReadoutActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = ExpressiveTheme.palette
-    val calc = palette.calc
     val motion = ExpressiveTheme.motion
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -480,19 +463,25 @@ private fun ReadoutActionButton(
         animationSpec = motion.fastSpatialSpec(),
         label = "calc_readout_btn_scale",
     )
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0.5f,
+        animationSpec = motion.fastEffectsSpec(),
+        label = "calc_readout_btn_alpha",
+    )
     Surface(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
         shape = RoundedCornerShape(corner),
-        color = if (enabled) containerColor else calc.cardBg,
-        contentColor = if (enabled) contentColor else calc.chipDisabledContent,
-        border = if (enabled) border else BorderStroke(1.dp, calc.chipDisabledBorder),
+        color = containerColor,
+        contentColor = contentColor,
+        border = border,
         modifier = modifier
             .height(48.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+                alpha = contentAlpha
             },
     ) {
         Row(
@@ -516,139 +505,71 @@ private fun ReadoutActionButton(
 }
 
 /**
- * Tactile quick-action toolbar right above the keypad.
- * First 4 visible chips match the clean retail silhouette (Clear, Reset, +X% GST, Round),
- * followed seamlessly on horizontal scroll by Split, −X% GST, −10%, and Margin.
+ * Clean 3-chip quick-action toolbar right above the keypad: Clear, +GST, and Round.
+ * Matches Light & Dark theme surfaces cleanly and dims to 50% transparency until a number is typed.
  */
 @Composable
 private fun CalculatorQuickActionsRow(
-    hasNonZeroValue: Boolean,
+    hasTypedNumber: Boolean,
+    canClearInput: Boolean,
     defaultGstRate: Int,
     onClearAll: () -> Unit,
-    onResetCounts: () -> Unit,
     onQuickGst: () -> Unit,
     onQuickRound: () -> Unit,
-    onOpenSplitter: () -> Unit,
-    onReverseGst: () -> Unit,
-    onQuickDiscount: () -> Unit,
-    onOpenMargin: () -> Unit,
 ) {
     val palette = ExpressiveTheme.palette
     val calc = palette.calc
-    val isDark = palette.isDark
 
-    val neutralFill = if (isDark) calc.cardBg else Color(0xFFFFFFFF)
-    val neutralInk = if (isDark) calc.inkPrimary else calc.inkMuted
-    val neutralBorder = BorderStroke(1.dp, if (isDark) calc.cardBorder else calc.chipDisabledBorder)
+    val neutralFill = calc.cardBg
+    val neutralInk = calc.inkPrimary
+    val neutralBorder = BorderStroke(1.dp, calc.cardBorder)
 
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val chipGap = 8.dp
-        val availableWidth = (maxWidth - chipGap * 2).coerceAtLeast(240.dp)
-        val clearWidth = availableWidth * 0.305f
-        val gstWidth = availableWidth * 0.3475f
-        val roundWidth = availableWidth * 0.3475f
-
-        Row(
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("calc_quick_actions_row"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        QuickActionTile(
+            icon = Icons.Filled.Close,
+            label = "Clear",
+            enabled = canClearInput,
+            containerColor = calc.pinkFill,
+            contentColor = calc.pinkContent,
+            border = BorderStroke(1.dp, calc.pinkBorder),
+            hapticStyle = HapticStyle.HEAVY_CLEAR,
+            onClick = onClearAll,
             modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .testTag("calc_quick_actions_row"),
-            horizontalArrangement = Arrangement.spacedBy(chipGap),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            QuickActionTile(
-                icon = Icons.Filled.Close,
-                label = "Clear",
-                containerColor = calc.pinkFill,
-                contentColor = calc.pinkContent,
-                border = BorderStroke(1.dp, calc.pinkBorder),
-                hapticStyle = HapticStyle.HEAVY_CLEAR,
-                onClick = onClearAll,
-                modifier = Modifier
-                    .width(clearWidth)
-                    .testTag("calc_quick_clear_all"),
-            )
-            QuickActionTile(
-                icon = null,
-                label = "+ $defaultGstRate% GST",
-                enabled = hasNonZeroValue,
-                containerColor = neutralFill,
-                contentColor = neutralInk,
-                border = neutralBorder,
-                hapticStyle = HapticStyle.CONFIRM,
-                onClick = onQuickGst,
-                modifier = Modifier
-                    .width(gstWidth)
-                    .testTag("calc_quick_gst"),
-            )
-            QuickActionTile(
-                icon = CaisseIcons.AutoFixHigh,
-                label = "Round",
-                enabled = hasNonZeroValue,
-                containerColor = neutralFill,
-                contentColor = neutralInk,
-                border = neutralBorder,
-                hapticStyle = HapticStyle.CLICK,
-                onClick = onQuickRound,
-                modifier = Modifier
-                    .width(roundWidth)
-                    .testTag("calc_quick_round"),
-            )
-            QuickActionTile(
-                icon = CaisseIcons.RestartAlt,
-                label = "Reset",
-                containerColor = neutralFill,
-                contentColor = neutralInk,
-                border = neutralBorder,
-                hapticStyle = HapticStyle.HEAVY_CLEAR,
-                onClick = onResetCounts,
-                modifier = Modifier.testTag("calc_quick_reset_counts"),
-            )
-            QuickActionTile(
-                icon = CaisseIcons.CallSplit,
-                label = "Split",
-                enabled = hasNonZeroValue,
-                containerColor = neutralFill,
-                contentColor = neutralInk,
-                border = neutralBorder,
-                hapticStyle = HapticStyle.CLICK,
-                onClick = onOpenSplitter,
-                modifier = Modifier.testTag("calc_split_notes_button"),
-            )
-            QuickActionTile(
-                icon = CaisseIcons.TrendingDown,
-                label = "−$defaultGstRate% GST",
-                enabled = hasNonZeroValue,
-                containerColor = neutralFill,
-                contentColor = neutralInk,
-                border = neutralBorder,
-                hapticStyle = HapticStyle.CONFIRM,
-                onClick = onReverseGst,
-                modifier = Modifier.testTag("calc_quick_reverse_gst"),
-            )
-            QuickActionTile(
-                icon = CaisseIcons.Percent,
-                label = "−10%",
-                enabled = hasNonZeroValue,
-                containerColor = neutralFill,
-                contentColor = neutralInk,
-                border = neutralBorder,
-                hapticStyle = HapticStyle.CLICK,
-                onClick = onQuickDiscount,
-                modifier = Modifier.testTag("calc_quick_discount"),
-            )
-            QuickActionTile(
-                icon = CaisseIcons.TrendingUp,
-                label = "Margin",
-                enabled = true,
-                containerColor = neutralFill,
-                contentColor = neutralInk,
-                border = neutralBorder,
-                hapticStyle = HapticStyle.TICK,
-                onClick = onOpenMargin,
-                modifier = Modifier.testTag("calc_quick_margin"),
-            )
-        }
+                .weight(0.305f)
+                .testTag("calc_quick_clear_all"),
+        )
+        QuickActionTile(
+            icon = null,
+            label = "+ $defaultGstRate% GST",
+            enabled = hasTypedNumber,
+            containerColor = neutralFill,
+            contentColor = neutralInk,
+            border = neutralBorder,
+            hapticStyle = HapticStyle.CONFIRM,
+            onClick = onQuickGst,
+            modifier = Modifier
+                .weight(0.3475f)
+                .testTag("calc_quick_gst"),
+        )
+        QuickActionTile(
+            icon = CaisseIcons.AutoFixHigh,
+            label = "Round",
+            enabled = hasTypedNumber,
+            containerColor = neutralFill,
+            contentColor = neutralInk,
+            border = neutralBorder,
+            hapticStyle = HapticStyle.CLICK,
+            onClick = onQuickRound,
+            modifier = Modifier
+                .weight(0.3475f)
+                .testTag("calc_quick_round"),
+        )
     }
 }
 
@@ -666,10 +587,7 @@ private fun QuickActionTile(
 ) {
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
-    val palette = ExpressiveTheme.palette
-    val calc = palette.calc
     val motion = ExpressiveTheme.motion
-    val isDark = palette.isDark
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val corner by animateDpAsState(
@@ -681,6 +599,11 @@ private fun QuickActionTile(
         targetValue = if (isPressed && enabled) 0.96f else 1f,
         animationSpec = motion.fastSpatialSpec(),
         label = "calc_quick_chip_scale",
+    )
+    val chipAlpha by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0.5f,
+        animationSpec = motion.fastEffectsSpec(),
+        label = "calc_quick_chip_alpha",
     )
     Surface(
         onClick = {
@@ -698,14 +621,15 @@ private fun QuickActionTile(
         enabled = enabled,
         interactionSource = interactionSource,
         shape = RoundedCornerShape(corner),
-        color = if (enabled) containerColor else if (isDark) calc.cardBg else Color(0xFFFFFFFF),
-        contentColor = if (enabled) contentColor else calc.chipDisabledContent.copy(alpha = if (isDark) 0.75f else 0.65f),
-        border = if (enabled) border else BorderStroke(1.dp, calc.chipDisabledBorder.copy(alpha = if (isDark) 0.85f else 0.65f)),
+        color = containerColor,
+        contentColor = contentColor,
+        border = border,
         modifier = modifier
             .height(42.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+                alpha = chipAlpha
             },
     ) {
         Row(
@@ -969,6 +893,7 @@ private fun CalculationTapeSheet(
 ) {
     val palette = ExpressiveTheme.palette
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    RegisterBackdropBlurEffect()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -976,6 +901,7 @@ private fun CalculationTapeSheet(
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = TopSheetShape,
     ) {
+        ApplyWindowBlurBehind()
         CalculationTapeContent(
             records = records,
             onSelect = onSelect,

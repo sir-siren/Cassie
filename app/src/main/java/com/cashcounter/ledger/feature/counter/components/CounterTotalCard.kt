@@ -164,6 +164,7 @@ fun CounterTotalCard(
     }
 
     val motion = ExpressiveTheme.motion
+    val compact = ExpressiveTheme.compactDensity
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -176,7 +177,14 @@ fun CounterTotalCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 15.dp, vertical = if (isExpanded) 22.dp else 20.dp),
+                .padding(
+                    horizontal = 15.dp,
+                    vertical = when {
+                        compact -> 13.dp
+                        isExpanded -> 24.dp
+                        else -> 21.dp
+                    },
+                ),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -202,7 +210,7 @@ fun CounterTotalCard(
                         modifier = Modifier.testTag("counter_reconcile_toggle"),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = if (compact) 4.5.dp else 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
@@ -228,7 +236,7 @@ fun CounterTotalCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(if (compact) 7.dp else 13.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -238,7 +246,11 @@ fun CounterTotalCard(
                 AutoSizeAmountText(
                     text = state.formattedGrandTotal,
                     color = palette.heroAmountColor,
-                    maxFontSize = if (isExpanded) 40.sp else 36.sp,
+                    maxFontSize = when {
+                        compact -> 31.sp
+                        isExpanded -> 40.sp
+                        else -> 36.sp
+                    },
                     minFontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
@@ -256,14 +268,14 @@ fun CounterTotalCard(
                         .testTag("counter_notes_badge"),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = if (compact) 4.5.dp else 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                     ) {
                         AutoSizeAmountText(
                             text = state.formattedTotalPieces,
                             color = palette.heroBadgeFg,
-                            maxFontSize = 15.sp,
+                            maxFontSize = if (compact) 14.sp else 15.sp,
                             minFontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
@@ -280,7 +292,7 @@ fun CounterTotalCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(if (compact) 6.dp else 10.dp))
 
             Text(
                 text = state.amountInWords,

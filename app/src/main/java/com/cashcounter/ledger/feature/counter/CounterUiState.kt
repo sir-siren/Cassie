@@ -95,11 +95,15 @@ data class CashCounterUiState(
     companion object {
         val BUNDLE_STEP_OPTIONS: List<Int> = listOf(1, 10, 50, 100)
 
-        fun defaultNoteRows(): List<DenominationRowState> =
+        private val DEFAULT_NOTE_ROWS: List<DenominationRowState> =
             Currencies.INR.notes.map { zeroRow(it) }
 
-        fun defaultCoinRows(): List<DenominationRowState> =
+        private val DEFAULT_COIN_ROWS: List<DenominationRowState> =
             Currencies.INR.coins.map { zeroRow(it) }
+
+        fun defaultNoteRows(): List<DenominationRowState> = DEFAULT_NOTE_ROWS
+
+        fun defaultCoinRows(): List<DenominationRowState> = DEFAULT_COIN_ROWS
 
         private fun zeroRow(spec: DenominationSpec): DenominationRowState = DenominationRowState(
             spec = spec,

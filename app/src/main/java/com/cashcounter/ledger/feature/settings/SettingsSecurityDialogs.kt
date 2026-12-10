@@ -26,6 +26,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.ui.ApplyWindowBlurBehind
+import com.cashcounter.ledger.core.ui.RegisterBackdropBlurEffect
 import com.cashcounter.ledger.domain.settings.backup.BackupCodec
 
 private val DialogShape = RoundedCornerShape(10.dp)
@@ -52,6 +54,8 @@ internal fun BackupExportPassphraseDialog(
         }
     }
 
+    RegisterBackdropBlurEffect()
+
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = DialogShape,
@@ -60,6 +64,7 @@ internal fun BackupExportPassphraseDialog(
         textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.testTag("settings_backup_passphrase_dialog"),
         icon = {
+            ApplyWindowBlurBehind()
             Icon(
                 imageVector = CaisseIcons.Security,
                 contentDescription = null,
@@ -197,6 +202,8 @@ internal fun BackupRestorePassphraseDialog(
         onDispose { passphrase = "" }
     }
 
+    RegisterBackdropBlurEffect()
+
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = DialogShape,
@@ -205,6 +212,7 @@ internal fun BackupRestorePassphraseDialog(
         textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.testTag("settings_restore_passphrase_dialog"),
         icon = {
+            ApplyWindowBlurBehind()
             Icon(
                 imageVector = CaisseIcons.Security,
                 contentDescription = null,

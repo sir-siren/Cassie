@@ -23,9 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -42,10 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -53,20 +48,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cashcounter.ledger.BuildConfig
 import com.cashcounter.ledger.R
-import com.cashcounter.ledger.core.designsystem.CaisseBrandMint
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.CaisseToggle
 import com.cashcounter.ledger.core.designsystem.ConnectedActionItem
 import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedActionBar
 import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedButtonGroup
-import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.styledNumericText
@@ -74,7 +66,6 @@ import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LedgerCard
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
-import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
 import com.cashcounter.ledger.domain.update.model.ReleaseInfo
 import com.cashcounter.ledger.domain.update.model.UpdateState
 
@@ -479,17 +470,10 @@ internal fun SettingsAppearanceSection(
     state: SettingsUiState,
     onThemeModeChange: (String) -> Unit,
     onCompactDensityChange: (Boolean) -> Unit,
-    onShopNameChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
-    val focusManager = LocalFocusManager.current
-    val shopNameField = rememberCursorSafeTextFieldState(
-        externalValue = state.settings.shopName,
-        key = "settings_shop_name",
-        onValueChange = onShopNameChange,
-    )
 
     LedgerCard(
         modifier = modifier,
@@ -500,8 +484,8 @@ internal fun SettingsAppearanceSection(
     ) {
         SectionHeader(
             icon = CaisseIcons.Palette,
-            title = "Appearance & Shop Header",
-            subtitle = "Theme, row density & business title",
+            title = "Appearance",
+            subtitle = "Theme & row density",
             badgeContainerColor = cs.surface,
             badgeContentColor = cs.onSurface,
         )
@@ -540,66 +524,6 @@ internal fun SettingsAppearanceSection(
             selectedContentColor = palette.heroCardFg,
             itemTestTag = { if (it) "settings_density_compact" else "settings_density_comfortable" },
         )
-
-        Spacer(modifier = Modifier.height(14.dp))
-        Text(
-            text = "SHOP / BUSINESS HEADER (ON EXPORTS & PDFS)",
-            style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 11.5.sp),
-            color = cs.onSurface,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Surface(
-            shape = InputShape,
-            color = cs.surface,
-            border = BorderStroke(1.dp, palette.strongBorder),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = CaisseIcons.Storefront,
-                    contentDescription = null,
-                    tint = cs.onSurface,
-                    modifier = Modifier.size(18.dp),
-                )
-                BasicTextField(
-                    value = shopNameField.value,
-                    onValueChange = shopNameField.onValueChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 15.sp,
-                        color = cs.onSurface,
-                    ),
-                    cursorBrush = SolidColor(if (palette.isDark) cs.primary else palette.strongBorder),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("settings_shop_name_input"),
-                    decorationBox = { inner ->
-                        Box(contentAlignment = Alignment.CenterStart) {
-                            if (shopNameField.value.text.isEmpty()) {
-                                Text(
-                                    text = "Optional shop or counter name...",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
-                                    color = cs.onSurfaceVariant.copy(alpha = 0.78f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            inner()
-                        }
-                    },
-                )
-            }
-        }
     }
 }
 
@@ -1333,6 +1257,36 @@ internal fun SettingsBentoToggleTile(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
+    val tileBg by animateColorAsState(
+        targetValue = if (checked) palette.calc.limeFill else cs.surface,
+        animationSpec = motion.fastEffectsSpec(),
+        label = "bento_tile_bg_$testTag",
+    )
+    val tileBorder by animateColorAsState(
+        targetValue = if (checked) palette.calc.limeBorder else palette.strongBorder,
+        animationSpec = motion.fastEffectsSpec(),
+        label = "bento_tile_border_$testTag",
+    )
+    val fgColor by animateColorAsState(
+        targetValue = if (checked) palette.heroCardFg else cs.onSurface,
+        animationSpec = motion.fastEffectsSpec(),
+        label = "bento_tile_fg_$testTag",
+    )
+    val subtitleColor by animateColorAsState(
+        targetValue = if (checked) palette.calc.limeContent else cs.onSurfaceVariant,
+        animationSpec = motion.fastEffectsSpec(),
+        label = "bento_tile_sub_$testTag",
+    )
+    val miniIconBg by animateColorAsState(
+        targetValue = if (checked) palette.heroCardFg.copy(alpha = 0.12f) else cs.surface,
+        animationSpec = motion.fastEffectsSpec(),
+        label = "bento_tile_icon_bg_$testTag",
+    )
+    val miniIconBorder by animateColorAsState(
+        targetValue = if (checked) palette.calc.limeBorder else palette.strongBorder,
+        animationSpec = motion.fastEffectsSpec(),
+        label = "bento_tile_icon_border_$testTag",
+    )
     val pressScale by animateFloatAsState(
         targetValue = if (isPressed) 0.975f else 1f,
         animationSpec = motion.fastSpatialSpec(),
@@ -1346,8 +1300,8 @@ internal fun SettingsBentoToggleTile(
         },
         interactionSource = interactionSource,
         shape = BentoTileShape,
-        color = cs.surface,
-        border = BorderStroke(1.dp, palette.strongBorder),
+        color = tileBg,
+        border = BorderStroke(1.dp, tileBorder),
         modifier = modifier
             .graphicsLayer {
                 scaleX = pressScale
@@ -1368,15 +1322,15 @@ internal fun SettingsBentoToggleTile(
             ) {
                 Surface(
                     shape = MiniIconTileShape,
-                    color = cs.surface,
-                    border = BorderStroke(1.dp, palette.strongBorder),
+                    color = miniIconBg,
+                    border = BorderStroke(1.dp, miniIconBorder),
                     modifier = Modifier.size(36.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = cs.onSurface,
+                            tint = fgColor,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -1386,6 +1340,7 @@ internal fun SettingsBentoToggleTile(
                     onCheckedChange = onCheckedChange,
                     hapticsOverride = if (vibrateOnTap) hapticsEnabled else false,
                     pillTrack = pillTrack,
+                    onAccentContainer = true,
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1395,7 +1350,7 @@ internal fun SettingsBentoToggleTile(
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.Bold,
                     ),
-                    color = cs.onSurface,
+                    color = fgColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1405,7 +1360,7 @@ internal fun SettingsBentoToggleTile(
                         fontSize = 12.5.sp,
                         lineHeight = 16.sp,
                     ),
-                    color = cs.onSurfaceVariant,
+                    color = subtitleColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

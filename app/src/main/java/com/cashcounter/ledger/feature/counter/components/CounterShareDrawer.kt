@@ -1,7 +1,5 @@
 package com.cashcounter.ledger.feature.counter.components
 
-import android.os.Build
-import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -42,7 +40,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.DarkUndoContainer
 import com.cashcounter.ledger.core.designsystem.DarkUndoIcon
@@ -70,9 +66,11 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.LightUndoContainer
 import com.cashcounter.ledger.core.designsystem.LightUndoIcon
 import com.cashcounter.ledger.core.designsystem.styledNumericText
+import com.cashcounter.ledger.core.ui.ApplyWindowBlurBehind
 import com.cashcounter.ledger.core.ui.AutoSizeAmountText
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
+import com.cashcounter.ledger.core.ui.RegisterBackdropBlurEffect
 import com.cashcounter.ledger.feature.counter.CashCounterUiState
 
 private val ShareDrawerShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
@@ -102,6 +100,7 @@ fun CounterShareDrawer(
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
 
+    RegisterBackdropBlurEffect()
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -109,18 +108,7 @@ fun CounterShareDrawer(
             decorFitsSystemWindows = false,
         ),
     ) {
-        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            if (dialogWindow != null) {
-                dialogWindow.setDimAmount(0.42f)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    dialogWindow.attributes = dialogWindow.attributes.apply {
-                        blurBehindRadius = 36
-                    }
-                }
-            }
-        }
+        ApplyWindowBlurBehind(radiusPx = 36, dimAmount = 0.42f)
 
         Box(modifier = Modifier.fillMaxSize()) {
             // Frosted dim backdrop scrim; tap outside to close

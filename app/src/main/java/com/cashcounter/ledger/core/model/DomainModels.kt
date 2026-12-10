@@ -102,7 +102,7 @@ enum class ShiftTag(val label: String) {
     PETTY_CASH("Petty Cash");
 
     companion object {
-        val selectable: List<ShiftTag> = listOf(MORNING, EVENING, BANK_DEPOSIT, PETTY_CASH)
+        val selectable: List<ShiftTag> = listOf(MORNING, EVENING)
 
         fun fromLabel(raw: String): ShiftTag =
             entries.firstOrNull { it.label.equals(raw.trim(), ignoreCase = true) } ?: NONE
