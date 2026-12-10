@@ -18,6 +18,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -503,7 +505,17 @@ class CaisseUiAndE2eTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("settings_whats_new_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_whats_new_button").assertIsDisplayed().performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_changelog_sheet").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_changelog_drag_handle").performTouchInput { swipeUp() }
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_changelog_close").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithTag("settings_changelog_sheet").fetchSemanticsNodes().size)
 
         composeRule.onNodeWithTag("settings_list").performScrollToKey("settings_appearance")
         assertEquals(0, composeRule.onAllNodesWithText("ACCENT COLOR", substring = true, ignoreCase = true).fetchSemanticsNodes().size)

@@ -138,7 +138,7 @@ fun ExpressiveMorphButton(
         animationSpec = motion.fastSpatialSpec(),
         label = "btn_corner_morph",
     )
-    val effectiveShape = if (shape === PrimaryRadius8Shape) RoundedCornerShape(morphCorner) else shape
+    val effectiveShape = if (shape === PrimaryRadius8Shape) RoundedCornerShape(morphCorner.coerceAtLeast(0.dp)) else shape
     val animatedBg by animateColorAsState(
         targetValue = if (enabled) containerColor else disabledContainerColor,
         animationSpec = motion.fastEffectsSpec(),
@@ -563,7 +563,7 @@ fun ExpressiveRepeatStepperButton(
 
     val effectiveBg = containerColor
     val effectiveFg = if (enabled) contentColor else contentColor.copy(alpha = 0.45f)
-    val buttonShape = RoundedCornerShape(cornerRadius)
+    val buttonShape = RoundedCornerShape(cornerRadius.coerceAtLeast(0.dp))
 
     Surface(
         modifier = modifier
@@ -719,7 +719,7 @@ fun ExpressiveCalcKey(
                 scaleX = s
                 scaleY = s
             },
-        shape = RoundedCornerShape(keyCorner),
+        shape = RoundedCornerShape(keyCorner.coerceAtLeast(0.dp)),
         color = containerColor,
         contentColor = contentColor,
         border = effectiveBorder,
@@ -811,7 +811,7 @@ fun ExpressiveConnectedActionBar(
                 label = "conn_action_fg_$idx",
             )
 
-            val itemShape = RoundedCornerShape(actionCorner)
+            val itemShape = RoundedCornerShape(actionCorner.coerceAtLeast(0.dp))
 
             val baseMod = Modifier
                 .weight(1f)

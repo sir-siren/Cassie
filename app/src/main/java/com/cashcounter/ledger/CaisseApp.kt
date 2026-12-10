@@ -254,10 +254,11 @@ private fun CashLedgerAppContentLazy(
 
     CompositionLocalProvider(LocalBackdropBlurState provides backdropBlurState) {
         Box(modifier = modifier.fillMaxSize()) {
+            val safeBlurRadius = backdropBlurRadius.coerceAtLeast(0.dp)
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (backdropBlurRadius > 0.dp) Modifier.blur(backdropBlurRadius) else Modifier)
+                    .then(if (safeBlurRadius >= 0.5.dp) Modifier.blur(safeBlurRadius) else Modifier)
                     .then(keyboardShortcutModifier),
             ) {
                 val windowTier = WindowSizeTier.fromWidth(maxWidth)

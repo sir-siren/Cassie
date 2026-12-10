@@ -64,11 +64,11 @@ fun ApplyWindowBlurBehind(
     SideEffect {
         runCatching {
             val dialogWindow = (view.parent as? DialogWindowProvider)?.window ?: return@runCatching
-            dialogWindow.setDimAmount(dimAmount)
+            dialogWindow.setDimAmount(dimAmount.coerceIn(0f, 1f))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                 dialogWindow.attributes = dialogWindow.attributes.apply {
-                    blurBehindRadius = radiusPx
+                    blurBehindRadius = radiusPx.coerceAtLeast(0)
                 }
             }
         }

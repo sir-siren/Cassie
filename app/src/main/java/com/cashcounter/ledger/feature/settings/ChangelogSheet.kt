@@ -162,12 +162,14 @@ fun ChangelogSheet(
                 animationSpec = motion.defaultSpatialSpec(),
                 label = "changelog_height_fraction",
             )
+            val safeFraction = animatedFraction.coerceIn(0.45f, 1.0f)
             val topCornerRadius by animateDpAsState(
-                targetValue = if (animatedFraction >= 0.98f) 0.dp else 24.dp,
-                animationSpec = motion.fastSpatialSpec(),
+                targetValue = if (safeFraction >= 0.98f) 0.dp else 24.dp,
+                animationSpec = motion.fastEffectsSpec(),
                 label = "changelog_top_corner",
             )
-            val sheetHeightDp = maxHeight * animatedFraction
+            val safeTopCorner = topCornerRadius.coerceAtLeast(0.dp)
+            val sheetHeightDp = (maxHeight * safeFraction).coerceAtLeast(120.dp)
 
             val dragState = rememberDraggableState { delta ->
                 dragDeltaPx += delta
@@ -202,10 +204,10 @@ fun ChangelogSheet(
                     .height(sheetHeightDp),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(topStart = topCornerRadius, topEnd = topCornerRadius),
+                    shape = RoundedCornerShape(topStart = safeTopCorner, topEnd = safeTopCorner),
                     color = if (isDark) cs.background else cs.surface,
                     contentColor = cs.onSurface,
-                    border = if (animatedFraction < 0.98f) BorderStroke(1.dp, palette.strongBorder) else null,
+                    border = if (safeFraction < 0.98f) BorderStroke(1.dp, palette.strongBorder) else null,
                     shadowElevation = if (isDark) 0.dp else 12.dp,
                     modifier = Modifier
                         .fillMaxSize()

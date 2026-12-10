@@ -386,7 +386,7 @@ private fun ShareFormatCard(
             onClick()
         },
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(corner),
+        shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
         color = cs.surface,
         contentColor = cs.onSurface,
         border = BorderStroke(1.dp, palette.strongBorder),

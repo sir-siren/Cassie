@@ -264,10 +264,10 @@ private fun TrendBarChartCard(
                     },
             ) {
                 val count = buckets.size
-                if (count == 0) return@Canvas
+                if (count == 0 || size.width <= 0f || size.height <= 0f) return@Canvas
                 val colWidth = size.width / count
-                val chartHeight = size.height - 6.dp.toPx()
-                val baseY = size.height - 2.dp.toPx()
+                val chartHeight = (size.height - 6.dp.toPx()).coerceAtLeast(1f)
+                val baseY = (size.height - 2.dp.toPx()).coerceAtLeast(1f)
                 val corner = CornerRadius(3.dp.toPx(), 3.dp.toPx())
 
                 // Subtle horizontal baseline
@@ -286,14 +286,16 @@ private fun TrendBarChartCard(
                 val barGap = 3.dp.toPx()
                 val barW = ((colWidth - 14.dp.toPx() - barGap) / 2f).coerceIn(4.dp.toPx(), 18.dp.toPx())
                 val stubColor = trackColor.copy(alpha = 0.40f)
+                val highlightInset = 2.dp.toPx()
+                val highlightWidth = (colWidth - highlightInset * 2f).coerceAtLeast(0f)
 
                 for (idx in 0 until count) {
                     val left = idx * colWidth
-                    if (idx == selectedIdx) {
+                    if (idx == selectedIdx && highlightWidth > 0f) {
                         drawRoundRect(
                             color = highlightBg,
-                            topLeft = Offset(left + 2.dp.toPx(), 0f),
-                            size = Size(colWidth - 4.dp.toPx(), baseY),
+                            topLeft = Offset(left + highlightInset, 0f),
+                            size = Size(highlightWidth, baseY),
                             cornerRadius = highlightRadius,
                         )
                     }
