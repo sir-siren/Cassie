@@ -30,32 +30,33 @@ data class ChangelogRelease(
  */
 object ChangelogParser {
 
+    // BEGIN_BUNDLED_CHANGELOG
     const val BUNDLED_V3_CHANGELOG: String = """
 ### New Features
-- Counter Power Suite: 20-step Undo & Redo history with optional Confirm Clear safety dialog.
-- Multi-Drawer & Opening Float Templates: save, load, or deduct your starting float in one tap.
-- Bank Bundle Badges: automatic 100-note bundle + loose breakdown for every active denomination.
-- Change & Bank Deposit Splitter: solve exact note mixes or keep a fixed float while preparing bank deposits.
-- Shift Closing Report: record UPI, Card, and Bank totals right inside Counter for a live Shift Grand Total.
-- Frequent Party Quick Chips and automatic Morning / Afternoon / Evening shift detection.
-- Business Calculator Upgrades: dynamic default GST rate (5%, 12%, 18%, 28%), one-tap Reverse GST, -10% Discount, Margin & Markup helper, and direct Split to Note Splitter.
-- History Analytics & Slip Compare: Month and All-Time windows, Period Audit PDFs, interactive cash-flow trend & channel mix charts, and side-by-side Slip Comparison.
-- Settings Upgrades: Shop Name header on PDFs & receipts, Keep Screen Awake, and Weekly/Monthly Auto-Backup Reminders.
+- Counter Power Suite: 20-step Undo & Redo history, themed Confirm-Before-Clear safety dialog, and Keep Screen Awake while counting.
+- Frequent Party Quick Chips & Auto-Detect Shift: one-tap top recurring parties and automatic Morning / Afternoon / Evening shift detection.
+- Business Calculator Upgrades: dynamic default GST rate (5%, 12%, 18%, 28%), one-tap Reverse GST, -10% Discount, Margin & Markup helper sheet, and PDF tape export.
+- History Analytics & Slip Compare: Month and All-Time windows, Period Audit PDFs, interactive cash-flow trend & channel mix charts, Top 5 Denominations share, and side-by-side Slip Comparison.
+- Settings Upgrades & In-App Changelog: Compact vs Comfortable density, Shop Name header on PDFs & receipts, Weekly/Monthly Auto-Backup Reminders, and structured What's New viewer.
 
 ### Visual Upgrades
-- Capsule-Pill Labeled Bottom Navigation Bar in crisp Dark and Light modes with zero tap flash.
-- Calmer low-glare dark surfaces with soft subtle hairline borders and a Compact vs Comfortable row density toggle.
+- Unified Light & OLED Dark Redesign: matching crisp Light and deep OLED Dark themes across Counter, Calculator, History, Settings, and confirmation dialogs.
+- Buttery Smooth Spring Animations: fluid spring press feedback, sliding toggle pills, and smooth tab transitions.
+- Half-Expanded What's New Sheet: opens cleanly at half height with smooth drag-to-expand and categorized release highlights.
+- Expanded History Viewport: compact collapsible search and filter controls giving saved slips significantly more room on screen.
 
 ### Performance & Memory Safety
-- Instant zero-blank-frame cold start directly onto the Counter screen.
+- Instant zero-blank-frame cold start directly onto the Counter screen with async preference pre-warming.
 - On-demand tab initialization and automatic background memory cleanup for smoother everyday use.
 - Hardened passphrase-protected backup engine with automatic sensitive buffer clearing.
 
 ### Fixes & Removals
-- Streamlined tactile haptics to a single calibrated Medium profile (removed strength calibrator).
-- Removed Auto-Clear Clipboard timer for uninterrupted copy-and-paste workflows.
-- Retired legacy v1 backup format; v2 and passphrase-protected v3 backups are fully supported.
+- Fixed the denomination × clear button shrinking or disappearing at 100+ counts and removed 1B bundle badges for a cleaner row layout.
+- Removed the Main Counter & Split buttons and Digital Settlement panel from the Counter screen so the live denomination counter fills the viewport.
+- Unified the Auto-Detect Shift toggle switch to match the crisp sliding pill switch style across Settings.
+- Streamlined tactile haptics to a single calibrated Medium profile, removed Auto-Clear Clipboard timer, and retired legacy v1 backups (v2 and v3 supported).
 """
+    // END_BUNDLED_CHANGELOG
 
     fun bundledRelease(versionName: String): ChangelogRelease = parse(
         markdown = BUNDLED_V3_CHANGELOG,

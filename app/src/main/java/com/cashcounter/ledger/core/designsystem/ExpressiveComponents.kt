@@ -134,7 +134,7 @@ fun ExpressiveMorphButton(
         label = "btn_scale_spring",
     )
     val morphCorner by animateDpAsState(
-        targetValue = if (isPressed && enabled) 8.dp else 12.dp,
+        targetValue = if (isPressed && enabled) 12.dp else 8.dp,
         animationSpec = motion.fastSpatialSpec(),
         label = "btn_corner_morph",
     )
@@ -654,8 +654,8 @@ fun ExpressiveCalcKey(
     containerColor: Color,
     contentColor: Color,
     modifier: Modifier = Modifier,
-    restingRadius: Dp = 22.dp,
-    pressedRadius: Dp = 14.dp,
+    restingRadius: Dp = 8.dp,
+    pressedRadius: Dp = 12.dp,
     hapticStyle: HapticStyle = HapticStyle.TICK,
     border: BorderStroke? = null,
     content: @Composable BoxScope.() -> Unit,

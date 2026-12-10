@@ -7,14 +7,27 @@ import android.net.Uri
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -23,16 +36,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cashcounter.ledger.core.common.runSuspendCatching
 import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
+import com.cashcounter.ledger.core.designsystem.CaisseIcons
+import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
+import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.designsystem.HapticStyle
 import com.cashcounter.ledger.core.export.CashSlipImageExporter
 import com.cashcounter.ledger.core.export.CashSlipPdfExporter
 import com.cashcounter.ledger.core.ui.CaisseHaptics
@@ -41,12 +64,14 @@ import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.SafePlatformActions
 import com.cashcounter.ledger.core.ui.ShareUtils
 import com.cashcounter.ledger.core.ui.WindowSizeTier
-import com.cashcounter.ledger.feature.counter.components.CounterFloatTemplatesSheet
-import com.cashcounter.ledger.feature.counter.components.NoteSplitterSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.math.BigInteger
+
+private val ClearDialogShape = RoundedCornerShape(22.dp)
+private val ClearDialogIconShape = RoundedCornerShape(14.dp)
+private val ClearDialogTipShape = RoundedCornerShape(12.dp)
+private val ClearDialogActionShape = RoundedCornerShape(14.dp)
 
 @Composable
 fun CounterRoute(
@@ -68,8 +93,6 @@ fun CounterRoute(
         }
     }
     var showTargetInput by rememberSaveable { mutableStateOf(false) }
-    var showFloatsSheet by rememberSaveable { mutableStateOf(false) }
-    var showSplitterSheet by rememberSaveable { mutableStateOf(false) }
     var showConfirmClearDialog by rememberSaveable { mutableStateOf(false) }
 
     // Keep Screen Awake strictly while the Counter screen is active and the setting is enabled.
@@ -277,8 +300,6 @@ fun CounterRoute(
         onUndo = onUndo,
         onRedo = onRedo,
         onClearAll = onClearAllRequest,
-        onOpenFloatsSheet = { showFloatsSheet = true },
-        onOpenNoteSplitter = { showSplitterSheet = true },
         onToggleTargetInput = onToggleTargetInput,
         onExpectedChange = viewModel::setExpectedAmount,
         onClearExpected = onClearExpected,
@@ -291,10 +312,6 @@ fun CounterRoute(
         onShiftTagChange = viewModel::setShiftTag,
         onPartyChange = viewModel::setPartyName,
         onRemarkChange = viewModel::setRemark,
-        onUpiChange = viewModel::setUpiAmount,
-        onCardChange = viewModel::setCardAmount,
-        onBankChange = viewModel::setBankAmount,
-        onClearDigital = viewModel::clearDigitalSettlement,
         onSave = onSave,
         onCopy = onCopy,
         onShare = onShare,
@@ -304,92 +321,198 @@ fun CounterRoute(
     )
 
     if (showConfirmClearDialog) {
-        AlertDialog(
-            onDismissRequest = { showConfirmClearDialog = false },
-            title = { Text("Clear current cash count?") },
-            text = {
-                Text("This will reset all denomination counts, digital entries, and notes. You can still Undo right after.")
+        ClearCounterConfirmDialog(
+            onConfirm = {
+                showConfirmClearDialog = false
+                viewModel.clearAll()
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showConfirmClearDialog = false
-                        CaisseHaptics.heavyClear(view, hapticsEnabled)
-                        viewModel.clearAll()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
+            onDismiss = { showConfirmClearDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun ClearCounterConfirmDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val palette = ExpressiveTheme.palette
+    val cs = MaterialTheme.colorScheme
+    val isDark = palette.isDark
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            shape = ClearDialogShape,
+            color = cs.surface,
+            border = BorderStroke(1.dp, palette.strongBorder),
+            shadowElevation = if (isDark) 0.dp else 8.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .widthIn(max = 420.dp)
+                .testTag("counter_clear_confirm_dialog"),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        shape = ClearDialogIconShape,
+                        color = cs.errorContainer,
+                        border = BorderStroke(1.dp, cs.onErrorContainer),
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = CaisseIcons.DeleteSweep,
+                                contentDescription = null,
+                                tint = cs.onErrorContainer,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = CircleShape,
+                        color = cs.errorContainer,
+                        border = BorderStroke(1.dp, cs.onErrorContainer),
+                    ) {
+                        Text(
+                            text = "RESET COUNTER",
+                            style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
+                                fontSize = 10.5.sp,
+                                letterSpacing = 0.7.sp,
+                            ),
+                            color = cs.onErrorContainer,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = "Clear Current Count?",
+                    style = ExpressiveTheme.typography.screenHeader.copy(
+                        fontSize = 28.sp,
+                        lineHeight = 32.sp,
                     ),
-                    modifier = Modifier.testTag("confirm_clear_accept"),
-                ) {
-                    Text("Clear All")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showConfirmClearDialog = false },
-                    modifier = Modifier.testTag("confirm_clear_cancel"),
-                ) {
-                    Text("Cancel")
-                }
-            },
-        )
-    }
+                    color = cs.onSurface,
+                )
 
-    if (showFloatsSheet) {
-        CounterFloatTemplatesSheet(
-            currentDrawerName = state.drawerName,
-            currentCashTotal = state.grandTotal,
-            templates = state.drawerTemplates,
-            useIndianGrouping = state.settings.wordsLanguage.usesIndianGrouping,
-            onSelectDrawerName = viewModel::setDrawerName,
-            onSaveTemplate = { name, drawer ->
-                viewModel.saveDrawerTemplate(name, drawer) { saved ->
-                    SafePlatformActions.safeToast(
-                        context,
-                        if (saved) "Float preset saved" else "Enter counts and a preset name first",
-                    )
-                }
-            },
-            onLoadTemplate = { template ->
-                viewModel.loadDrawerTemplate(template)
-                SafePlatformActions.safeToast(context, "Loaded ${template.name}")
-            },
-            onDeductTemplate = { template ->
-                viewModel.deductDrawerTemplate(template)
-                SafePlatformActions.safeToast(context, "Deducted ${template.name}")
-            },
-            onDeleteTemplate = viewModel::deleteDrawerTemplate,
-            onDismiss = { showFloatsSheet = false },
-        )
-    }
+                Spacer(modifier = Modifier.height(8.dp))
 
-    if (showSplitterSheet) {
-        val availableCounts = remember(state.noteRows, state.coinRows) {
-            LinkedHashMap<String, BigInteger>().apply {
-                for (row in state.noteRows) if (row.isActive) put(row.spec.id, row.count)
-                for (row in state.coinRows) if (row.isActive) put(row.spec.id, row.count)
+                Text(
+                    text = "This resets all active note and coin counts, expected cash target, party name, and remarks on the counter.",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                    ),
+                    color = cs.onSurfaceVariant,
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Surface(
+                    shape = ClearDialogTipShape,
+                    color = if (isDark) cs.surfaceContainerHigh else cs.errorContainer.copy(alpha = 0.25f),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isDark) palette.strongBorder else cs.onErrorContainer.copy(alpha = 0.35f),
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = CaisseIcons.Undo,
+                            contentDescription = null,
+                            tint = if (isDark) cs.onSurfaceVariant else cs.onErrorContainer,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = "Changed your mind? You can still tap Undo right after clearing.",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 12.5.sp,
+                                lineHeight = 17.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = if (isDark) cs.onSurfaceVariant else cs.onErrorContainer,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ExpressiveMorphButton(
+                        onClick = onConfirm,
+                        containerColor = cs.errorContainer,
+                        contentColor = cs.onErrorContainer,
+                        border = BorderStroke(1.dp, cs.onErrorContainer),
+                        shape = ClearDialogActionShape,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                        hapticStyle = HapticStyle.HEAVY_CLEAR,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("confirm_clear_accept"),
+                    ) {
+                        Icon(
+                            imageVector = CaisseIcons.DeleteSweep,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Clear All",
+                            style = ExpressiveTheme.typography.labelLargeEmphasized.copy(
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                        )
+                    }
+
+                    ExpressiveMorphButton(
+                        onClick = onDismiss,
+                        containerColor = cs.surface,
+                        contentColor = cs.onSurface,
+                        border = BorderStroke(1.dp, palette.strongBorder),
+                        shape = ClearDialogActionShape,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                        hapticStyle = HapticStyle.CLICK,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("confirm_clear_cancel"),
+                    ) {
+                        Text(
+                            text = "Cancel",
+                            style = ExpressiveTheme.typography.labelLargeEmphasized.copy(
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                    }
+                }
             }
         }
-        NoteSplitterSheet(
-            initialAmount = if (availableCounts.isEmpty()) BigInteger.ZERO else state.grandTotal,
-            availableDrawerCounts = availableCounts,
-            useIndianGrouping = state.settings.wordsLanguage.usesIndianGrouping,
-            onLoadToCounter = { counts ->
-                viewModel.loadFromNoteSplitter(counts)
-                SafePlatformActions.safeToast(context, "Loaded split into Counter")
-            },
-            onCopyText = { text ->
-                ShareUtils.copyToClipboard(
-                    context = context,
-                    label = "Caisse Note Split",
-                    text = text,
-                    toastMessage = "Note split copied",
-                )
-            },
-            onDismiss = { showSplitterSheet = false },
-        )
     }
 }
 

@@ -1,6 +1,5 @@
 package com.cashcounter.ledger.feature.counter.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,11 +27,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -43,7 +37,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ConnectedActionItem
@@ -56,20 +49,16 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.HapticStyle
 import com.cashcounter.ledger.core.designsystem.LightDisabledButtonBg
 import com.cashcounter.ledger.core.designsystem.LightDisabledButtonFg
-import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.ShiftTag
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LedgerCard
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.caisseTextFieldColors
-import com.cashcounter.ledger.core.ui.filterAsciiDigits
 import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
 
 private val RegisterCardShape = RoundedCornerShape(16.dp)
-private val FieldShape = RoundedCornerShape(8.dp)
 private val LightFieldShape = RoundedCornerShape(10.dp)
-private val TagChipShape = RoundedCornerShape(4.dp)
 private val LightTagChipShape = RoundedCornerShape(10.dp)
 private val LightSaveButtonShape = RoundedCornerShape(12.dp)
 
@@ -81,22 +70,12 @@ fun RegisterEntryCard(
     partyName: String,
     remark: String,
     frequentParties: List<String>,
-    upiAmountText: String,
-    cardAmountText: String,
-    bankAmountText: String,
-    formattedDigitalTotal: String,
-    formattedShiftGrandTotal: String,
-    hasDigitalSettlement: Boolean,
     editingRecordId: Long,
     hasData: Boolean,
     onFlowTypeChange: (CashFlowType) -> Unit,
     onShiftTagChange: (ShiftTag) -> Unit,
     onPartyChange: (String) -> Unit,
     onRemarkChange: (String) -> Unit,
-    onUpiChange: (String) -> Unit,
-    onCardChange: (String) -> Unit,
-    onBankChange: (String) -> Unit,
-    onClearDigital: () -> Unit,
     onSave: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
@@ -110,7 +89,6 @@ fun RegisterEntryCard(
     val cs = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
     val remarkFocusRequester = remember { FocusRequester() }
-    var showDigitalPanel by rememberSaveable { mutableStateOf(hasDigitalSettlement) }
 
     val partyField = rememberCursorSafeTextFieldState(
         externalValue = partyName,
@@ -143,7 +121,7 @@ fun RegisterEntryCard(
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = "Tag shift, party, digital channels & save to history",
+            text = "Tag shift, party & save to history",
             style = MaterialTheme.typography.bodySmall,
             color = cs.onSurfaceVariant,
         )
@@ -317,156 +295,6 @@ fun RegisterEntryCard(
                 .focusRequester(remarkFocusRequester)
                 .testTag("counter_remark_input"),
         )
-
-        // Collapsible Shift Closing Z-Report (UPI / Card / Bank Transfer)
-        Spacer(modifier = Modifier.height(10.dp))
-        Surface(
-            onClick = {
-                CaisseHaptics.tick(view, hapticsEnabled)
-                showDigitalPanel = !showDigitalPanel
-            },
-            shape = effectiveFieldShape,
-            color = when {
-                hasDigitalSettlement && !isDark -> palette.calc.limeFill.copy(alpha = 0.45f)
-                hasDigitalSettlement -> palette.calc.limeFill.copy(alpha = 0.16f)
-                else -> cs.surfaceContainerHigh
-            },
-            border = BorderStroke(
-                width = 1.dp,
-                color = if (hasDigitalSettlement) palette.calc.limeBorder else palette.strongBorder,
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 42.dp)
-                .testTag("counter_digital_toggle"),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Digital Settlement (UPI / Card / Bank)",
-                        style = ExpressiveTheme.typography.labelMediumEmphasized,
-                        color = cs.onSurface,
-                    )
-                    if (hasDigitalSettlement) {
-                        Text(
-                            text = styledNumericText("Digital $formattedDigitalTotal • Shift Grand Total $formattedShiftGrandTotal"),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.accent,
-                        )
-                    }
-                }
-                Text(
-                    text = if (showDigitalPanel) "Hide" else if (hasDigitalSettlement) "Edit" else "+ Add",
-                    style = ExpressiveTheme.typography.labelMediumEmphasized,
-                    color = palette.accent,
-                )
-            }
-        }
-
-        AnimatedVisibility(visible = showDigitalPanel || hasDigitalSettlement) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedTextField(
-                        value = upiAmountText,
-                        onValueChange = { onUpiChange(filterAsciiDigits(it).take(15)) },
-                        label = { Text("UPI ₹") },
-                        singleLine = true,
-                        textStyle = ExpressiveTheme.typography.numericBody,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                        shape = FieldShape,
-                        colors = fieldColors,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("counter_upi_input"),
-                    )
-                    OutlinedTextField(
-                        value = cardAmountText,
-                        onValueChange = { onCardChange(filterAsciiDigits(it).take(15)) },
-                        label = { Text("Card ₹") },
-                        singleLine = true,
-                        textStyle = ExpressiveTheme.typography.numericBody,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                        shape = FieldShape,
-                        colors = fieldColors,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("counter_card_input"),
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedTextField(
-                        value = bankAmountText,
-                        onValueChange = { onBankChange(filterAsciiDigits(it).take(15)) },
-                        label = { Text("Bank Transfer ₹") },
-                        singleLine = true,
-                        textStyle = ExpressiveTheme.typography.numericBody,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                        shape = FieldShape,
-                        colors = fieldColors,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("counter_bank_input"),
-                    )
-                    if (hasDigitalSettlement) {
-                        Surface(
-                            onClick = {
-                                CaisseHaptics.click(view, hapticsEnabled)
-                                onClearDigital()
-                            },
-                            shape = FieldShape,
-                            color = palette.debitContainer,
-                            contentColor = palette.onDebitContainer,
-                            modifier = Modifier
-                                .defaultMinSize(minHeight = 52.dp)
-                                .testTag("counter_digital_clear"),
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("Clear", style = ExpressiveTheme.typography.labelMediumEmphasized)
-                            }
-                        }
-                    }
-                }
-                if (hasDigitalSettlement) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = styledNumericText("Digital Total: $formattedDigitalTotal"),
-                            style = ExpressiveTheme.typography.labelSmallEmphasized,
-                            color = cs.onSurfaceVariant,
-                        )
-                        Text(
-                            text = styledNumericText("Shift Total: $formattedShiftGrandTotal"),
-                            style = ExpressiveTheme.typography.labelMediumEmphasized.copy(fontWeight = FontWeight.ExtraBold),
-                            color = palette.accent,
-                        )
-                    }
-                }
-            }
-        }
 
         Spacer(modifier = Modifier.height(14.dp))
         ExpressiveMorphButton(

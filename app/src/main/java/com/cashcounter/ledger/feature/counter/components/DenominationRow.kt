@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -412,23 +413,6 @@ fun DenominationRow(
                         }
                     }
 
-                    if (row.bankBundleBadge != null) {
-                        Surface(
-                            shape = ChipShape4,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, palette.border),
-                            modifier = Modifier.testTag("denom_bundle_${spec.id}"),
-                        ) {
-                            Text(
-                                text = row.bankBundleBadge,
-                                style = ExpressiveTheme.typography.numericLabel.copy(fontSize = 10.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-                                maxLines = 1,
-                            )
-                        }
-                    }
-
                     if (isActive || localText.isNotEmpty()) {
                         Surface(
                             onClick = handleClear,
@@ -437,7 +421,7 @@ fun DenominationRow(
                             contentColor = palette.onDebitContainer,
                             border = BorderStroke(1.dp, palette.debit.copy(alpha = 0.28f)),
                             modifier = Modifier
-                                .size(if (compact) 24.dp else 28.dp)
+                                .requiredSize(if (compact) 24.dp else 28.dp)
                                 .testTag("denom_clear_${spec.id}"),
                         ) {
                             Box(contentAlignment = Alignment.Center) {

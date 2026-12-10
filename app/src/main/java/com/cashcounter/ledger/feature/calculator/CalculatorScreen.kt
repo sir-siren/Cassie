@@ -1,8 +1,12 @@
 package com.cashcounter.ledger.feature.calculator
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,10 +39,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -136,17 +142,34 @@ fun CalculatorScreen(
                 color = calc.inkPrimary,
             )
             if (!windowTier.isDualPane) {
+                val historyInteraction = remember { MutableInteractionSource() }
+                val historyPressed by historyInteraction.collectIsPressedAsState()
+                val historyCorner by animateDpAsState(
+                    targetValue = if (historyPressed) 12.dp else 8.dp,
+                    animationSpec = ExpressiveTheme.motion.fastSpatialSpec(),
+                    label = "calc_history_corner",
+                )
+                val historyScale by animateFloatAsState(
+                    targetValue = if (historyPressed) 0.96f else 1f,
+                    animationSpec = ExpressiveTheme.motion.fastSpatialSpec(),
+                    label = "calc_history_scale",
+                )
                 Surface(
                     onClick = {
                         CaisseHaptics.click(view, hapticsEnabled)
                         onOpenTape()
                     },
-                    shape = LightHistoryButtonShape,
+                    interactionSource = historyInteraction,
+                    shape = RoundedCornerShape(historyCorner),
                     color = calc.cardBg,
                     contentColor = calc.inkPrimary,
                     border = BorderStroke(1.dp, calc.cardBorder),
                     modifier = Modifier
                         .defaultMinSize(minHeight = 46.dp)
+                        .graphicsLayer {
+                            scaleX = historyScale
+                            scaleY = historyScale
+                        }
                         .testTag("calc_tape_button"),
                 ) {
                     Row(
@@ -437,14 +460,33 @@ private fun ReadoutActionButton(
 ) {
     val palette = ExpressiveTheme.palette
     val calc = palette.calc
+    val motion = ExpressiveTheme.motion
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (isPressed && enabled) 12.dp else 8.dp,
+        animationSpec = motion.fastSpatialSpec(),
+        label = "calc_readout_btn_corner",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.96f else 1f,
+        animationSpec = motion.fastSpatialSpec(),
+        label = "calc_readout_btn_scale",
+    )
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = shape,
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(corner),
         color = if (enabled) containerColor else calc.cardBg,
         contentColor = if (enabled) contentColor else calc.chipDisabledContent,
         border = if (enabled) border else BorderStroke(1.dp, calc.chipDisabledBorder),
-        modifier = modifier.height(48.dp),
+        modifier = modifier
+            .height(48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp),
@@ -619,7 +661,20 @@ private fun QuickActionTile(
     val hapticsEnabled = LocalHapticsEnabled.current
     val palette = ExpressiveTheme.palette
     val calc = palette.calc
+    val motion = ExpressiveTheme.motion
     val isDark = palette.isDark
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (isPressed && enabled) 12.dp else 8.dp,
+        animationSpec = motion.fastSpatialSpec(),
+        label = "calc_quick_chip_corner",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.96f else 1f,
+        animationSpec = motion.fastSpatialSpec(),
+        label = "calc_quick_chip_scale",
+    )
     Surface(
         onClick = {
             when (hapticStyle) {
@@ -634,11 +689,17 @@ private fun QuickActionTile(
             onClick()
         },
         enabled = enabled,
-        shape = LightQuickChipShape,
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(corner),
         color = if (enabled) containerColor else if (isDark) calc.cardBg else Color(0xFFFFFFFF),
         contentColor = if (enabled) contentColor else calc.chipDisabledContent.copy(alpha = if (isDark) 0.75f else 0.65f),
         border = if (enabled) border else BorderStroke(1.dp, calc.chipDisabledBorder.copy(alpha = if (isDark) 0.85f else 0.65f)),
-        modifier = modifier.height(42.dp),
+        modifier = modifier
+            .height(42.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp),
@@ -677,8 +738,8 @@ private fun CalculatorKeypad(
     val palette = ExpressiveTheme.palette
     val calc = palette.calc
 
-    val keyRestingRadius = 16.dp
-    val keyPressedRadius = 10.dp
+    val keyRestingRadius = 8.dp
+    val keyPressedRadius = 12.dp
     val keyGap = 9.dp
 
     val digitBg = calc.digitFill
@@ -716,9 +777,10 @@ private fun CalculatorKeypad(
                 onClick = onClearAll,
                 restingRadius = keyRestingRadius,
                 pressedRadius = keyPressedRadius,
+                isOperator = true,
                 hapticStyle = HapticStyle.HEAVY_CLEAR,
                 border = clearBorder,
-                fontSizeSp = 34f,
+                fontSizeSp = 23f,
                 modifier = Modifier.weight(1f).fillMaxHeight().testTag("calc_key_ac"),
             )
             ExpressiveCalcKey(
@@ -734,7 +796,7 @@ private fun CalculatorKeypad(
                 Icon(
                     imageVector = CaisseIcons.Backspace,
                     contentDescription = "Backspace",
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(24.dp),
                 )
             }
             CalcTextKey(
@@ -747,6 +809,7 @@ private fun CalculatorKeypad(
                 isOperator = true,
                 hapticStyle = HapticStyle.WAVE_SYMBOL,
                 border = opBorder,
+                fontSizeSp = 25f,
                 modifier = Modifier.weight(1f).fillMaxHeight().testTag("calc_key_percent"),
             )
             CalcTextKey(
@@ -850,11 +913,11 @@ private fun CalcTextKey(
     border: BorderStroke? = null,
     fontSizeSp: Float? = null,
 ) {
-    val useCondensedFlex = !isOperator
+    val useCondensedFlex = !isOperator && label.length == 1
     val resolvedSize = fontSizeSp ?: when {
-        isOperator -> 32f
-        label.length > 1 -> 20f
-        else -> 32f
+        isOperator -> 28f
+        label.length > 1 -> 22f
+        else -> 30f
     }
     ExpressiveCalcKey(
         onClick = onClick,
@@ -872,12 +935,14 @@ private fun CalcTextKey(
                 ExpressiveTheme.typography.numericHeadline.copy(
                     fontSize = resolvedSize.sp,
                     fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.sp,
                 )
             } else {
                 ExpressiveTheme.typography.headlineSmallEmphasized.copy(
                     fontFamily = GoogleSansFlexDisplay,
                     fontSize = resolvedSize.sp,
-                    fontWeight = if (label == "=") FontWeight.SemiBold else FontWeight.Medium,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = if (label.length > 1) 0.2.sp else 0.sp,
                 )
             },
             maxLines = 1,

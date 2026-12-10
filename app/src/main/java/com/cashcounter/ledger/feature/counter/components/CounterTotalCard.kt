@@ -183,38 +183,15 @@ fun CounterTotalCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = if (state.drawerName.isNotBlank() && state.drawerName != "Main Till") {
-                            state.drawerName.uppercase()
-                        } else {
-                            "LIVE REGISTER"
-                        },
-                        style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                        color = palette.heroCardFg,
-                        maxLines = 1,
-                    )
-                    if (state.totalBankBundles.signum() > 0) {
-                        Surface(
-                            shape = PiecesBadgeShape,
-                            color = palette.heroPillBg,
-                            modifier = Modifier.testTag("counter_bundles_badge"),
-                        ) {
-                            Text(
-                                text = "${state.totalBankBundles}B",
-                                style = ExpressiveTheme.typography.numericLabel.copy(fontSize = 10.sp),
-                                color = palette.heroPillFg,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
-                }
+                Text(
+                    text = "LIVE REGISTER",
+                    style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = palette.heroCardFg,
+                    maxLines = 1,
+                )
 
                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                     Surface(
@@ -318,36 +295,6 @@ fun CounterTotalCard(
                     .fillMaxWidth()
                     .testTag("counter_amount_words"),
             )
-
-            if (state.hasDigitalSettlement) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Surface(
-                    shape = PiecesBadgeShape,
-                    color = palette.heroPillBg,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("counter_shift_grand_total_bar"),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = styledNumericText("+ Digital ${state.formattedDigitalTotal}"),
-                            style = ExpressiveTheme.typography.labelSmallEmphasized,
-                            color = palette.heroPillFg.copy(alpha = 0.85f),
-                        )
-                        Text(
-                            text = styledNumericText("Shift Total ${state.formattedShiftGrandTotal}"),
-                            style = ExpressiveTheme.typography.labelMediumEmphasized.copy(fontWeight = FontWeight.ExtraBold),
-                            color = palette.heroCardBg,
-                        )
-                    }
-                }
-            }
 
             AnimatedVisibility(
                 visible = showTargetInput,
