@@ -49,15 +49,16 @@ import com.cashcounter.ledger.core.ui.denominationAccentColor
 import com.cashcounter.ledger.domain.history.AnalyticsTrendBucket
 import com.cashcounter.ledger.domain.history.DenominationShare
 import com.cashcounter.ledger.domain.history.HistoryAnalyticsSnapshot
+import com.cashcounter.ledger.feature.history.DailyFlowPoint
 import com.cashcounter.ledger.feature.history.SummaryWindow
 import java.math.BigInteger
 
-private val CardShape = RoundedCornerShape(10.dp)
-private val BarChipShape = RoundedCornerShape(4.dp)
+private val CardShape = RoundedCornerShape(16.dp)
+private val BarChipShape = RoundedCornerShape(8.dp)
 
 /**
  * Native Compose Canvas Analytics dashboard for Caisse History:
- * 1. Cash In vs Cash Out Trend Bars (tap a column to inspect exact values).
+ * 1. 7-Day / 30-Day Flow Trend dual-bar chart (and interactive Trend Bars for other windows).
  * 2. Cash vs Digital Channel Mix (Cash / UPI / Card / Bank) stacked proportion bar.
  * 3. Top 5 Denominations value share.
  */
@@ -67,13 +68,15 @@ fun HistoryAnalyticsPanel(
     snapshot: HistoryAnalyticsSnapshot,
     wordsLanguage: WordsLanguage,
     modifier: Modifier = Modifier,
+    dailyFlowPoints: List<DailyFlowPoint> = emptyList(),
 ) {
     val cs = MaterialTheme.colorScheme
-    val palette = ExpressiveTheme.palette
     val useIndianGrouping = wordsLanguage.usesIndianGrouping
     val currency = Currencies.INR
+    val showPeriodFlowChart = (window == SummaryWindow.SEVEN_DAYS || window == SummaryWindow.THIRTY_DAYS) &&
+        dailyFlowPoints.isNotEmpty()
 
-    if (snapshot.slipCount == 0) {
+    if (snapshot.slipCount == 0 && !showPeriodFlowChart) {
         EmptyStateBox(
             icon = CaisseIcons.BarChart,
             title = "No Analytics for ${window.label}",
@@ -92,13 +95,31 @@ fun HistoryAnalyticsPanel(
             .testTag("history_analytics_panel"),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // 1. Trend Bar Chart
-        if (snapshot.trendBuckets.isNotEmpty()) {
+        // 1. Trend Bar Chart (7-day / 30-day grouped bar chart or interactive bucket chart)
+        if (showPeriodFlowChart) {
+            HistoryFlowChart(
+                window = window,
+                points = dailyFlowPoints,
+            )
+        } else if (snapshot.trendBuckets.isNotEmpty()) {
             TrendBarChartCard(
                 window = window,
                 buckets = snapshot.trendBuckets,
                 useIndianGrouping = useIndianGrouping,
             )
+        }
+
+        if (snapshot.slipCount == 0) {
+            EmptyStateBox(
+                icon = CaisseIcons.BarChart,
+                title = "No Slips in ${window.label}",
+                subtitle = "Save cash slips during this period to see channel mix and top denomination share.",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp)
+                    .testTag("history_analytics_empty"),
+            )
+            return
         }
 
         // 2. Payment Channel Mix (Cash / UPI / Card / Bank)
@@ -149,9 +170,11 @@ private fun TrendBarChartCard(
 
     Surface(
         shape = CardShape,
-        color = cs.surfaceContainerLowest,
-        border = BorderStroke(1.dp, palette.border),
-        modifier = Modifier.fillMaxWidth(),
+        color = cs.surface,
+        border = BorderStroke(1.dp, palette.strongBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("history_flow_chart"),
     ) {
         Column(
             modifier = Modifier
@@ -352,8 +375,8 @@ private fun ChannelMixCard(
 
     Surface(
         shape = CardShape,
-        color = cs.surfaceContainerLowest,
-        border = BorderStroke(1.dp, palette.border),
+        color = cs.surface,
+        border = BorderStroke(1.dp, palette.strongBorder),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -467,8 +490,8 @@ private fun TopDenominationsCard(
 
     Surface(
         shape = CardShape,
-        color = cs.surfaceContainerLowest,
-        border = BorderStroke(1.dp, palette.border),
+        color = cs.surface,
+        border = BorderStroke(1.dp, palette.strongBorder),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(

@@ -535,6 +535,7 @@ fun ExpressiveRepeatStepperButton(
     modifier: Modifier = Modifier,
     stepMagnitude: Int = 1,
     borderColor: Color? = null,
+    buttonSize: Dp = 36.dp,
 ) {
     val view = LocalView.current
     val palette = ExpressiveTheme.palette
@@ -550,15 +551,19 @@ fun ExpressiveRepeatStepperButton(
         animationSpec = ExpressiveTheme.motion.fastSpatialSpec(),
         label = "repeat_stepper_scale",
     )
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isPressed && enabled) 12.dp else 8.dp,
+        animationSpec = ExpressiveTheme.motion.fastSpatialSpec(),
+        label = "repeat_stepper_corner",
+    )
 
     val effectiveBg = containerColor
     val effectiveFg = if (enabled) contentColor else contentColor.copy(alpha = 0.45f)
-    val buttonShape = LightRounded10Shape
+    val buttonShape = RoundedCornerShape(cornerRadius)
 
     Surface(
         modifier = modifier
-            .minimumInteractiveComponentSize()
-            .size(42.dp)
+            .size(buttonSize)
             .graphicsLayer {
                 val s = scaleState.value
                 scaleX = s

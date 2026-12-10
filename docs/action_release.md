@@ -7,7 +7,7 @@ This guide walks through the exact, step-by-step setup to enable **automated sig
 ## How the Full Pipeline Works
 
 ```text
-Push tag v2.10.0 (or click "Run workflow" in GitHub Actions)
+Push tag v3.0.3 (or click "Run workflow" in GitHub Actions)
   │
   ▼
 .github/workflows/release.yml
@@ -105,24 +105,24 @@ You can trigger `.github/workflows/release.yml` in **two ways**:
 
 ### Option A — Push a Semantic Version Tag (Recommended)
 
-1. Run `mise run check` locally, then update the default version in `app/build.gradle.kts` (`2.10.0` → `2.10.1`, `21_000` → `21_001`) and `mise.toml`, then commit and push to `main`:
+1. Run `mise run check` locally, then update the default version in `app/build.gradle.kts` (`3.0.3` → `3.0.4`, `30_003` → `30_004`) and `mise.toml`, then commit and push to `main`:
     ```bash
-    git add app/build.gradle.kts mise.toml README.md
-    git commit -m "chore(release): bump version to 2.10.1"
+    git add app/build.gradle.kts mise.toml CHANGELOG.md README.md
+    git commit -m "chore(release): bump version to 3.0.4"
     git push origin main
     ```
 2. Create and push the matching SemVer tag:
     ```bash
-    git tag v2.10.1
-    git push origin v2.10.1
+    git tag v3.0.4
+    git push origin v3.0.4
     ```
 
 ### Option B — Manual Trigger from the GitHub Website
 
 1. Open **Actions** → **Build & Publish Android Release**
 2. Click **Run workflow**
-3. Enter the tag name (for example `v2.10.0` or `v2.10.1`)
-4. Leave **Mark as pre-release** unchecked for a production update (check it for beta builds like `v2.11.0-beta.1` that should **not** trigger stable in-app updates)
+3. Enter the tag name (for example `v3.0.3` or `v3.0.4`)
+4. Leave **Mark as pre-release** unchecked for a production update (check it for beta builds like `v3.1.0-beta.1` that should **not** trigger stable in-app updates)
 5. Click **Run workflow**
 
 ### What Gets Published Automatically
@@ -134,7 +134,7 @@ Within ~3–5 minutes, GitHub Actions validates the SemVer tag, builds and signs
 - `caisse-v<VERSION>-mapping.txt` — R8 deobfuscation mapping file
 - `SHA256SUMS.txt` — SHA-256 checksums verified by Caisse before installing any update
 
-> **Automatic `versionCode` formula:** `app/build.gradle.kts` automatically converts `APP_VERSION_NAME` (`MAJOR.MINOR.PATCH`) into a strictly increasing Android `versionCode` using `(MAJOR * 10000) + (MINOR * 100) + PATCH` (for example, `2.10.0` → `21000`, `2.10.1` → `21001`).
+> **Automatic `versionCode` formula:** `app/build.gradle.kts` automatically converts `APP_VERSION_NAME` (`MAJOR.MINOR.PATCH`) into a strictly increasing Android `versionCode` using `(MAJOR * 10000) + (MINOR * 100) + PATCH` (for example, `3.0.3` → `30003`, `3.0.4` → `30004`).
 
 ---
 
@@ -149,7 +149,7 @@ Within ~3–5 minutes, GitHub Actions validates the SemVer tag, builds and signs
 
 1. Open **Caisse** → **Settings** → **App Updates**
 2. Tap **Check for Updates**
-3. When a newer tag is published on GitHub Releases (for example `v2.10.1` while running `2.10.0`), tap **Download & Update**
+3. When a newer tag is published on GitHub Releases (for example `v3.0.4` while running `3.0.3`), tap **Download & Update**
 4. Caisse downloads the APK over HTTPS, checks its SHA-256 hash against `SHA256SUMS.txt`, and automatically opens Android's installer
 5. If prompted on Android 8+, toggle **Allow from this source** (_Install unknown apps_) for Caisse once, then tap **Install**
 
@@ -181,5 +181,5 @@ Run `mise run check` (`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug`
 | `Could not unlock alias 'upload'`                                                  | Wrong password or key was created with a different alias                         | Verify your password matches Step 1 and that the alias inside the keystore is `upload`                        |
 | Android says **"App not installed as package conflicts with an existing package"** | Installed APK was signed with a different keystore (e.g., an earlier test build) | Uninstall the old build once, then install the GitHub Release APK; all future updates will install in place   |
 | App says **"No published GitHub release found yet"**                               | No non-draft, non-prerelease GitHub Release exists yet                           | Run the release workflow with **Pre-release** unchecked so GitHub marks it as **Latest**                      |
-| App says **"You're up to date"** right after publishing                            | Tag version is equal to or lower than the installed `versionName`                | Bump to a higher SemVer tag (e.g., `v2.10.1` > `2.10.0`) and publish again                                    |
+| App says **"You're up to date"** right after publishing                            | Tag version is equal to or lower than the installed `versionName`                | Bump to a higher SemVer tag (e.g., `v3.0.4` > `3.0.3`) and publish again                                      |
 | **"GitHub rate limit reached"**                                                    | Public unauthenticated GitHub API limit (60 requests/hour per IP) exceeded       | Wait a few minutes or switch off shared Wi-Fi/VPN and try again                                               |

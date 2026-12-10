@@ -8,9 +8,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,10 +21,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -34,6 +36,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
@@ -46,16 +50,15 @@ import com.cashcounter.ledger.feature.history.HistoryUiState
 import com.cashcounter.ledger.feature.history.HistoryViewMode
 import com.cashcounter.ledger.feature.history.SummaryWindow
 
-private val HeroCardShape = RoundedCornerShape(18.dp)
+private val HeroCardShape = RoundedCornerShape(16.dp)
 private val MetricTileShape = RoundedCornerShape(12.dp)
-private val WindowChipShape = RoundedCornerShape(12.dp)
+private val WindowChipShape = RoundedCornerShape(10.dp)
 
 /**
- * Caisse v3 History Summary:
- * - Horizontally scrollable 5-window switcher: Today | 7 Days | 30 Days | Month | All Time.
- * - Expressive lime net flow hero card with Period Audit PDF export action, optional Digital Total badge,
- *   and Cash In / Cash Out tiles across both Light and Dark themes.
- * - Compact inline trend chart shown in Ledger mode for multi-day windows.
+ * Caisse History Summary:
+ * - In Analytics mode: displays the centered 5-window period selector (Today | 7 Days | 30 Days | Month | All Time)
+ *   and the selected period's Net Flow Hero Card.
+ * - In Ledger mode: omits the period switcher and flow chart to keep the ledger clean, showing Today's Net Flow Hero Card.
  */
 @Composable
 fun HistorySummaryBento(
@@ -63,81 +66,99 @@ fun HistorySummaryBento(
     onSelectWindow: (SummaryWindow) -> Unit,
     onExportPeriodAuditPdf: () -> Unit,
     modifier: Modifier = Modifier,
-    horizontalInset: androidx.compose.ui.unit.Dp = 0.dp,
+    horizontalInset: Dp = 0.dp,
 ) {
     val palette = ExpressiveTheme.palette
     val cs = MaterialTheme.colorScheme
     val motion = ExpressiveTheme.motion
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
-    val window = state.filterState.summaryWindow
+    val isAnalytics = state.filterState.viewMode == HistoryViewMode.ANALYTICS
+    val activeWindow = if (isAnalytics) state.filterState.summaryWindow else SummaryWindow.TODAY
+    val netFormatted = if (isAnalytics) state.todayNetFormatted else state.ledgerTodayNetFormatted
+    val slipsCount = if (isAnalytics) state.todaySlipsCount else state.ledgerTodaySlipsCount
+    val cashInFormatted = if (isAnalytics) state.todayCashInFormatted else state.ledgerTodayCashInFormatted
+    val cashOutFormatted = if (isAnalytics) state.todayCashOutFormatted else state.ledgerTodayCashOutFormatted
+    val hasDigital = if (isAnalytics) state.hasPeriodDigital else state.hasLedgerTodayDigital
+    val digitalFormatted = if (isAnalytics) state.periodDigitalFormatted else state.ledgerTodayDigitalFormatted
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize(animationSpec = motion.defaultSpatialSpec()),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // 5-window horizontally scrollable period selector
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = horizontalInset),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SummaryWindow.entries.forEach { option ->
-                val selected = option == window
-                val chipInteraction = remember { MutableInteractionSource() }
-                val isChipPressed by chipInteraction.collectIsPressedAsState()
-                val chipBg by animateColorAsState(
-                    targetValue = if (selected) palette.calc.limeFill else cs.surface,
-                    animationSpec = motion.fastEffectsSpec(),
-                    label = "hist_win_bg_${option.name}",
-                )
-                val chipFg by animateColorAsState(
-                    targetValue = if (selected) palette.heroCardFg else cs.onSurface,
-                    animationSpec = motion.fastEffectsSpec(),
-                    label = "hist_win_fg_${option.name}",
-                )
-                val chipBorder by animateColorAsState(
-                    targetValue = if (selected) palette.calc.limeBorder else palette.strongBorder,
-                    animationSpec = motion.fastEffectsSpec(),
-                    label = "hist_win_border_${option.name}",
-                )
-                val chipScale by animateFloatAsState(
-                    targetValue = if (isChipPressed) 0.95f else 1f,
-                    animationSpec = motion.fastSpatialSpec(),
-                    label = "hist_win_scale_${option.name}",
-                )
-                Surface(
-                    onClick = {
-                        CaisseHaptics.tick(view, hapticsEnabled)
-                        onSelectWindow(option)
-                    },
-                    interactionSource = chipInteraction,
-                    shape = WindowChipShape,
-                    color = chipBg,
-                    contentColor = chipFg,
-                    border = BorderStroke(1.dp, chipBorder),
+        if (isAnalytics) {
+            // 5-window horizontally scrollable period selector (Analytics only)
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                Row(
                     modifier = Modifier
-                        .defaultMinSize(minHeight = 36.dp)
-                        .graphicsLayer {
-                            scaleX = chipScale
-                            scaleY = chipScale
-                        }
-                        .testTag("history_window_${option.name.lowercase()}"),
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = horizontalInset)
+                        .testTag("history_window_selector"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = styledNumericText(option.label),
-                        style = ExpressiveTheme.typography.labelLargeEmphasized.copy(
-                            fontSize = 13.5.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        ),
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                    )
+                    SummaryWindow.entries.forEach { option ->
+                        val selected = option == state.filterState.summaryWindow
+                        val chipInteraction = remember { MutableInteractionSource() }
+                        val isChipPressed by chipInteraction.collectIsPressedAsState()
+                        val chipBg by animateColorAsState(
+                            targetValue = if (selected) palette.calc.limeFill else cs.surface,
+                            animationSpec = motion.fastEffectsSpec(),
+                            label = "hist_win_bg_${option.name}",
+                        )
+                        val chipFg by animateColorAsState(
+                            targetValue = if (selected) palette.heroCardFg else cs.onSurface,
+                            animationSpec = motion.fastEffectsSpec(),
+                            label = "hist_win_fg_${option.name}",
+                        )
+                        val chipBorder by animateColorAsState(
+                            targetValue = if (selected) palette.calc.limeBorder else palette.strongBorder,
+                            animationSpec = motion.fastEffectsSpec(),
+                            label = "hist_win_border_${option.name}",
+                        )
+                        val chipScale by animateFloatAsState(
+                            targetValue = if (isChipPressed) 0.95f else 1f,
+                            animationSpec = motion.fastSpatialSpec(),
+                            label = "hist_win_scale_${option.name}",
+                        )
+                        Surface(
+                            onClick = {
+                                CaisseHaptics.tick(view, hapticsEnabled)
+                                onSelectWindow(option)
+                            },
+                            interactionSource = chipInteraction,
+                            shape = WindowChipShape,
+                            color = chipBg,
+                            contentColor = chipFg,
+                            border = BorderStroke(1.dp, chipBorder),
+                            modifier = Modifier
+                                .height(38.dp)
+                                .graphicsLayer {
+                                    scaleX = chipScale
+                                    scaleY = chipScale
+                                }
+                                .testTag("history_window_${option.name.lowercase()}"),
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = styledNumericText(option.label),
+                                    style = ExpressiveTheme.typography.labelLargeEmphasized.copy(
+                                        fontSize = 13.5.sp,
+                                        lineHeight = 16.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    ),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -150,14 +171,14 @@ fun HistorySummaryBento(
             shape = HeroCardShape,
             color = palette.heroCardBg,
             border = BorderStroke(
-                width = 1.dp,
+                width = 1.5.dp,
                 color = if (palette.isDark) palette.calc.limeBorder else palette.strongBorder,
             ),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
@@ -167,7 +188,7 @@ fun HistorySummaryBento(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = window.bannerTitle,
+                            text = activeWindow.bannerTitle,
                             style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -176,7 +197,7 @@ fun HistorySummaryBento(
                             color = palette.heroCardFg,
                         )
                         AutoSizeAmountText(
-                            text = state.todayNetFormatted,
+                            text = netFormatted,
                             color = palette.heroAmountColor,
                             maxFontSize = 26.sp,
                             minFontSize = 16.sp,
@@ -185,59 +206,70 @@ fun HistorySummaryBento(
                             style = ExpressiveTheme.typography.numericHeadline,
                         )
                     }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = palette.heroBadgeBg,
+                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = styledNumericText("${state.todaySlipsCount} SLIPS"),
-                                style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                                color = palette.heroBadgeFg,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            )
-                        }
-                        Surface(
-                            onClick = {
-                                CaisseHaptics.click(view, hapticsEnabled)
-                                onExportPeriodAuditPdf()
-                            },
-                            shape = CircleShape,
-                            color = palette.heroBadgeBg,
-                            contentColor = palette.heroBadgeFg,
-                            modifier = Modifier
-                                .defaultMinSize(minHeight = 30.dp)
-                                .testTag("history_audit_pdf_button"),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                            Surface(
+                                shape = CircleShape,
+                                color = palette.heroBadgeBg,
+                                modifier = Modifier.height(30.dp),
                             ) {
-                                Icon(
-                                    imageVector = CaisseIcons.PictureAsPdf,
-                                    contentDescription = "Export period audit PDF",
-                                    modifier = Modifier.size(13.dp),
-                                )
-                                Text(
-                                    text = "Audit PDF",
-                                    style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    ),
-                                )
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = styledNumericText("$slipsCount SLIPS"),
+                                        style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
+                                            fontSize = 11.sp,
+                                            lineHeight = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                        color = palette.heroBadgeFg,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                            Surface(
+                                onClick = {
+                                    CaisseHaptics.click(view, hapticsEnabled)
+                                    onExportPeriodAuditPdf()
+                                },
+                                shape = CircleShape,
+                                color = palette.heroBadgeBg,
+                                contentColor = palette.heroBadgeFg,
+                                modifier = Modifier
+                                    .height(30.dp)
+                                    .testTag("history_audit_pdf_button"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = CaisseIcons.PictureAsPdf,
+                                        contentDescription = "Export period audit PDF",
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Text(
+                                        text = "Audit PDF",
+                                        style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
+                                            fontSize = 11.sp,
+                                            lineHeight = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                if (state.hasPeriodDigital) {
+                if (hasDigital) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -249,7 +281,7 @@ fun HistorySummaryBento(
                             color = palette.heroCardFg.copy(alpha = 0.85f),
                         )
                         Text(
-                            text = state.periodDigitalFormatted,
+                            text = digitalFormatted,
                             style = ExpressiveTheme.typography.numericLabel,
                             color = palette.heroAmountColor,
                         )
@@ -267,7 +299,7 @@ fun HistorySummaryBento(
                 ) {
                     FlowMetricTile(
                         label = "CASH IN",
-                        amount = state.todayCashInFormatted,
+                        amount = cashInFormatted,
                         icon = CaisseIcons.CallReceived,
                         containerColor = cs.surface,
                         contentColor = cs.onSurface,
@@ -276,7 +308,7 @@ fun HistorySummaryBento(
                     )
                     FlowMetricTile(
                         label = "CASH OUT",
-                        amount = state.todayCashOutFormatted,
+                        amount = cashOutFormatted,
                         icon = CaisseIcons.CallMade,
                         containerColor = palette.calc.pinkFill,
                         contentColor = palette.calc.pinkContent,
@@ -285,18 +317,6 @@ fun HistorySummaryBento(
                     )
                 }
             }
-        }
-
-        if (
-            state.filterState.viewMode == HistoryViewMode.LEDGER &&
-            window != SummaryWindow.TODAY &&
-            state.dailyFlowPoints.isNotEmpty()
-        ) {
-            HistoryFlowChart(
-                window = window,
-                points = state.dailyFlowPoints,
-                modifier = Modifier.padding(horizontal = horizontalInset),
-            )
         }
     }
 }
@@ -320,7 +340,7 @@ private fun FlowMetricTile(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 11.dp, vertical = 7.dp),
+                .padding(horizontal = 11.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {

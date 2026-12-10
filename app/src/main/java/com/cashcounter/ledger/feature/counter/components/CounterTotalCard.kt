@@ -176,7 +176,7 @@ fun CounterTotalCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = if (isExpanded) 12.dp else 8.dp),
+                .padding(horizontal = 14.dp, vertical = if (isExpanded) 18.dp else 16.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -186,7 +186,7 @@ fun CounterTotalCard(
                 Text(
                     text = "LIVE REGISTER",
                     style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                     color = palette.heroCardFg,
@@ -202,14 +202,14 @@ fun CounterTotalCard(
                         modifier = Modifier.testTag("counter_reconcile_toggle"),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             Icon(
                                 imageVector = CaisseIcons.Flag,
                                 contentDescription = null,
-                                modifier = Modifier.size(12.dp),
+                                modifier = Modifier.size(13.dp),
                             )
                             Text(
                                 text = styledNumericText(
@@ -228,7 +228,7 @@ fun CounterTotalCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -238,8 +238,8 @@ fun CounterTotalCard(
                 AutoSizeAmountText(
                     text = state.formattedGrandTotal,
                     color = palette.heroAmountColor,
-                    maxFontSize = if (isExpanded) 34.sp else 25.sp,
-                    minFontSize = 14.sp,
+                    maxFontSize = if (isExpanded) 38.sp else 33.sp,
+                    minFontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     style = ExpressiveTheme.typography.numericHero,
@@ -252,18 +252,18 @@ fun CounterTotalCard(
                     shape = PiecesBadgeShape,
                     color = palette.heroBadgeBg,
                     modifier = Modifier
-                        .widthIn(min = 58.dp, max = 132.dp)
+                        .widthIn(min = 62.dp, max = 138.dp)
                         .testTag("counter_notes_badge"),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                     ) {
                         AutoSizeAmountText(
                             text = state.formattedTotalPieces,
                             color = palette.heroBadgeFg,
-                            maxFontSize = 14.sp,
+                            maxFontSize = 15.sp,
                             minFontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
@@ -273,20 +273,20 @@ fun CounterTotalCard(
                         Text(
                             text = "PCS",
                             style = ExpressiveTheme.typography.labelSmallEmphasized,
-                            fontSize = 9.sp,
+                            fontSize = 9.5.sp,
                             color = palette.heroBadgeFg.copy(alpha = 0.85f),
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             Text(
                 text = state.amountInWords,
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 12.sp,
-                    lineHeight = 15.sp,
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp,
                 ),
                 color = palette.heroCardFg.copy(alpha = 0.85f),
                 maxLines = 2,

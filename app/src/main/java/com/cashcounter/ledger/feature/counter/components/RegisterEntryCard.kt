@@ -219,12 +219,16 @@ fun RegisterEntryCard(
                             .defaultMinSize(minHeight = 32.dp)
                             .testTag("frequent_party_chip_${party.lowercase().replace(' ', '_')}"),
                     ) {
-                        Text(
-                            text = party,
-                            style = ExpressiveTheme.typography.labelSmallEmphasized,
+                        Box(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            maxLines = 1,
-                        )
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = party,
+                                style = ExpressiveTheme.typography.labelSmallEmphasized,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }

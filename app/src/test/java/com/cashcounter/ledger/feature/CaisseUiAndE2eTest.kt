@@ -390,15 +390,37 @@ class CaisseUiAndE2eTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         composeRule.waitForIdle()
 
-        // 6. Switch to History -> verify Today / 7 Days / 30 Days switcher and open detail sheet for Slip PDF
+        // 6. Switch to History -> verify Ledger hides date-range chips & bar chart, while Analytics owns them
         composeRule.onNodeWithTag("nav_history").performClick()
         waitForCondition { historyVm.uiState.value.totalCount == 1 }
+        assertEquals(0, composeRule.onAllNodesWithTag("history_window_selector").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("history_window_seven_days").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("history_flow_chart").fetchSemanticsNodes().size)
+        composeRule.onNodeWithText("Morning Shift").assertIsDisplayed()
+
+        // Switch to Analytics -> verify Today / 7 Days / 30 Days / Month / All Time chips & 7d/30d bar charts
+        composeRule.onNodeWithTag("history_mode_analytics").assertIsDisplayed().performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("history_window_selector").assertIsDisplayed()
+        composeRule.onNodeWithTag("history_window_today").assertIsDisplayed()
         composeRule.onNodeWithTag("history_window_seven_days").assertIsDisplayed().performClick()
         waitForCondition {
             historyVm.uiState.value.filterState.summaryWindow == SummaryWindow.SEVEN_DAYS
         }
-        composeRule.onNodeWithTag("history_window_thirty_days").assertIsDisplayed()
-        composeRule.onNodeWithText("Morning Shift").assertIsDisplayed()
+        composeRule.onNodeWithTag("history_flow_chart").assertIsDisplayed()
+        composeRule.onNodeWithTag("history_window_thirty_days").assertIsDisplayed().performClick()
+        waitForCondition {
+            historyVm.uiState.value.filterState.summaryWindow == SummaryWindow.THIRTY_DAYS
+        }
+        composeRule.onNodeWithTag("history_flow_chart").assertIsDisplayed()
+
+        // Return to Ledger -> verify chips & chart disappear again and open detail sheet for Slip PDF
+        composeRule.onNodeWithTag("history_mode_ledger").assertIsDisplayed().performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithTag("history_window_selector").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("history_flow_chart").fetchSemanticsNodes().size)
 
         val savedId = historyVm.uiState.value.dayGroups.first().items.first().record.id
         composeRule.onNodeWithTag("history_record_$savedId").performClick()

@@ -33,13 +33,13 @@ Caisse is a fast, private Android cash register and denomination counter built f
 
 ## ✨ Features
 
-- **Unlimited cash counting with separated notes & coins.** Compact live register total card with inline piece count pill, dedicated note & coin containers for INR notes (`₹500`–`₹10`) and metallic coins (`₹20`–`₹1`), arbitrary-precision `BigInteger` math, independent bundle step presets (`+1`, `+10`, `+50`, `+100`) for both Notes and Coins, press-and-hold repeat steppers, and single-line auto-sizing totals that never truncate.
-- **4-tier hardware-native haptics & intensity calibrator.** Responsive wave-shaped vibration tuned across Android API 24–36+ (API 36 envelopes, API 30 LRA primitives, amplitude waveforms, and calibrated ERM fallbacks) with Light / Medium / Strong intensity calibration, live wave tester, and instant silence when turned off.
-- **Instant till reconciliation.** Enter an expected POS or shift target directly on the live hero card to see an immediate **Exact Match**, **Excess**, or **Shortage** variance banner — or send a calculated total straight from the Calculator via **Set Target**.
+- **Unlimited cash counting with first-screen focus.** Live Register hero card with inline pieces pill, dedicated Banknotes (`₹500`–`₹10`) and Coins (`₹20`–`₹1`) cards, arbitrary-precision `BigInteger` math, independent bundle step presets (`±1`, `+10`, `+50`, `+100`), press-and-hold repeat steppers, 20-step Undo/Redo, Keep Screen Awake, and themed Confirm-Before-Clear safety dialog.
+- **Instant till reconciliation & smart shift tagging.** Enter an expected POS or shift target directly on the Live Register card for an immediate **Exact Match**, **Excess**, or **Shortage** banner — or push a calculated total from Calculator via **Set Target**. Frequent Party quick chips and optional Auto-Detect Shift pre-fill recurring counter entries.
+- **Calibrated hardware-native haptics.** Responsive wave-shaped vibration tuned across Android API 24–36+ (API 36 envelopes, API 30 LRA primitives, amplitude waveforms, and calibrated ERM fallbacks) using a single streamlined Medium profile with instant silence when toggled off.
 - **Amount in words in 5 formats.** Converts live totals into Indian English (Lakhs & Crores with Indian comma grouping), **International English · US** (American short-scale Thousand, Million, Billion, Trillion & beyond with 3-digit comma grouping across UI, PDFs, and slip images), Hindi (`हिन्दी`), Malayalam (`മലയാളം`), and Tamil (`தமிழ்`).
-- **Decimal-exact business calculator.** Powered by `BigDecimal` with smart percentage arithmetic (`1000+18% = 1180`), one-tap `+18% GST`, `Round ₹`, a persistent calculation tape, and multi-page A4 PDF export.
-- **Fast local history, staged exports & passphrase-protected `.caisse` v3 backups.** Filter saved cash slips across **Today**, **7 Days**, and **30 Days** windows, search by party, remark, or shift tag, reload any slip into the counter, export **Cash PDF**, **Cash CSV**, and **Calc PDF** via staged zero-permission SAF writes, and create or restore optional passphrase-protected AES-256-GCM (PBKDF2-HMAC-SHA512) `.caisse` schema v3 backups (100% backward-compatible with v2/v1 files, preview confirmation, and transactional Room rollback).
-- **AMOLED True Black Dark & Light Material 3 Expressive UI — battery-smart, adaptive & private by design.** Crisp `8dp` / `4dp` corner geometry with ergonomic high-contrast borders, true `#000000` AMOLED black dark surfaces with vivid emerald accents, an ergonomic `56dp` icon-only bottom navigation bar (switching to a side `NavigationRail` on tablets/foldables/desktop windows with PC keyboard shortcuts & hover states), Battery Saver motion/background governor, failsafe crash-recovery shield, StrongBox-preferred Android Keystore, optional Biometric / PIN App Lock, `FLAG_SECURE` Privacy Screen, 45-second clipboard auto-clear, locally bundled `Google Sans Flex` typography, and one-tap **Check for Updates** via GitHub Releases with SHA-256 verification.
+- **Decimal-exact business calculator.** Powered by `BigDecimal` with smart percentage arithmetic (`1000+18% = 1180`), configurable default GST (`5% / 12% / 18% / 28%`), one-tap `+X% GST`, Reverse GST (`−X% GST`), `−10%` Discount, Margin & Markup helper sheet, `Round`, persistent calculation tape, and multi-page A4 PDF export.
+- **Focused Ledger + dedicated Analytics & passphrase-protected `.caisse` v3 backups.** The **Ledger** view keeps today's summary and saved slips front and center with collapsible search, filter pills, and side-by-side **Slip Compare**, while the **Analytics** tab houses **Today**, **7 Days**, **30 Days**, **Month**, and **All Time** windows, interactive `7 Days` / `30 Days` cash-flow bar charts, channel mix, Top 5 Denominations share, and Period Audit PDFs. Export **Cash PDF**, **CSV**, and **Calc PDF** via staged zero-permission SAF writes, and create or restore optional passphrase-protected AES-256-GCM (PBKDF2-HMAC-SHA512) `.caisse` schema `v3` backups (`v2` compatible, preview confirmation, and transactional Room rollback).
+- **Unified Light & OLED Dark Material 3 Expressive UI — uniform, adaptive & private by design.** Consistent `8dp` mobile / `10dp` header & dual-pane margins across Counter, Calculator, History, and Settings; `16dp` primary cards; buttery spring animations; adaptive `NavigationRail` on tablets/foldables/desktop; Battery Saver motion governor; failsafe crash-recovery shield; StrongBox-preferred Android Keystore; optional Biometric / PIN App Lock; `FLAG_SECURE` Privacy Screen; locally bundled `Google Sans Flex` typography; half-expanded **What's New** sheet; and one-tap **Check for Updates** via GitHub Releases with mandatory SHA-256 verification.
 
 ## 🚀 Usage
 
@@ -76,43 +76,43 @@ mise run package
 
 ### 5. Automated GitHub Releases
 
-Push a semantic version tag (for example `v2.10.0`) after adding `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's GitHub Actions secrets. See **[docs/action_release.md](docs/action_release.md)** for the full step-by-step GitHub Actions release & in-app update setup guide, and **[DEVELOPMENT.md](DEVELOPMENT.md)** for local Android CLI development.
+Push a semantic version tag (for example `v3.0.3`) after adding `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's GitHub Actions secrets. See **[docs/action_release.md](docs/action_release.md)** for the full step-by-step GitHub Actions release & in-app update setup guide, and **[DEVELOPMENT.md](DEVELOPMENT.md)** for local Android CLI development.
 
 ## 📱 Navigation & Quick Controls
 
-| Tab / Area        | Interaction                                               | Description                                                      |
-| :---------------- | :-------------------------------------------------------- | :--------------------------------------------------------------- |
-| **Counter**       | Tap `+` / `−`, hold to accelerate, or pick `+10/+50/+100` | Counts INR notes & coins with live total and amount in words     |
-| **Expected Cash** | Tap **Expected Cash** on the Counter hero card            | Compares counted cash against a target for Excess/Shortage       |
-| **Calculator**    | Tap `+18% GST`, `Round ₹`, or **Set Target**              | Exact decimal math, persistent tape, and push target to Counter  |
-| **History**       | Switch **Today / 7 Days / 30 Days** or tap any slip       | Inspect breakdowns, reload into Counter, or export single A4 PDF |
-| **Settings**      | Use **Export History** group or **Check for Updates**     | One-tap Cash PDF / Cash CSV / Calc PDF exports & GitHub updates  |
+| Tab / Area        | Interaction                                                | Description                                                               |
+| :---------------- | :--------------------------------------------------------- | :------------------------------------------------------------------------ |
+| **Counter**       | Tap `+` / `−`, hold to accelerate, or pick `+10/+50/+100`  | Counts INR notes & coins with live total, Undo/Redo, and amount in words  |
+| **Expected Cash** | Tap **Expected Cash** on the Live Register card            | Compares counted cash against a target for Excess/Shortage                |
+| **Calculator**    | Tap `+X% GST`, `−X% GST`, `Margin`, `Round`, or **Set Target** | Exact decimal math, persistent tape, and push target to Counter        |
+| **History**       | Browse **Ledger** slips or switch to **Analytics** windows | Compare slips, inspect `7d`/`30d`/`Month`/`All Time` charts & Audit PDFs  |
+| **Settings**      | Configure theme, density, GST, backups & **What's New**    | Light/OLED Dark themes, Cash/Calc PDF & CSV exports, and GitHub updates   |
 
 ## 📊 Technical Specs & Constants
 
 | Category             | Constant / Setting                        | Default Value                      | Location                                                                            |
 | :------------------- | :---------------------------------------- | :--------------------------------- | :---------------------------------------------------------------------------------- |
-| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `2.10.0` (`21000`) / API `24`–`36` | `app/build.gradle.kts`                                                              |
+| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `3.0.3` (`30003`) / API `24`–`36`  | `app/build.gradle.kts`                                                              |
 | **Denominations**    | Notes (`₹500`–`₹10`) & Coins (`₹20`–`₹1`) | `6` notes, `5` coins               | `app/src/main/java/com/cashcounter/ledger/core/model/DomainModels.kt`               |
 | **Precision Engine** | Counter / Calculator math types           | `BigInteger` / `BigDecimal`        | `app/src/main/java/com/cashcounter/ledger/domain/`                                  |
-| **Haptics Engine**   | 4-tier hardware-native tactile waveforms  | API 24–36+ & Light/Medium/Strong   | `app/src/main/java/com/cashcounter/ledger/core/ui/CaisseHaptics.kt`                 |
+| **Haptics Engine**   | Hardware-native tactile waveforms         | API 24–36+ calibrated Medium       | `app/src/main/java/com/cashcounter/ledger/core/ui/CaisseHaptics.kt`                 |
 | **Typography**       | Bundled variable font family              | `Google Sans Flex` only            | `app/src/main/java/com/cashcounter/ledger/core/designsystem/Type.kt`                |
 | **History Paging**   | `PAGE_SIZE`                               | `50` slips per page                | `app/src/main/java/com/cashcounter/ledger/feature/history/HistoryViewModel.kt`      |
 | **Formatter Cache**  | Bounded LRU cache                         | `128` formatted entries            | `app/src/main/java/com/cashcounter/ledger/core/common/CurrencyFormatter.kt`         |
-| **Database Schema**  | Room + SQLCipher (`AppDatabase`)          | `version = 3` (`MIGRATION_2_3`)    | `app/src/main/java/com/cashcounter/ledger/core/database/AppDatabase.kt`             |
-| **Backup Format**    | `.caisse` v3 AES-256-GCM + SHA-256        | Schema `v3` (`v2`/`v1` compatible) | `app/src/main/java/com/cashcounter/ledger/domain/settings/backup/BackupCodec.kt`    |
+| **Database Schema**  | Room + SQLCipher (`AppDatabase`)          | `version = 4` (`MIGRATION_2_3`, `3_4`) | `app/src/main/java/com/cashcounter/ledger/core/database/AppDatabase.kt`         |
+| **Backup Format**    | `.caisse` v3 AES-256-GCM + SHA-256        | Schema `v3` (`v2` compatible)      | `app/src/main/java/com/cashcounter/ledger/domain/settings/backup/BackupCodec.kt`    |
 | **Release Updater**  | Host allowlist + integrity check          | Official GitHub HTTPS + `SHA-256`  | `app/src/main/java/com/cashcounter/ledger/data/update/GitHubAppUpdateRepository.kt` |
 
 ## 🔧 Customization
 
 If you want to tweak things yourself, here's where to look:
 
-- **AMOLED True Black Dark & Light Green Material 3 Expressive palette, container swatches, and `8dp`/`4dp` shapes:** `app/src/main/java/com/cashcounter/ledger/core/designsystem/`
+- **Light & OLED Dark Material 3 Expressive palette, lime/pink/violet accents, and `16dp`/`8dp` shapes:** `app/src/main/java/com/cashcounter/ledger/core/designsystem/`
 - **Wave-like haptic waveform profiles & toggle policy:** `app/src/main/java/com/cashcounter/ledger/core/ui/CaisseHaptics.kt`
 - **Typography scale & Google Sans Flex variation axes:** `app/src/main/java/com/cashcounter/ledger/core/designsystem/Type.kt`
 - **Denominations, shift tags, and amount-in-words languages (Indian & American short-scale):** `app/src/main/java/com/cashcounter/ledger/core/model/DomainModels.kt` & `domain/counter/math/NumberToWordsConverter.kt`
-- **Calculator engine & quick actions (`+18% GST`, rounding):** `app/src/main/java/com/cashcounter/ledger/domain/calculator/math/CalculatorEngine.kt`
-- **Performance budgets, font licenses, local dev, and CI release guide:** `docs/performance-budgets.md`, `docs/font-licenses.md`, `docs/action_release.md`, & `DEVELOPMENT.md`
+- **Calculator engine & quick actions (dynamic GST, Reverse GST, Margin/Markup, rounding):** `app/src/main/java/com/cashcounter/ledger/domain/calculator/math/CalculatorEngine.kt`
+- **Performance budgets, architecture notes, font licenses, local dev, and CI release guide:** `docs/performance-budgets.md`, `docs/architecture.md`, `docs/font-licenses.md`, `docs/action_release.md`, `CHANGELOG.md`, & `DEVELOPMENT.md`
 
 ## 📄 License
 

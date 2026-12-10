@@ -1,6 +1,6 @@
 # Caisse Performance Budgets
 
-This document defines the target hardware tiers, measurable performance budgets, engineering guardrails, and verification workflow for **Caisse** (`v2.10.0`, `minSdk = 24`, `targetSdk = 36`).
+This document defines the target hardware tiers, measurable performance budgets, engineering guardrails, and verification workflow for **Caisse** (`v3.0.3`, `minSdk = 24`, `targetSdk = 36`).
 
 ---
 
@@ -29,7 +29,7 @@ This document defines the target hardware tiers, measurable performance budgets,
 
 - Bundled Baseline Profile (`app/src/main/baseline-prof.txt`) installed via `androidx.profileinstaller:profileinstaller:1.4.1`.
 - SQLCipher native library & Room DB initialization is lazy (`by lazy`) and executed off the main thread on `Dispatchers.IO`, never inside `Application.onCreate()` or `Activity.onCreate()`.
-- Splash/loading placeholder renders immediately while DataStore loads the first settings emission.
+- Instant zero-blank-frame cold start directly onto the Counter screen via synchronous startup snapshot + async DataStore pre-warming.
 
 ---
 
@@ -67,7 +67,7 @@ This document defines the target hardware tiers, measurable performance budgets,
 
 ### Verified in Cloud Build Container (Automated)
 
-- JVM unit tests, 4-tier hardware-native haptics & intensity policy tests, Coins/Notes independent bundle step & 400ms debounced draft tests, American short-scale counting & 3-digit grouping tests, `.caisse` schema v3 (AES-256-GCM + PBKDF2-HMAC-SHA512) / v2 / v1 codec tests, failsafe crash-shield sanitization tests, transactional Room atomic restore & staged SAF export tests, 500-slip backup/CSV/PDF/history aggregation performance sanity test, Room `MIGRATION_2_3` schema preservation test, `DenominationRowState` referential reuse test, bounded LRU cache & Battery Saver / `ON_STOP` cgroup v2 trim guardrails, and Robolectric Compose UI/E2E tests including ergonomic icon-only bottom navigation verification (`gradle :app:testDebugUnitTest`).
+- JVM unit tests, calibrated haptics policy tests, Coins/Notes independent bundle step & 400ms debounced draft tests, American short-scale counting & 3-digit grouping tests, `.caisse` schema v3 (AES-256-GCM + PBKDF2-HMAC-SHA512) / v2 codec tests, failsafe crash-shield sanitization tests, transactional Room atomic restore & staged SAF export tests, 500-slip backup/CSV/PDF/history aggregation performance sanity test, Room `MIGRATION_2_3` & `MIGRATION_3_4` schema preservation tests, `DenominationRowState` referential reuse test, bounded LRU cache & Battery Saver / `ON_STOP` cgroup v2 trim guardrails, and Robolectric Compose UI/E2E tests covering Counter, Calculator, History Ledger vs Analytics separation, and Settings (`gradle :app:testDebugUnitTest`).
 - Android Lint static analysis (`gradle :app:lintDebug`, 0 errors / 0 warnings).
 - R8 release minification, resource shrinking, and signed APK/AAB build (`gradle :app:assembleRelease :app:bundleRelease`).
 
@@ -80,8 +80,8 @@ The cloud build container has no physical Android device or ADB emulator attache
 android profiler
 
 # Inspect APK/AAB binary size and DEX metrics
-android analyze release/caisse-v2.10.0-release.apk
-android analyze release/caisse-v2.10.0-release.aab
+android analyze release/caisse-v3.0.3-release.apk
+android analyze release/caisse-v3.0.3-release.aab
 
 # Inspect real-device cold startup timing via adb (on local workstation)
 adb shell am start-activity -W -n com.cashcounter.ledger/.MainActivity

@@ -170,6 +170,7 @@ fun HistoryScreen(
                             window = state.filterState.summaryWindow,
                             snapshot = state.analytics,
                             wordsLanguage = state.wordsLanguage,
+                            dailyFlowPoints = state.dailyFlowPoints,
                         )
                     }
                 }
@@ -298,7 +299,7 @@ private fun HistoryTopHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 4.dp),
+            .padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -482,11 +483,15 @@ private fun CompareModeBanner(
                 color = cs.surfaceContainerLowest.copy(alpha = 0.25f),
                 modifier = Modifier.testTag("history_compare_cancel"),
             ) {
-                Text(
-                    text = "Cancel",
-                    style = ExpressiveTheme.typography.labelSmallEmphasized,
+                Box(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                )
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "Cancel",
+                        style = ExpressiveTheme.typography.labelSmallEmphasized,
+                    )
+                }
             }
         }
     }
@@ -783,7 +788,7 @@ private fun HistoryFeedList(
 ) {
     val bottomClearance = LocalBottomBarClearance.current
     val motion = ExpressiveTheme.motion
-    val itemHorizontalPadding = if (includeInlineSummary) 16.dp else 0.dp
+    val itemHorizontalPadding = if (includeInlineSummary) 8.dp else 0.dp
 
     LazyColumn(
         state = listState,
@@ -801,7 +806,7 @@ private fun HistoryFeedList(
                     onSelectWindow = onSelectWindow,
                     onExportPeriodAuditPdf = onExportPeriodAuditPdf,
                     horizontalInset = itemHorizontalPadding,
-                    modifier = Modifier.padding(bottom = 4.dp),
+                    modifier = Modifier.padding(bottom = 2.dp),
                 )
             }
         }
@@ -812,6 +817,7 @@ private fun HistoryFeedList(
                     window = state.filterState.summaryWindow,
                     snapshot = state.analytics,
                     wordsLanguage = state.wordsLanguage,
+                    dailyFlowPoints = state.dailyFlowPoints,
                     modifier = Modifier.padding(horizontal = itemHorizontalPadding),
                 )
             }
@@ -973,7 +979,8 @@ private fun HistorySlipRow(
         count = groupSize,
         isEmphasized = isSelected,
         emphasizedColor = cs.primaryContainer.copy(alpha = 0.25f),
-        defaultColor = cs.surfaceContainerLowest,
+        defaultColor = cs.surface,
+        borderColor = if (isSelected && palette.isDark) cs.primary else palette.strongBorder,
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
@@ -1037,13 +1044,17 @@ private fun HistorySlipRow(
                             shape = ChipShape4,
                             color = cs.tertiaryContainer,
                         ) {
-                            Text(
-                                text = record.shiftTag,
-                                style = ExpressiveTheme.typography.labelSmallEmphasized,
-                                color = cs.onTertiaryContainer,
-                                maxLines = 1,
+                            Box(
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            )
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = record.shiftTag,
+                                    style = ExpressiveTheme.typography.labelSmallEmphasized,
+                                    color = cs.onTertiaryContainer,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     } else {
                         Text(

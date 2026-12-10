@@ -35,12 +35,12 @@ import com.cashcounter.ledger.feature.history.DailyFlowPoint
 import com.cashcounter.ledger.feature.history.SummaryWindow
 import java.math.BigInteger
 
-private val ChartCardRadius = RoundedCornerShape(8.dp)
+private val ChartCardRadius = RoundedCornerShape(16.dp)
 private val LegendDotShape = RoundedCornerShape(4.dp)
 
 /**
  * Lightweight dual-bar chart displaying Cash In vs Cash Out across
- * 7-day (daily) or 30-day (5-day grouped) periods with crisp 4dp bars and 8dp card.
+ * 7-day (daily) or 30-day (5-day grouped) periods in the Analytics view.
  */
 @Composable
 fun HistoryFlowChart(
@@ -67,13 +67,13 @@ fun HistoryFlowChart(
             .fillMaxWidth()
             .testTag("history_flow_chart"),
         shape = ChartCardRadius,
-        color = cs.surfaceContainerLowest,
-        border = BorderStroke(1.dp, palette.border),
+        color = cs.surface,
+        border = BorderStroke(1.dp, palette.strongBorder),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -81,8 +81,15 @@ fun HistoryFlowChart(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
+                val chartTitle = when (window) {
+                    SummaryWindow.SEVEN_DAYS -> "7-DAY FLOW TREND"
+                    SummaryWindow.THIRTY_DAYS -> "30-DAY FLOW TREND"
+                    SummaryWindow.THIS_MONTH -> "THIS MONTH FLOW TREND"
+                    SummaryWindow.ALL_TIME -> "ALL-TIME FLOW TREND"
+                    SummaryWindow.TODAY -> "TODAY FLOW TREND"
+                }
                 Text(
-                    text = styledNumericText(if (window == SummaryWindow.SEVEN_DAYS) "7-DAY FLOW TREND" else "30-DAY FLOW TREND"),
+                    text = styledNumericText(chartTitle),
                     style = ExpressiveTheme.typography.labelSmallEmphasized,
                     color = cs.onSurfaceVariant,
                 )

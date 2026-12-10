@@ -197,8 +197,8 @@ class CaisseV3EnginesTest {
 
     @Test
     fun changelogParser_parsesBundledV3ReleaseWithoutStorageJargon() {
-        val rel = ChangelogParser.bundledRelease("3.0.0")
-        assertEquals("3.0.0", rel.version)
+        val rel = ChangelogParser.bundledRelease("3.0.3")
+        assertEquals("3.0.3", rel.version)
         assertEquals(4, rel.sections.size)
         assertEquals(ChangelogCategory.NEW_FEATURES, rel.sections[0].category)
         assertEquals(ChangelogCategory.VISUAL_UPGRADES, rel.sections[1].category)

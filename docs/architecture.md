@@ -1,6 +1,6 @@
 # Cassie architecture
 
-Status: audited 2026-12-09 against `prompt.md` / `rules.md`. Single `:app` Gradle module
+Status: updated 2026-12-10 for **Caisse v3.0.3** (`versionCode = 30003`). Single `:app` Gradle module
 (package `com.cashcounter.ledger`), Kotlin + Jetpack Compose + Room/SQLCipher + DataStore.
 No wholesale package moves are planned in-session; moves happen one package per PR on a
 clean branch when the trigger in §4 fires (rules.md §2/§5).
@@ -43,11 +43,12 @@ Dependency direction is already correct where it matters:
 
 ## 3. Debt register (ranked, evidence in audit)
 
-1. History analytics loads the whole window (`observeSince`, no `LIMIT`) except the
-   TODAY+LEDGER summary path; `All-Time` materializes the whole table per emission.
-   Fix: SQL aggregation (`SUM`/`GROUP BY` via the existing unused
-   `observeFlowTotalsSince`) for LEDGER mode; load records only in ANALYTICS mode.
-   Needs Room query tests (timezone buckets, TEXT digital columns).
+1. **History Ledger vs Analytics separation (v3.0.3):** Ledger now tracks Today's
+   summary via a dedicated `SummaryWindow.TODAY` flow and hides date-range selectors
+   and flow bar charts; Analytics owns the `Today / 7 Days / 30 Days / Month / All Time`
+   selectors and `HistoryFlowChart` / `TrendBarChartCard` visualizations. Remaining
+   follow-up: migrate `All-Time` Analytics aggregation to SQL `SUM`/`GROUP BY`
+   (`observeFlowTotalsSince`) so large histories avoid full-table materialization.
 2. History paging grows `LIMIT 50→100→…` re-querying the prefix (O(N²)); a keyset
    query (`getPageBefore`) exists unused. Fix: keyset accumulation + SQL search.
 3. Whole-DB in-memory payloads for backup/CSV/PDF export (3–4× DB size peak on

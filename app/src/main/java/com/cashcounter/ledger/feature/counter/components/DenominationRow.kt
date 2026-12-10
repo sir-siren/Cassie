@@ -23,16 +23,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -125,41 +128,41 @@ fun DenominationSectionContainer(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = if (compact) 7.dp else 10.dp),
+                .padding(horizontal = 9.dp, vertical = if (compact) 6.dp else 8.dp),
             verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     Surface(
                         shape = if (isCoinsSection) CircleShape else LightPillShape8,
                         color = badgeBg,
-                        modifier = Modifier.size(if (compact) 28.dp else 32.dp),
+                        modifier = Modifier.size(if (compact) 24.dp else 26.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
                                 tint = badgeFg,
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(14.dp),
                             )
                         }
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Text(
                             text = title,
-                            style = ExpressiveTheme.typography.labelLargeEmphasized,
+                            style = ExpressiveTheme.typography.labelLargeEmphasized.copy(fontSize = 13.sp),
                             color = sectionAccent,
                         )
                         Text(
@@ -177,76 +180,78 @@ fun DenominationSectionContainer(
                     AutoSizeAmountText(
                         text = formattedSectionTotal,
                         color = totalFg,
-                        maxFontSize = 13.sp,
+                        maxFontSize = 12.5.sp,
                         minFontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                         modifier = Modifier
                             .widthIn(max = 170.dp)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
                     )
                 }
             }
 
             if (showBundlePresets && onStepMagnitudeChange != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 2.dp, vertical = 1.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = "STEP",
-                        style = ExpressiveTheme.typography.labelSmallEmphasized,
-                        color = when {
-                            isCoinsSection -> if (isDark) DarkCoinsStepLabel else LightCoinsStepLabel
-                            else -> MaterialTheme.colorScheme.onSurface
-                        },
-                    )
-                    CashCounterUiState.BUNDLE_STEP_OPTIONS.forEach { preset ->
-                        val selected = stepMagnitude == preset
-                        Surface(
-                            onClick = {
-                                CaisseHaptics.tick(view, hapticsEnabled)
-                                onStepMagnitudeChange(preset)
+                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = "STEP",
+                            style = ExpressiveTheme.typography.labelSmallEmphasized,
+                            color = when {
+                                isCoinsSection -> if (isDark) DarkCoinsStepLabel else LightCoinsStepLabel
+                                else -> MaterialTheme.colorScheme.onSurface
                             },
-                            shape = if (selected) CircleShape else LightPillShape8,
-                            color = if (selected) {
-                                if (isDark) DarkStepPillBg else LightStepPillBg
-                            } else {
-                                if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceBright
-                            },
-                            contentColor = if (selected) {
-                                if (isDark) DarkStepPillBorder else LightStepPillBorder
-                            } else {
-                                if (isCoinsSection) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = when {
-                                    selected -> if (isDark) DarkStepPillBorder else LightStepPillBorder
-                                    isDark -> DarkStepChipUnselectedBorder
-                                    else -> LightStepChipUnselectedBorder
+                        )
+                        CashCounterUiState.BUNDLE_STEP_OPTIONS.forEach { preset ->
+                            val selected = stepMagnitude == preset
+                            Surface(
+                                onClick = {
+                                    CaisseHaptics.tick(view, hapticsEnabled)
+                                    onStepMagnitudeChange(preset)
                                 },
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = if (compact) 32.dp else 36.dp)
-                                .testTag(if (isCoinsSection) "coins_bundle_$preset" else "notes_bundle_$preset"),
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = if (compact) 4.dp else 6.dp),
-                                contentAlignment = Alignment.Center,
+                                shape = if (selected) CircleShape else LightPillShape8,
+                                color = if (selected) {
+                                    if (isDark) DarkStepPillBg else LightStepPillBg
+                                } else {
+                                    if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceBright
+                                },
+                                contentColor = if (selected) {
+                                    if (isDark) DarkStepPillBorder else LightStepPillBorder
+                                } else {
+                                    if (isCoinsSection) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = when {
+                                        selected -> if (isDark) DarkStepPillBorder else LightStepPillBorder
+                                        isDark -> DarkStepChipUnselectedBorder
+                                        else -> LightStepChipUnselectedBorder
+                                    },
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = if (compact) 28.dp else 32.dp)
+                                    .testTag(if (isCoinsSection) "coins_bundle_$preset" else "notes_bundle_$preset"),
                             ) {
-                                Text(
-                                    text = if (preset == 1) "±1" else "+$preset",
-                                    style = ExpressiveTheme.typography.numericLabel.copy(
-                                        fontSize = 12.5.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                                    ),
-                                    maxLines = 1,
-                                )
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = if (compact) 3.5.dp else 5.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = if (preset == 1) "±1" else "+$preset",
+                                        style = ExpressiveTheme.typography.numericLabel.copy(
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                        ),
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }
@@ -368,13 +373,13 @@ fun DenominationRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = if (compact) 5.dp else 8.dp),
+                .padding(horizontal = 9.dp, vertical = if (compact) 4.dp else 6.5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 3.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -384,10 +389,10 @@ fun DenominationRow(
                         shape = LightPillShape8,
                         color = badgeColors.fill,
                         border = BorderStroke(1.25.dp, badgeColors.border),
-                        modifier = Modifier.defaultMinSize(minWidth = if (compact) 58.dp else 72.dp),
+                        modifier = Modifier.defaultMinSize(minWidth = if (compact) 54.dp else 64.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 3.dp else 5.dp),
+                            modifier = Modifier.padding(horizontal = if (compact) 7.dp else 9.dp, vertical = if (compact) 2.5.dp else 3.5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
@@ -414,22 +419,24 @@ fun DenominationRow(
                     }
 
                     if (isActive || localText.isNotEmpty()) {
-                        Surface(
-                            onClick = handleClear,
-                            shape = ChipShape4,
-                            color = palette.debitContainer,
-                            contentColor = palette.onDebitContainer,
-                            border = BorderStroke(1.dp, palette.debit.copy(alpha = 0.28f)),
-                            modifier = Modifier
-                                .requiredSize(if (compact) 24.dp else 28.dp)
-                                .testTag("denom_clear_${spec.id}"),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = "Clear ₹${spec.label} ${spec.displayKind} count",
-                                    modifier = Modifier.size(13.dp),
-                                )
+                        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                            Surface(
+                                onClick = handleClear,
+                                shape = ChipShape4,
+                                color = palette.debitContainer,
+                                contentColor = palette.onDebitContainer,
+                                border = BorderStroke(1.dp, palette.debit.copy(alpha = 0.28f)),
+                                modifier = Modifier
+                                    .requiredSize(if (compact) 22.dp else 25.dp)
+                                    .testTag("denom_clear_${spec.id}"),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = "Clear ₹${spec.label} ${spec.displayKind} count",
+                                        modifier = Modifier.size(12.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -442,7 +449,7 @@ fun DenominationRow(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
                     },
-                    maxFontSize = if (compact) 13.5.sp else 15.sp,
+                    maxFontSize = if (compact) 13.sp else 14.5.sp,
                     minFontSize = 10.sp,
                     fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Medium,
                     maxLines = 1,
@@ -453,6 +460,7 @@ fun DenominationRow(
                 )
             }
 
+            val stepperSize = if (compact) 36.dp else 39.dp
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -466,6 +474,7 @@ fun DenominationRow(
                     containerColor = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     borderColor = palette.strongBorder,
+                    buttonSize = stepperSize,
                     onStep = handleStep,
                     modifier = Modifier.testTag("denom_dec_${spec.id}"),
                 )
@@ -478,8 +487,8 @@ fun DenominationRow(
                         color = if (isFocused && isDark) MaterialTheme.colorScheme.primary else palette.strongBorder,
                     ),
                     modifier = Modifier
-                        .width(if (localText.length >= 6) 86.dp else 66.dp)
-                        .height(if (compact) 38.dp else 42.dp),
+                        .width(if (localText.length >= 6) 86.dp else 64.dp)
+                        .height(stepperSize),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         val baseInputMod = Modifier
@@ -526,7 +535,7 @@ fun DenominationRow(
                                         Text(
                                             text = "0",
                                             style = ExpressiveTheme.typography.numericTitle.copy(
-                                                fontSize = if (compact) 14.sp else 16.sp,
+                                                fontSize = if (compact) 14.sp else 15.5.sp,
                                                 textAlign = TextAlign.Center,
                                             ),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
@@ -548,6 +557,7 @@ fun DenominationRow(
                     containerColor = palette.calc.limeFill,
                     contentColor = palette.heroCardFg,
                     borderColor = palette.calc.limeBorder,
+                    buttonSize = stepperSize,
                     onStep = handleStep,
                     modifier = Modifier.testTag("denom_inc_${spec.id}"),
                 )

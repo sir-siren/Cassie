@@ -114,10 +114,10 @@ fun SettingsScreen(
             style = ExpressiveTheme.typography.screenHeader,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(
-                start = 16.dp,
-                end = 16.dp,
-                top = 10.dp,
-                bottom = 8.dp,
+                start = 10.dp,
+                end = 10.dp,
+                top = 2.dp,
+                bottom = 4.dp,
             ),
         )
 
@@ -125,10 +125,10 @@ fun SettingsScreen(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = if (windowTier.isDualPane) 10.dp else 8.dp)
                 .testTag("settings_list"),
-            contentPadding = PaddingValues(top = 2.dp, bottom = bottomClearance + 18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(top = 4.dp, bottom = bottomClearance + 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item(key = "settings_brand_hero", contentType = "settings_hero") {
@@ -385,15 +385,19 @@ private fun ClearAllDataConfirmDialog(
                         color = cs.errorContainer,
                         border = BorderStroke(1.dp, cs.onErrorContainer),
                     ) {
-                        Text(
-                            text = "PERMANENT ACTION",
-                            style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
-                                fontSize = 10.5.sp,
-                                letterSpacing = 0.7.sp,
-                            ),
-                            color = cs.onErrorContainer,
+                        Box(
                             modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
-                        )
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "PERMANENT ACTION",
+                                style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
+                                    fontSize = 10.5.sp,
+                                    letterSpacing = 0.7.sp,
+                                ),
+                                color = cs.onErrorContainer,
+                            )
+                        }
                     }
                 }
 

@@ -78,8 +78,8 @@ import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
 import com.cashcounter.ledger.domain.update.model.ReleaseInfo
 import com.cashcounter.ledger.domain.update.model.UpdateState
 
-private val HeroCardShape = RoundedCornerShape(22.dp)
-private val SectionCardShape = RoundedCornerShape(22.dp)
+private val HeroCardShape = RoundedCornerShape(16.dp)
+private val SectionCardShape = RoundedCornerShape(16.dp)
 private val BentoTileShape = RoundedCornerShape(16.dp)
 private val InputShape = RoundedCornerShape(14.dp)
 private val LogoShape = RoundedCornerShape(14.dp)
@@ -171,15 +171,20 @@ internal fun CaisseBrandAndUpdateCard(
                     color = palette.heroPillBg,
                     modifier = Modifier.testTag("settings_version_chip"),
                 ) {
-                    Text(
-                        text = styledNumericText("v${BuildConfig.VERSION_NAME}"),
-                        style = ExpressiveTheme.typography.labelMediumEmphasized.copy(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = palette.heroPillFg,
+                    Box(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = styledNumericText("v${BuildConfig.VERSION_NAME}"),
+                            style = ExpressiveTheme.typography.labelMediumEmphasized.copy(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = palette.heroPillFg,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
 
@@ -724,6 +729,7 @@ internal fun SettingsCounterAndCalcSection(
                     letterSpacing = 0.5.sp,
                 ),
                 color = cs.onSurface,
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
             WordsLanguageButton(
                 lang = WordsLanguage.EN_INTL,
@@ -976,12 +982,17 @@ internal fun SettingsPrivacyAndDataSection(
                         color = cs.surface,
                         border = BorderStroke(1.dp, palette.strongBorder),
                     ) {
-                        Text(
-                            text = "Back Up",
-                            style = ExpressiveTheme.typography.labelSmallEmphasized,
-                            color = cs.onSurface,
+                        Box(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        )
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Back Up",
+                                style = ExpressiveTheme.typography.labelSmallEmphasized,
+                                color = cs.onSurface,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
             }

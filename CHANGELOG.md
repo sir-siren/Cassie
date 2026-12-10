@@ -2,6 +2,27 @@
 
 All notable changes to **Caisse** are documented in this file.
 
+## [3.0.3] - 2026-12-10
+
+### New Features
+
+- **Dedicated Analytics Controls in History**: Moved the date-range chips (`Today`, `7 Days`, `30 Days`, `Month`, `All Time`) and the `7 Days` / `30 Days` cash-flow bar charts exclusively into the **Analytics** tab, keeping the **Ledger** view clean and focused on today's summary and saved slips.
+
+### Visual Upgrades
+
+- **Uniform Side Margins & Rhythm Across Every Tab**: Aligned **Calculator**, **History**, and **Settings** side margins (`8dp` on phones, `10dp` on top headers and dual-pane screens) and `16dp` primary card radii to match the **Counter** screen seamlessly.
+- **Crisp Counter First-Screen Proportions**: Tuned the Live Register card height, card spacing, and denomination row height so the top header, live register, and banknote counter all sit cleanly above the fold on launch.
+- **Harmonized Calculator Keypad**: Refined keypad typography weights (`AC` aligned with digits & operators), `8dp` grid spacing, and tactile `8dp → 12dp` press corner morphing.
+
+### Performance & Memory Safety
+
+- Decoupled Ledger's Today summary flow from Analytics window selections so switching between `7 Days`, `30 Days`, `Month`, and `All Time` charts never disturbs Ledger scroll position or summary totals.
+
+### Fixes & Removals
+
+- Fixed off-center vertical and horizontal text alignment inside the History period chips (`Today`, `7 Days`, `30 Days`, `Month`, `All Time`), `N SLIPS` / `Audit PDF` pills, Settings version & backup badges, and Counter pieces/party pills.
+- Fixed the GitHub Actions release workflow YAML indentation error in `.github/workflows/release.yml`.
+
 ## [3.0.0] - 2026-12-10
 
 ### New Features

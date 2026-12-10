@@ -21,10 +21,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -254,7 +256,7 @@ private fun CounterTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
+            .padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -264,67 +266,69 @@ private fun CounterTopBar(
             color = cs.onBackground,
             modifier = Modifier.weight(1f),
         )
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = undoBg,
-            border = if (isDark) BorderStroke(1.dp, undoFg.copy(alpha = 0.25f)) else null,
-        ) {
-            IconButton(
-                onClick = onUndo,
-                enabled = canUndo,
-                modifier = Modifier
-                    .size(40.dp)
-                    .testTag("counter_undo_button"),
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = undoBg,
+                border = if (isDark) BorderStroke(1.dp, undoFg.copy(alpha = 0.25f)) else null,
             ) {
-                Icon(
-                    imageVector = CaisseIcons.Undo,
-                    contentDescription = "Undo last count change",
-                    modifier = Modifier.size(19.dp),
-                    tint = if (canUndo) undoFg else undoFg.copy(alpha = 0.55f),
-                )
+                IconButton(
+                    onClick = onUndo,
+                    enabled = canUndo,
+                    modifier = Modifier
+                        .size(38.dp)
+                        .testTag("counter_undo_button"),
+                ) {
+                    Icon(
+                        imageVector = CaisseIcons.Undo,
+                        contentDescription = "Undo last count change",
+                        modifier = Modifier.size(18.dp),
+                        tint = if (canUndo) undoFg else undoFg.copy(alpha = 0.55f),
+                    )
+                }
             }
-        }
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = redoBg,
-            border = if (isDark) BorderStroke(1.dp, redoFg.copy(alpha = 0.25f)) else null,
-        ) {
-            IconButton(
-                onClick = onRedo,
-                enabled = canRedo,
-                modifier = Modifier
-                    .size(40.dp)
-                    .testTag("counter_redo_button"),
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = redoBg,
+                border = if (isDark) BorderStroke(1.dp, redoFg.copy(alpha = 0.25f)) else null,
             ) {
-                Icon(
-                    imageVector = CaisseIcons.Redo,
-                    contentDescription = "Redo count change",
-                    modifier = Modifier.size(19.dp),
-                    tint = if (canRedo) redoFg else redoFg.copy(alpha = 0.55f),
-                )
+                IconButton(
+                    onClick = onRedo,
+                    enabled = canRedo,
+                    modifier = Modifier
+                        .size(38.dp)
+                        .testTag("counter_redo_button"),
+                ) {
+                    Icon(
+                        imageVector = CaisseIcons.Redo,
+                        contentDescription = "Redo count change",
+                        modifier = Modifier.size(18.dp),
+                        tint = if (canRedo) redoFg else redoFg.copy(alpha = 0.55f),
+                    )
+                }
             }
-        }
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = if (hasValues) palette.debitContainer else cs.surface,
-            border = BorderStroke(
-                width = 1.25.dp,
-                color = if (hasValues) palette.calc.pinkBorder else palette.strongBorder,
-            ),
-        ) {
-            IconButton(
-                onClick = onClearAll,
-                enabled = hasValues,
-                modifier = Modifier
-                    .size(40.dp)
-                    .testTag("counter_clear_button"),
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = if (hasValues) palette.debitContainer else cs.surface,
+                border = BorderStroke(
+                    width = 1.25.dp,
+                    color = if (hasValues) palette.calc.pinkBorder else palette.strongBorder,
+                ),
             ) {
-                Icon(
-                    imageVector = CaisseIcons.DeleteSweep,
-                    contentDescription = "Clear all counts",
-                    modifier = Modifier.size(19.dp),
-                    tint = if (hasValues) palette.onDebitContainer else cs.onSurface.copy(alpha = 0.6f),
-                )
+                IconButton(
+                    onClick = onClearAll,
+                    enabled = hasValues,
+                    modifier = Modifier
+                        .size(38.dp)
+                        .testTag("counter_clear_button"),
+                ) {
+                    Icon(
+                        imageVector = CaisseIcons.DeleteSweep,
+                        contentDescription = "Clear all counts",
+                        modifier = Modifier.size(18.dp),
+                        tint = if (hasValues) palette.onDebitContainer else cs.onSurface.copy(alpha = 0.6f),
+                    )
+                }
             }
         }
     }
@@ -358,8 +362,8 @@ private fun DenominationList(
     LazyColumn(
         state = listState,
         modifier = modifier.testTag("counter_denomination_list"),
-        contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(top = 10.dp, bottom = bottomPadding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (noteRows.isNotEmpty()) {
             item(key = "notes_container", contentType = "denomination_container") {

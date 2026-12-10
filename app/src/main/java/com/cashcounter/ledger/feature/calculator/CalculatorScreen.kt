@@ -32,12 +32,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -52,6 +54,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cashcounter.ledger.R
@@ -73,7 +76,7 @@ import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.WindowSizeTier
 import java.math.BigDecimal
 
-private val LightReadoutDeckShape = RoundedCornerShape(22.dp)
+private val LightReadoutDeckShape = RoundedCornerShape(16.dp)
 private val DarkReadoutDeckShape = RoundedCornerShape(12.dp)
 private val TapeCardShape = RoundedCornerShape(14.dp)
 private val LightTapeCardShape = RoundedCornerShape(16.dp)
@@ -132,7 +135,7 @@ fun CalculatorScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -154,44 +157,46 @@ fun CalculatorScreen(
                     animationSpec = ExpressiveTheme.motion.fastSpatialSpec(),
                     label = "calc_history_scale",
                 )
-                Surface(
-                    onClick = {
-                        CaisseHaptics.click(view, hapticsEnabled)
-                        onOpenTape()
-                    },
-                    interactionSource = historyInteraction,
-                    shape = RoundedCornerShape(historyCorner),
-                    color = calc.cardBg,
-                    contentColor = calc.inkPrimary,
-                    border = BorderStroke(1.dp, calc.cardBorder),
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 46.dp)
-                        .graphicsLayer {
-                            scaleX = historyScale
-                            scaleY = historyScale
-                        }
-                        .testTag("calc_tape_button"),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                    Surface(
+                        onClick = {
+                            CaisseHaptics.click(view, hapticsEnabled)
+                            onOpenTape()
+                        },
+                        interactionSource = historyInteraction,
+                        shape = RoundedCornerShape(historyCorner),
+                        color = calc.cardBg,
+                        contentColor = calc.inkPrimary,
+                        border = BorderStroke(1.dp, calc.cardBorder),
+                        modifier = Modifier
+                            .height(40.dp)
+                            .graphicsLayer {
+                                scaleX = historyScale
+                                scaleY = historyScale
+                            }
+                            .testTag("calc_tape_button"),
                     ) {
-                        Icon(
-                            imageVector = CaisseIcons.History,
-                            contentDescription = "Open calculation tape",
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            text = styledNumericText(
-                                if (state.history.isNotEmpty()) "History (${state.history.size})" else "History",
-                            ),
-                            style = ExpressiveTheme.typography.labelLargeEmphasized.copy(
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            maxLines = 1,
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            Icon(
+                                imageVector = CaisseIcons.History,
+                                contentDescription = "Open calculation tape",
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = styledNumericText(
+                                    if (state.history.isNotEmpty()) "History (${state.history.size})" else "History",
+                                ),
+                                style = ExpressiveTheme.typography.labelLargeEmphasized.copy(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
@@ -201,7 +206,7 @@ fun CalculatorScreen(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Column(
@@ -262,10 +267,10 @@ fun CalculatorScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 2.dp,
-                        bottom = bottomClearance + 10.dp,
+                        start = 8.dp,
+                        end = 8.dp,
+                        top = 4.dp,
+                        bottom = bottomClearance + 12.dp,
                     ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -740,7 +745,7 @@ private fun CalculatorKeypad(
 
     val keyRestingRadius = 8.dp
     val keyPressedRadius = 12.dp
-    val keyGap = 9.dp
+    val keyGap = 8.dp
 
     val digitBg = calc.digitFill
     val digitFg = calc.digitContent
@@ -1020,12 +1025,17 @@ private fun CalculationTapeContent(
                     color = calc.limeFill,
                     border = BorderStroke(1.dp, calc.limeBorder),
                 ) {
-                    Text(
-                        text = styledNumericText("${records.size} SAVED"),
-                        style = ExpressiveTheme.typography.labelSmallEmphasized,
-                        color = calc.limeContent,
+                    Box(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = styledNumericText("${records.size} SAVED"),
+                            style = ExpressiveTheme.typography.labelSmallEmphasized,
+                            color = calc.limeContent,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
         }

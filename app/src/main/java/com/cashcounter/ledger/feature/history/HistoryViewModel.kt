@@ -105,17 +105,25 @@ class HistoryViewModel(
         .flowOn(defaultDispatcher)
         .catch { emit(PeriodMetrics(FlowPeriodSummary(), emptyList(), HistoryAnalyticsSnapshot())) }
 
+    private val ledgerTodaySummaryFlow: Flow<FlowPeriodSummary> = cashCountRepository
+        .observeFlowSummarySince(windowStartMillis(SummaryWindow.TODAY, System.currentTimeMillis()))
+        .catch { emit(FlowPeriodSummary()) }
+
+    private val combinedMetricsFlow = combine(periodMetricsFlow, ledgerTodaySummaryFlow) { period, today ->
+        period to today
+    }
+
     private val filterAndQueryFlow = combine(filterFlow, debouncedQueryFlow) { filter, query ->
         filter to query
     }
 
     val uiState: StateFlow<HistoryUiState> = combine(
         windowedRecordsFlow,
-        periodMetricsFlow,
+        combinedMetricsFlow,
         cashCountRepository.observeCount().catch { emit(0) },
         preferencesRepository.settings,
         filterAndQueryFlow,
-    ) { records, periodMetrics, totalCount, settings, (filterState, query) ->
+    ) { records, (periodMetrics, ledgerToday), totalCount, settings, (filterState, query) ->
         val currency = Currencies.INR
         val useIndianGrouping = settings.wordsLanguage.usesIndianGrouping
         val periodIn = periodMetrics.summary.cashIn
@@ -123,6 +131,7 @@ class HistoryViewModel(
         val periodNet = periodMetrics.summary.net
         val periodSlips = periodMetrics.summary.slipCount
         val periodDigital = periodMetrics.summary.digitalTotal
+        val ledgerTodayDigital = ledgerToday.digitalTotal
 
         val dayBounds = DateFormatter.computeDayBounds()
         val grouped = LinkedHashMap<String, ArrayList<HistoryItemDisplay>>(8)
@@ -188,6 +197,12 @@ class HistoryViewModel(
             todayCashInFormatted = CurrencyFormatter.formatWhole(periodIn, currency, useIndianGrouping),
             todayCashOutFormatted = CurrencyFormatter.formatWhole(periodOut, currency, useIndianGrouping),
             todayNetFormatted = CurrencyFormatter.formatWhole(periodNet, currency, useIndianGrouping),
+            ledgerTodaySlipsCount = ledgerToday.slipCount,
+            ledgerTodayCashInFormatted = CurrencyFormatter.formatWhole(ledgerToday.cashIn, currency, useIndianGrouping),
+            ledgerTodayCashOutFormatted = CurrencyFormatter.formatWhole(ledgerToday.cashOut, currency, useIndianGrouping),
+            ledgerTodayNetFormatted = CurrencyFormatter.formatWhole(ledgerToday.net, currency, useIndianGrouping),
+            ledgerTodayDigitalFormatted = CurrencyFormatter.formatWhole(ledgerTodayDigital, currency, useIndianGrouping),
+            hasLedgerTodayDigital = ledgerTodayDigital.signum() > 0,
             periodDigitalFormatted = CurrencyFormatter.formatWhole(periodDigital, currency, useIndianGrouping),
             hasPeriodDigital = periodDigital.signum() > 0,
             dailyFlowPoints = periodMetrics.dailyFlowPoints,
@@ -266,7 +281,8 @@ class HistoryViewModel(
     }
 
     suspend fun getPeriodRecordsForAuditPdf(): Pair<String, List<CashCountRecord>> {
-        val window = filterFlow.value.summaryWindow
+        val current = filterFlow.value
+        val window = if (current.viewMode == HistoryViewMode.LEDGER) SummaryWindow.TODAY else current.summaryWindow
         val sinceMillis = windowStartMillis(window, System.currentTimeMillis())
         val all = runSuspendCatching { cashCountRepository.getAllSnapshot() }.getOrDefault(emptyList())
         val filtered = if (sinceMillis <= 0L) all else all.filter { it.timestamp >= sinceMillis }
