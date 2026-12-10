@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,10 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
-import com.cashcounter.ledger.core.designsystem.ConnectedActionItem
 import com.cashcounter.ledger.core.designsystem.DarkDisabledButtonBg
 import com.cashcounter.ledger.core.designsystem.DarkDisabledButtonFg
-import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedActionBar
 import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedButtonGroup
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
@@ -79,8 +78,6 @@ fun RegisterEntryCard(
     onSave: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
-    onShareImage: () -> Unit,
-    onExportPdf: () -> Unit,
 ) {
     val fieldColors = caisseTextFieldColors()
     val view = LocalView.current
@@ -325,45 +322,55 @@ fun RegisterEntryCard(
         }
 
         Spacer(modifier = Modifier.height(10.dp))
-        ExpressiveConnectedActionBar(
-            items = listOf(
-                ConnectedActionItem(
-                    label = "Copy",
-                    icon = CaisseIcons.ContentCopy,
-                    containerColor = cs.surface,
-                    contentColor = cs.onSurface,
-                    testTag = "counter_copy_button",
-                    enabled = hasData,
-                    onClick = onCopy,
-                ),
-                ConnectedActionItem(
-                    label = "Share",
-                    icon = Icons.Filled.Share,
-                    containerColor = cs.surface,
-                    contentColor = cs.onSurface,
-                    testTag = "counter_share_button",
-                    enabled = hasData,
-                    onClick = onShare,
-                ),
-                ConnectedActionItem(
-                    label = "Card",
-                    icon = CaisseIcons.Image,
-                    containerColor = cs.surface,
-                    contentColor = cs.onSurface,
-                    testTag = "counter_share_image_button",
-                    enabled = hasData,
-                    onClick = onShareImage,
-                ),
-                ConnectedActionItem(
-                    label = "PDF",
-                    icon = CaisseIcons.PictureAsPdf,
-                    containerColor = cs.surface,
-                    contentColor = cs.onSurface,
-                    testTag = "counter_export_pdf_button",
-                    enabled = hasData,
-                    onClick = onExportPdf,
-                ),
-            ),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            ExpressiveMorphButton(
+                onClick = onCopy,
+                enabled = hasData,
+                containerColor = palette.calc.limeFill,
+                contentColor = palette.heroCardFg,
+                disabledContainerColor = if (isDark) DarkDisabledButtonBg else LightDisabledButtonBg,
+                disabledContentColor = if (isDark) DarkDisabledButtonFg else LightDisabledButtonFg,
+                border = BorderStroke(1.dp, if (hasData) palette.calc.limeBorder else palette.strongBorder),
+                shape = LightSaveButtonShape,
+                hapticStyle = HapticStyle.CLICK,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 13.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("counter_copy_button"),
+            ) {
+                Icon(CaisseIcons.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Copy",
+                    style = ExpressiveTheme.typography.titleSmallEmphasized,
+                )
+            }
+
+            ExpressiveMorphButton(
+                onClick = onShare,
+                enabled = hasData,
+                containerColor = palette.calc.equalsFill,
+                contentColor = palette.calc.equalsContent,
+                disabledContainerColor = if (isDark) DarkDisabledButtonBg else LightDisabledButtonBg,
+                disabledContentColor = if (isDark) DarkDisabledButtonFg else LightDisabledButtonFg,
+                border = BorderStroke(1.dp, if (hasData) palette.calc.equalsBorder else palette.strongBorder),
+                shape = LightSaveButtonShape,
+                hapticStyle = HapticStyle.CLICK,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 13.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("counter_share_button"),
+            ) {
+                Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Share",
+                    style = ExpressiveTheme.typography.titleSmallEmphasized,
+                )
+            }
+        }
     }
 }

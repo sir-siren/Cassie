@@ -11,6 +11,7 @@ import com.cashcounter.ledger.core.common.DateFormatter
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
+import com.cashcounter.ledger.core.model.DenominationSpec
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.domain.counter.math.NumberToWordsConverter
 import java.io.ByteArrayOutputStream
@@ -22,9 +23,13 @@ import java.util.Locale
 
 /**
  * Native Android [PdfDocument] exporter for Caisse Cash Count Slips and Cash Register Reports.
- * Renders crisp, paginated A4 (595 x 842 pt) printable documents on Android 7–16 using zero
- * external PDF libraries and zero storage permissions (via SAF CreateDocument), with a clean
- * standards-compliant PDF 1.4 fallback when native SkPDF is unavailable (e.g., JVM unit tests).
+ * Always renders in the crisp New White Theme (pure white page, signature lime hero/header with
+ * `#141414` ink border, warm sand `#F2EDDE` table headers, `#FFFBEE` zebra rows, pastel
+ * denomination pills) regardless of whether the app is in Light or Dark mode.
+ *
+ * Produces paginated A4 (595 x 842 pt) printable documents on Android 7–16 using zero external PDF
+ * libraries and zero storage permissions (via SAF CreateDocument), with a standards-compliant PDF
+ * 1.4 fallback when native SkPDF is unavailable (e.g., JVM unit tests).
  */
 object CashSlipPdfExporter {
 
@@ -32,7 +37,8 @@ object CashSlipPdfExporter {
     private const val PAGE_HEIGHT = 842
     private const val MARGIN_X = 36f
     private const val CONTENT_WIDTH = PAGE_WIDTH - (MARGIN_X * 2f)
-    private const val HEADER_HEIGHT = 82f
+    private const val HEADER_HEIGHT = 88f
+    private const val TABLE_HEADER_HEIGHT = 28f
     private const val FOOTER_Y = PAGE_HEIGHT - 28f
     private const val MAX_CONTENT_Y = PAGE_HEIGHT - 56f
 
@@ -95,6 +101,7 @@ object CashSlipPdfExporter {
             if (qty.signum() > 0) {
                 val sub = BigInteger.valueOf(spec.value).multiply(qty)
                 SlipLine(
+                    spec = spec,
                     denomLabel = "${currency.symbol}${spec.label}",
                     kindLabel = spec.displayKind,
                     qtyLabel = CurrencyFormatter.formatDigits(qty, useIndianGrouping),
@@ -166,14 +173,14 @@ object CashSlipPdfExporter {
         }
         val summaryLine = buildString {
             append("Cash In: ${CurrencyFormatter.formatWhole(totalIn, currency)}")
-            append("  |  Cash Out: ${CurrencyFormatter.formatWhole(totalOut, currency)}")
-            append("  |  Net: ${CurrencyFormatter.formatWhole(totalIn.subtract(totalOut), currency)}")
+            append("  •  Cash Out: ${CurrencyFormatter.formatWhole(totalOut, currency)}")
+            append("  •  Net: ${CurrencyFormatter.formatWhole(totalIn.subtract(totalOut), currency)}")
             if (totalDigital.signum() > 0) {
-                append("  |  Digital: ${CurrencyFormatter.formatWhole(totalDigital, currency)}")
+                append("  •  Digital: ${CurrencyFormatter.formatWhole(totalDigital, currency)}")
             }
         }
 
-        val rowsPerPage = 24
+        val rowsPerPage = 22
         val pages = if (records.isEmpty()) listOf(emptyList()) else records.chunked(rowsPerPage)
 
         val nativeBytes = runCatching {
@@ -208,10 +215,17 @@ object CashSlipPdfExporter {
     }
 
     private data class SlipLine(
+        val spec: DenominationSpec,
         val denomLabel: String,
         val kindLabel: String,
         val qtyLabel: String,
         val subtotalLabel: String,
+    )
+
+    private data class PillPalette(
+        val fill: Int,
+        val stroke: Int,
+        val text: Int,
     )
 
     private fun writeSingleSlipNative(
@@ -234,83 +248,129 @@ object CashSlipPdfExporter {
             activePage = page
             val canvas = page.canvas
 
+            // Clean white page background
+            canvas.drawColor(Color.WHITE)
+
             val headerTitle = if (shopName.isNotBlank()) {
-                "${shopName.trim().take(28)} — Cash Slip"
+                "${shopName.trim().take(26)} — Cash Slip"
             } else {
                 "Caisse — Cash Count Slip"
+            }
+            val metaLine = buildString {
+                if (record.drawerName.isNotBlank() && record.drawerName != CashCountRecord.DEFAULT_DRAWER_NAME) {
+                    append("${record.drawerName}  •  ")
+                }
+                if (record.shiftTag.isNotBlank()) append("Shift: ${record.shiftTag}  •  ")
+                append("${CurrencyFormatter.formatDigits(record.totalPieces, useIndianGrouping)} Pieces")
             }
             drawHeader(
                 canvas = canvas,
                 paints = paints,
                 title = headerTitle,
-                subtitle = "${record.flowType.label}  •  $recordDateLabel",
-                meta = buildString {
-                    if (record.drawerName.isNotBlank() && record.drawerName != CashCountRecord.DEFAULT_DRAWER_NAME) {
-                        append("${record.drawerName}  •  ")
-                    }
-                    if (record.shiftTag.isNotBlank()) append("Shift: ${record.shiftTag}  •  ")
-                    append("Pieces: ${CurrencyFormatter.formatDigits(record.totalPieces, useIndianGrouping)}")
-                },
+                subtitle = recordDateLabel,
+                meta = metaLine,
+                pillText = record.flowType.label.uppercase(),
             )
 
             var y = MARGIN_X + HEADER_HEIGHT + 18f
+
+            // Optional Party / Remark warm cream box with ink border
             if (record.partyName.isNotBlank() || record.remark.isNotBlank()) {
+                val hasBoth = record.partyName.isNotBlank() && record.remark.isNotBlank()
+                val metaH = if (hasBoth) 46f else 28f
+                val metaRect = RectF(MARGIN_X, y, MARGIN_X + CONTENT_WIDTH, y + metaH)
+                canvas.drawRoundRect(metaRect, 10f, 10f, paints.zebraFill)
+                canvas.drawRoundRect(metaRect, 10f, 10f, paints.thinInkStroke)
+                var textY = y + 18f
                 if (record.partyName.isNotBlank()) {
-                    canvas.drawText("Party: ${record.partyName}", MARGIN_X, y, paints.boldBody)
-                    y += 16f
+                    canvas.drawText("Party: ${record.partyName.take(64)}", MARGIN_X + 14f, textY, paints.boldBody)
+                    textY += 16f
                 }
                 if (record.remark.isNotBlank()) {
-                    canvas.drawText("Note: ${record.remark}", MARGIN_X, y, paints.mutedBody)
-                    y += 16f
+                    canvas.drawText("Note: ${record.remark.take(72)}", MARGIN_X + 14f, textY, paints.mutedBody)
                 }
-                y += 6f
+                y += metaH + 16f
             }
 
-            // Table Header
-            canvas.drawRect(MARGIN_X, y, MARGIN_X + CONTENT_WIDTH, y + 26f, paints.tableHeaderBg)
-            canvas.drawText("DENOMINATION", MARGIN_X + 10f, y + 17f, paints.tableHeader)
-            canvas.drawText("TYPE", MARGIN_X + 145f, y + 17f, paints.tableHeader)
-            canvas.drawText("QTY", MARGIN_X + 270f, y + 17f, paints.tableHeader)
-            canvas.drawText("SUBTOTAL", MARGIN_X + CONTENT_WIDTH - 10f, y + 17f, paints.tableHeaderRight)
-            y += 26f
+            // Table Header (warm sand #F2EDDE + crisp ink border)
+            val thRect = RectF(MARGIN_X, y, MARGIN_X + CONTENT_WIDTH, y + TABLE_HEADER_HEIGHT)
+            canvas.drawRoundRect(thRect, 8f, 8f, paints.tableHeaderBg)
+            canvas.drawRoundRect(thRect, 8f, 8f, paints.thinInkStroke)
+            canvas.drawText("DENOMINATION", MARGIN_X + 12f, y + 18f, paints.tableHeader)
+            canvas.drawText("TYPE", MARGIN_X + 145f, y + 18f, paints.tableHeader)
+            canvas.drawText("QTY", MARGIN_X + 270f, y + 18f, paints.tableHeader)
+            canvas.drawText("SUBTOTAL", MARGIN_X + CONTENT_WIDTH - 12f, y + 18f, paints.tableHeaderRight)
+            y += TABLE_HEADER_HEIGHT + 4f
 
             if (lines.isEmpty()) {
-                canvas.drawText("No active denominations recorded.", MARGIN_X + 10f, y + 22f, paints.mutedBody)
-                y += 32f
+                canvas.drawText("No active denominations recorded.", MARGIN_X + 12f, y + 24f, paints.mutedBody)
+                y += 36f
             } else {
+                val pillFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+                val pillStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 0.9f
+                }
+                val pillText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    textSize = 9.5f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+
                 lines.forEachIndexed { idx, line ->
-                    val rowH = 24f
+                    val rowH = 28f
                     if (idx % 2 == 1) {
                         canvas.drawRect(MARGIN_X, y, MARGIN_X + CONTENT_WIDTH, y + rowH, paints.zebraFill)
                     }
-                    canvas.drawText(line.denomLabel, MARGIN_X + 10f, y + 16f, paints.boldBody)
-                    canvas.drawText(line.kindLabel, MARGIN_X + 145f, y + 16f, paints.mutedBody)
-                    canvas.drawText("x ${line.qtyLabel}", MARGIN_X + 270f, y + 16f, paints.body)
-                    canvas.drawText(line.subtotalLabel, MARGIN_X + CONTENT_WIDTH - 10f, y + 16f, paints.amountRight)
+                    // Pastel denomination pill badge
+                    val pillStyle = denominationPill(line.spec)
+                    pillFill.color = pillStyle.fill
+                    pillStroke.color = pillStyle.stroke
+                    pillText.color = pillStyle.text
+                    val pillRect = RectF(MARGIN_X + 10f, y + 5f, MARGIN_X + 78f, y + rowH - 5f)
+                    canvas.drawRoundRect(pillRect, 6f, 6f, pillFill)
+                    canvas.drawRoundRect(pillRect, 6f, 6f, pillStroke)
+                    canvas.drawText(line.denomLabel, pillRect.centerX(), pillRect.centerY() + 3.5f, pillText)
+
+                    val baseY = y + 18f
+                    canvas.drawText(line.kindLabel, MARGIN_X + 145f, baseY, paints.mutedBody)
+                    canvas.drawText("× ${line.qtyLabel}", MARGIN_X + 270f, baseY, paints.boldBody)
+                    canvas.drawText(line.subtotalLabel, MARGIN_X + CONTENT_WIDTH - 12f, baseY, paints.amountRight)
                     y += rowH
                     canvas.drawLine(MARGIN_X, y, MARGIN_X + CONTENT_WIDTH, y, paints.divider)
                 }
             }
 
-            y += 14f
-            val boxHeight = if (record.hasDigitalSettlement) 98f else 66f
+            // Signature Lime Grand Total Summary Card (#CAED6F + #141414 border)
+            y += 18f
+            val wordLines = CalculationHistoryPdfExporter.wrapText(words, paints.summaryWords, CONTENT_WIDTH - 36f)
+            val baseBoxHeight = if (wordLines.size > 1) 82f else 68f
+            val boxHeight = if (record.hasDigitalSettlement) baseBoxHeight + 28f else baseBoxHeight
             val totalBox = RectF(MARGIN_X, y, MARGIN_X + CONTENT_WIDTH, y + boxHeight)
             canvas.drawRoundRect(totalBox, 12f, 12f, paints.summaryBoxBg)
+            canvas.drawRoundRect(totalBox, 12f, 12f, paints.inkStroke)
+
             canvas.drawText(
                 if (record.hasDigitalSettlement) "PHYSICAL CASH TOTAL" else "GRAND TOTAL",
-                MARGIN_X + 16f,
+                MARGIN_X + 18f,
                 y + 24f,
-                paints.tableHeader,
+                paints.summaryLabel,
             )
+
+            // Auto-scale right-aligned grand total to prevent clipping on arbitrarily large BigInteger totals
+            val totalStr = CurrencyFormatter.formatWhole(record.grandTotal, currency, useIndianGrouping)
+            val scaledTotalPaint = Paint(paints.grandTotalRight)
+            while (scaledTotalPaint.textSize > 11f && scaledTotalPaint.measureText(totalStr) > 280f) {
+                scaledTotalPaint.textSize -= 0.75f
+            }
             canvas.drawText(
-                CurrencyFormatter.formatWhole(record.grandTotal, currency, useIndianGrouping),
-                MARGIN_X + CONTENT_WIDTH - 16f,
-                y + 28f,
-                paints.grandTotalRight,
+                totalStr,
+                MARGIN_X + CONTENT_WIDTH - 18f,
+                y + 29f,
+                scaledTotalPaint,
             )
-            val wordLines = CalculationHistoryPdfExporter.wrapText(words, paints.mutedBody, CONTENT_WIDTH - 32f)
             wordLines.take(2).forEachIndexed { idx, wLine ->
-                canvas.drawText(wLine, MARGIN_X + 16f, y + 44f + (idx * 13f), paints.mutedBody)
+                canvas.drawText(wLine, MARGIN_X + 18f, y + 48f + (idx * 14f), paints.summaryWords)
             }
             if (record.hasDigitalSettlement) {
                 val digitalSummary = buildList {
@@ -319,14 +379,14 @@ object CashSlipPdfExporter {
                     if (record.bankAmount.signum() > 0) add("Bank ${CurrencyFormatter.formatWhole(record.bankAmount, currency, useIndianGrouping)}")
                 }.joinToString("  •  ")
                 canvas.drawText(
-                    "Digital: $digitalSummary  |  Shift Total: ${CurrencyFormatter.formatWhole(record.shiftGrandTotal, currency, useIndianGrouping)}",
-                    MARGIN_X + 16f,
-                    y + 84f,
+                    "Digital: $digitalSummary  •  Shift Total: ${CurrencyFormatter.formatWhole(record.shiftGrandTotal, currency, useIndianGrouping)}",
+                    MARGIN_X + 18f,
+                    y + boxHeight - 14f,
                     paints.boldBody,
                 )
             }
 
-            drawFooter(canvas, paints, "Generated $generatedLabel", 1, 1)
+            drawFooter(canvas, paints, "Caisse  •  Generated $generatedLabel", 1, 1)
             document.finishPage(page)
             activePage = null
             document.writeTo(outputStream)
@@ -352,13 +412,13 @@ object CashSlipPdfExporter {
         var activePage: PdfDocument.Page? = null
         val totalPages = pages.size.coerceAtLeast(1)
         val headerTitle = if (shopName.isNotBlank()) {
-            "${shopName.trim().take(36)} — Cash Register"
+            "${shopName.trim().take(28)} — Cash Register"
         } else {
             "Caisse — Cash Register History"
         }
         val headerSubtitle = buildString {
             if (periodLabel.isNotBlank()) append("Period: $periodLabel  •  ")
-            append("Generated $generatedLabel  •  $totalRecords Slips")
+            append("Generated $generatedLabel")
         }
         try {
             pages.forEachIndexed { pageIndex, pageRecords ->
@@ -367,44 +427,50 @@ object CashSlipPdfExporter {
                 activePage = page
                 val canvas = page.canvas
 
+                // Clean white page background
+                canvas.drawColor(Color.WHITE)
+
                 drawHeader(
                     canvas = canvas,
                     paints = paints,
                     title = headerTitle,
                     subtitle = headerSubtitle,
                     meta = summaryLine,
+                    pillText = "$totalRecords SLIPS",
                 )
 
-                var y = MARGIN_X + HEADER_HEIGHT + 16f
-                canvas.drawRect(MARGIN_X, y, MARGIN_X + CONTENT_WIDTH, y + 26f, paints.tableHeaderBg)
-                canvas.drawText("DATE", MARGIN_X + 8f, y + 17f, paints.tableHeader)
-                canvas.drawText("TYPE / SHIFT", MARGIN_X + 115f, y + 17f, paints.tableHeader)
-                canvas.drawText("PARTY / NOTE", MARGIN_X + 235f, y + 17f, paints.tableHeader)
-                canvas.drawText("TOTAL", MARGIN_X + CONTENT_WIDTH - 10f, y + 17f, paints.tableHeaderRight)
-                y += 26f
+                var y = MARGIN_X + HEADER_HEIGHT + 18f
+                val thRect = RectF(MARGIN_X, y, MARGIN_X + CONTENT_WIDTH, y + TABLE_HEADER_HEIGHT)
+                canvas.drawRoundRect(thRect, 8f, 8f, paints.tableHeaderBg)
+                canvas.drawRoundRect(thRect, 8f, 8f, paints.thinInkStroke)
+                canvas.drawText("DATE", MARGIN_X + 10f, y + 18f, paints.tableHeader)
+                canvas.drawText("TYPE / SHIFT", MARGIN_X + 115f, y + 18f, paints.tableHeader)
+                canvas.drawText("PARTY / NOTE", MARGIN_X + 235f, y + 18f, paints.tableHeader)
+                canvas.drawText("TOTAL", MARGIN_X + CONTENT_WIDTH - 12f, y + 18f, paints.tableHeaderRight)
+                y += TABLE_HEADER_HEIGHT + 4f
 
                 if (pageRecords.isEmpty()) {
-                    canvas.drawText("No saved cash slips in this period.", MARGIN_X + 10f, y + 22f, paints.mutedBody)
+                    canvas.drawText("No saved cash slips in this period.", MARGIN_X + 12f, y + 24f, paints.mutedBody)
                 } else {
                     pageRecords.forEachIndexed { idx, rec ->
-                        val rowH = 26f
+                        val rowH = 27f
                         if (y + rowH > MAX_CONTENT_Y) return@forEachIndexed
                         if (idx % 2 == 1) {
                             canvas.drawRect(MARGIN_X, y, MARGIN_X + CONTENT_WIDTH, y + rowH, paints.zebraFill)
                         }
-                        canvas.drawText(DateFormatter.formatDate(rec.timestamp), MARGIN_X + 8f, y + 16f, paints.mutedBody)
+                        canvas.drawText(DateFormatter.formatDate(rec.timestamp), MARGIN_X + 10f, y + 17f, paints.mutedBody)
                         val typeShift = if (rec.shiftTag.isNotBlank()) {
                             "${rec.flowType.label} (${rec.shiftTag.take(12)})"
                         } else {
                             rec.flowType.label
                         }
-                        canvas.drawText(typeShift, MARGIN_X + 115f, y + 16f, paints.body)
+                        canvas.drawText(typeShift, MARGIN_X + 115f, y + 17f, paints.body)
                         val desc = rec.partyName.ifBlank { rec.remark.ifBlank { "${rec.totalPieces} pcs" } }.take(28)
-                        canvas.drawText(desc, MARGIN_X + 235f, y + 16f, paints.body)
+                        canvas.drawText(desc, MARGIN_X + 235f, y + 17f, paints.body)
                         canvas.drawText(
                             CurrencyFormatter.formatWhole(rec.grandTotal, currency),
-                            MARGIN_X + CONTENT_WIDTH - 10f,
-                            y + 16f,
+                            MARGIN_X + CONTENT_WIDTH - 12f,
+                            y + 17f,
                             paints.amountRight,
                         )
                         y += rowH
@@ -413,9 +479,9 @@ object CashSlipPdfExporter {
                 }
 
                 val footerLabel = if (shopName.isNotBlank()) {
-                    "${shopName.trim().take(28)} • Caisse Audit Report"
+                    "${shopName.trim().take(28)}  •  Caisse Audit Report"
                 } else {
-                    "Caisse • Cash Register Report"
+                    "Caisse  •  Cash Register Report"
                 }
                 drawFooter(canvas, paints, footerLabel, pageIndex + 1, totalPages)
                 document.finishPage(page)
@@ -442,70 +508,74 @@ object CashSlipPdfExporter {
         val currency = Currencies.INR
         val sb = StringBuilder(2048)
         val headerTitle = if (shopName.isNotBlank()) {
-            "${shopName.trim().take(36)} - Cash Slip"
+            "${shopName.trim().take(34)} - Cash Slip"
         } else {
             "Caisse - Cash Count Slip"
         }
-        appendFallbackRect(sb, MARGIN_X, MARGIN_X, CONTENT_WIDTH, HEADER_HEIGHT, 0f, 0.427f, 0.239f)
-        appendFallbackText(sb, headerTitle, MARGIN_X + 18f, MARGIN_X + 30f, "F2", 18f, 1f, 1f, 1f)
-        appendFallbackText(sb, "${record.flowType.label} | $recordDateLabel", MARGIN_X + 18f, MARGIN_X + 50f, "F1", 10.5f, 0.86f, 0.97f, 0.91f)
+        // Signature Lime Header (#CAED6F) with #141414 ink border
+        appendFallbackRect(sb, MARGIN_X, MARGIN_X, CONTENT_WIDTH, HEADER_HEIGHT, 0.792f, 0.929f, 0.435f, strokeInk = true)
+        appendFallbackText(sb, headerTitle, MARGIN_X + 18f, MARGIN_X + 30f, "F2", 18f, 0.078f, 0.078f, 0.078f)
+        appendFallbackText(sb, "${record.flowType.label} | $recordDateLabel", MARGIN_X + 18f, MARGIN_X + 52f, "F1", 10.5f, 0.243f, 0.314f, 0.016f)
         val meta = buildString {
             if (record.shiftTag.isNotBlank()) append("Shift: ${record.shiftTag} | ")
-            if (record.drawerName.isNotBlank() && record.drawerName != "Main Register") {
+            if (record.drawerName.isNotBlank() && record.drawerName != CashCountRecord.DEFAULT_DRAWER_NAME) {
                 append("Drawer: ${record.drawerName} | ")
             }
             append("Pieces: ${CurrencyFormatter.formatDigits(record.totalPieces, useIndianGrouping)}")
         }
-        appendFallbackText(sb, meta, MARGIN_X + 18f, MARGIN_X + 67f, "F2", 9.5f, 0.70f, 0.96f, 0.77f)
+        appendFallbackText(sb, meta, MARGIN_X + 18f, MARGIN_X + 70f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
 
         var y = MARGIN_X + HEADER_HEIGHT + 22f
         if (record.partyName.isNotBlank()) {
-            appendFallbackText(sb, "Party: ${record.partyName}", MARGIN_X, y, "F2", 10.5f, 0.08f, 0.11f, 0.09f)
+            appendFallbackText(sb, "Party: ${record.partyName}", MARGIN_X, y, "F2", 10.5f, 0.078f, 0.078f, 0.078f)
             y += 16f
         }
         if (record.remark.isNotBlank()) {
-            appendFallbackText(sb, "Note: ${record.remark}", MARGIN_X, y, "F1", 10f, 0.24f, 0.29f, 0.25f)
+            appendFallbackText(sb, "Note: ${record.remark}", MARGIN_X, y, "F1", 10f, 0.349f, 0.349f, 0.349f)
             y += 16f
         }
         y += 6f
-        appendFallbackRect(sb, MARGIN_X, y, CONTENT_WIDTH, 24f, 0.906f, 0.941f, 0.902f)
-        appendFallbackText(sb, "DENOMINATION", MARGIN_X + 10f, y + 16f, "F2", 9.5f, 0.08f, 0.11f, 0.09f)
-        appendFallbackText(sb, "TYPE", MARGIN_X + 145f, y + 16f, "F2", 9.5f, 0.08f, 0.11f, 0.09f)
-        appendFallbackText(sb, "QTY", MARGIN_X + 270f, y + 16f, "F2", 9.5f, 0.08f, 0.11f, 0.09f)
-        appendFallbackText(sb, "SUBTOTAL", MARGIN_X + 410f, y + 16f, "F2", 9.5f, 0.08f, 0.11f, 0.09f)
-        y += 24f
+        // Warm sand table header (#F2EDDE) with ink border
+        appendFallbackRect(sb, MARGIN_X, y, CONTENT_WIDTH, 26f, 0.949f, 0.929f, 0.871f, strokeInk = true)
+        appendFallbackText(sb, "DENOMINATION", MARGIN_X + 10f, y + 17f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
+        appendFallbackText(sb, "TYPE", MARGIN_X + 145f, y + 17f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
+        appendFallbackText(sb, "QTY", MARGIN_X + 270f, y + 17f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
+        appendFallbackText(sb, "SUBTOTAL", MARGIN_X + 410f, y + 17f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
+        y += 28f
 
         lines.forEachIndexed { idx, line ->
             if (idx % 2 == 1) {
-                appendFallbackRect(sb, MARGIN_X, y, CONTENT_WIDTH, 22f, 0.953f, 0.988f, 0.945f)
+                // Warm cream zebra fill (#FFFBEE)
+                appendFallbackRect(sb, MARGIN_X, y, CONTENT_WIDTH, 24f, 1.000f, 0.984f, 0.933f)
             }
-            appendFallbackText(sb, line.denomLabel, MARGIN_X + 10f, y + 15f, "F2", 10f, 0.08f, 0.11f, 0.09f)
-            appendFallbackText(sb, line.kindLabel, MARGIN_X + 145f, y + 15f, "F1", 9.5f, 0.24f, 0.29f, 0.25f)
-            appendFallbackText(sb, "x ${line.qtyLabel}", MARGIN_X + 270f, y + 15f, "F1", 10f, 0.08f, 0.11f, 0.09f)
-            appendFallbackText(sb, line.subtotalLabel, MARGIN_X + 410f, y + 15f, "F2", 10.5f, 0f, 0.427f, 0.239f)
-            y += 22f
+            appendFallbackText(sb, line.denomLabel, MARGIN_X + 10f, y + 16f, "F2", 10f, 0.078f, 0.078f, 0.078f)
+            appendFallbackText(sb, line.kindLabel, MARGIN_X + 145f, y + 16f, "F1", 9.5f, 0.349f, 0.349f, 0.349f)
+            appendFallbackText(sb, "x ${line.qtyLabel}", MARGIN_X + 270f, y + 16f, "F2", 10f, 0.078f, 0.078f, 0.078f)
+            appendFallbackText(sb, line.subtotalLabel, MARGIN_X + 410f, y + 16f, "F2", 10.5f, 0.078f, 0.078f, 0.078f)
+            y += 24f
         }
 
         y += 18f
-        val boxHeight = if (record.hasDigitalSettlement) 76f else 56f
-        appendFallbackRect(sb, MARGIN_X, y, CONTENT_WIDTH, boxHeight, 0.906f, 0.941f, 0.902f)
-        appendFallbackText(sb, "GRAND TOTAL: ${CurrencyFormatter.formatWhole(record.grandTotal, currency, useIndianGrouping)}", MARGIN_X + 14f, y + 24f, "F2", 13f, 0f, 0.427f, 0.239f)
-        appendFallbackText(sb, words.take(92), MARGIN_X + 14f, y + 42f, "F1", 9.5f, 0.24f, 0.29f, 0.25f)
+        val boxHeight = if (record.hasDigitalSettlement) 82f else 62f
+        // Signature Lime Summary Card (#CAED6F) with ink border
+        appendFallbackRect(sb, MARGIN_X, y, CONTENT_WIDTH, boxHeight, 0.792f, 0.929f, 0.435f, strokeInk = true)
+        appendFallbackText(sb, "GRAND TOTAL: ${CurrencyFormatter.formatWhole(record.grandTotal, currency, useIndianGrouping)}", MARGIN_X + 16f, y + 26f, "F2", 13.5f, 0.078f, 0.078f, 0.078f)
+        appendFallbackText(sb, words.take(92), MARGIN_X + 16f, y + 46f, "F1", 9.5f, 0.243f, 0.314f, 0.016f)
         if (record.hasDigitalSettlement) {
             appendFallbackText(
                 sb,
                 "Digital: ${CurrencyFormatter.formatWhole(record.digitalTotal, currency, useIndianGrouping)} | Shift Total: ${CurrencyFormatter.formatWhole(record.shiftGrandTotal, currency, useIndianGrouping)}",
-                MARGIN_X + 14f,
-                y + 62f,
+                MARGIN_X + 16f,
+                y + 66f,
                 "F2",
                 9.5f,
-                0.08f,
-                0.11f,
-                0.09f,
+                0.078f,
+                0.078f,
+                0.078f,
             )
         }
-        appendFallbackText(sb, "Generated $generatedLabel", MARGIN_X, FOOTER_Y, "F1", 8.5f, 0.42f, 0.48f, 0.43f)
-        appendFallbackText(sb, "Page 1 / 1", MARGIN_X + CONTENT_WIDTH - 56f, FOOTER_Y, "F1", 8.5f, 0.42f, 0.48f, 0.43f)
+        appendFallbackText(sb, "Caisse | Generated $generatedLabel", MARGIN_X, FOOTER_Y, "F1", 8.5f, 0.349f, 0.349f, 0.349f)
+        appendFallbackText(sb, "Page 1 / 1", MARGIN_X + CONTENT_WIDTH - 56f, FOOTER_Y, "F1", 8.5f, 0.349f, 0.349f, 0.349f)
 
         writePdf14Pages(listOf(sb.toString()), outputStream)
     }
@@ -522,7 +592,7 @@ object CashSlipPdfExporter {
         val currency = Currencies.INR
         val totalPages = pages.size.coerceAtLeast(1)
         val headerTitle = if (shopName.isNotBlank()) {
-            "${shopName.trim().take(36)} - Cash Register"
+            "${shopName.trim().take(34)} - Cash Register"
         } else {
             "Caisse - Cash Register History"
         }
@@ -532,38 +602,39 @@ object CashSlipPdfExporter {
         }
         val streams = pages.mapIndexed { pageIdx, pageRecords ->
             val sb = StringBuilder(2048)
-            appendFallbackRect(sb, MARGIN_X, MARGIN_X, CONTENT_WIDTH, HEADER_HEIGHT, 0f, 0.427f, 0.239f)
-            appendFallbackText(sb, headerTitle, MARGIN_X + 18f, MARGIN_X + 30f, "F2", 18f, 1f, 1f, 1f)
-            appendFallbackText(sb, subtitle.take(92), MARGIN_X + 18f, MARGIN_X + 50f, "F1", 10.5f, 0.86f, 0.97f, 0.91f)
-            appendFallbackText(sb, summaryLine.take(95), MARGIN_X + 18f, MARGIN_X + 67f, "F2", 9f, 0.70f, 0.96f, 0.77f)
+            // Signature Lime Header (#CAED6F) with ink border
+            appendFallbackRect(sb, MARGIN_X, MARGIN_X, CONTENT_WIDTH, HEADER_HEIGHT, 0.792f, 0.929f, 0.435f, strokeInk = true)
+            appendFallbackText(sb, headerTitle, MARGIN_X + 18f, MARGIN_X + 30f, "F2", 18f, 0.078f, 0.078f, 0.078f)
+            appendFallbackText(sb, subtitle.take(92), MARGIN_X + 18f, MARGIN_X + 52f, "F1", 10.5f, 0.243f, 0.314f, 0.016f)
+            appendFallbackText(sb, summaryLine.take(95), MARGIN_X + 18f, MARGIN_X + 70f, "F2", 9f, 0.078f, 0.078f, 0.078f)
 
-            var y = MARGIN_X + HEADER_HEIGHT + 16f
-            appendFallbackRect(sb, MARGIN_X, y, CONTENT_WIDTH, 24f, 0.906f, 0.941f, 0.902f)
-            appendFallbackText(sb, "DATE", MARGIN_X + 8f, y + 16f, "F2", 9.5f, 0.08f, 0.11f, 0.09f)
-            appendFallbackText(sb, "TYPE / SHIFT", MARGIN_X + 115f, y + 16f, "F2", 9.5f, 0.08f, 0.11f, 0.09f)
-            appendFallbackText(sb, "PARTY / NOTE", MARGIN_X + 235f, y + 16f, "F2", 9.5f, 0.08f, 0.11f, 0.09f)
-            appendFallbackText(sb, "TOTAL", MARGIN_X + 410f, y + 16f, "F2", 9.5f, 0.08f, 0.11f, 0.09f)
-            y += 24f
+            var y = MARGIN_X + HEADER_HEIGHT + 18f
+            appendFallbackRect(sb, MARGIN_X, y, CONTENT_WIDTH, 26f, 0.949f, 0.929f, 0.871f, strokeInk = true)
+            appendFallbackText(sb, "DATE", MARGIN_X + 8f, y + 17f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
+            appendFallbackText(sb, "TYPE / SHIFT", MARGIN_X + 115f, y + 17f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
+            appendFallbackText(sb, "PARTY / NOTE", MARGIN_X + 235f, y + 17f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
+            appendFallbackText(sb, "TOTAL", MARGIN_X + 410f, y + 17f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
+            y += 28f
 
             if (pageRecords.isEmpty()) {
-                appendFallbackText(sb, "No saved cash slips in this period.", MARGIN_X + 10f, y + 20f, "F1", 9.5f, 0.24f, 0.29f, 0.25f)
+                appendFallbackText(sb, "No saved cash slips in this period.", MARGIN_X + 10f, y + 20f, "F1", 9.5f, 0.349f, 0.349f, 0.349f)
             } else {
                 pageRecords.forEachIndexed { idx, rec ->
                     if (idx % 2 == 1) {
-                        appendFallbackRect(sb, MARGIN_X, y, CONTENT_WIDTH, 24f, 0.953f, 0.988f, 0.945f)
+                        appendFallbackRect(sb, MARGIN_X, y, CONTENT_WIDTH, 25f, 1.000f, 0.984f, 0.933f)
                     }
-                    appendFallbackText(sb, DateFormatter.formatDate(rec.timestamp), MARGIN_X + 8f, y + 16f, "F1", 9.5f, 0.24f, 0.29f, 0.25f)
+                    appendFallbackText(sb, DateFormatter.formatDate(rec.timestamp), MARGIN_X + 8f, y + 16f, "F1", 9.5f, 0.349f, 0.349f, 0.349f)
                     val typeShift = if (rec.shiftTag.isNotBlank()) "${rec.flowType.label} (${rec.shiftTag.take(10)})" else rec.flowType.label
-                    appendFallbackText(sb, typeShift, MARGIN_X + 115f, y + 16f, "F1", 9.5f, 0.08f, 0.11f, 0.09f)
+                    appendFallbackText(sb, typeShift, MARGIN_X + 115f, y + 16f, "F1", 9.5f, 0.078f, 0.078f, 0.078f)
                     val desc = rec.partyName.ifBlank { rec.remark.ifBlank { "${rec.totalPieces} pcs" } }.take(26)
-                    appendFallbackText(sb, desc, MARGIN_X + 235f, y + 16f, "F1", 9.5f, 0.08f, 0.11f, 0.09f)
-                    appendFallbackText(sb, CurrencyFormatter.formatWhole(rec.grandTotal, currency), MARGIN_X + 410f, y + 16f, "F2", 10.5f, 0f, 0.427f, 0.239f)
-                    y += 24f
+                    appendFallbackText(sb, desc, MARGIN_X + 235f, y + 16f, "F1", 9.5f, 0.078f, 0.078f, 0.078f)
+                    appendFallbackText(sb, CurrencyFormatter.formatWhole(rec.grandTotal, currency), MARGIN_X + 410f, y + 16f, "F2", 10.5f, 0.078f, 0.078f, 0.078f)
+                    y += 25f
                 }
             }
 
-            appendFallbackText(sb, "Caisse - Cash Register Report", MARGIN_X, FOOTER_Y, "F1", 8.5f, 0.42f, 0.48f, 0.43f)
-            appendFallbackText(sb, "Page ${pageIdx + 1} / $totalPages", MARGIN_X + CONTENT_WIDTH - 58f, FOOTER_Y, "F1", 8.5f, 0.42f, 0.48f, 0.43f)
+            appendFallbackText(sb, "Caisse - Cash Register Report", MARGIN_X, FOOTER_Y, "F1", 8.5f, 0.349f, 0.349f, 0.349f)
+            appendFallbackText(sb, "Page ${pageIdx + 1} / $totalPages", MARGIN_X + CONTENT_WIDTH - 58f, FOOTER_Y, "F1", 8.5f, 0.349f, 0.349f, 0.349f)
             sb.toString()
         }
         writePdf14Pages(streams, outputStream)
@@ -613,13 +684,75 @@ object CashSlipPdfExporter {
         outputStream.flush()
     }
 
-    private fun appendFallbackRect(sb: StringBuilder, x: Float, topY: Float, w: Float, h: Float, r: Float, g: Float, b: Float) {
-        sb.append(String.format(Locale.US, "%.3f %.3f %.3f rg %.1f %.1f %.1f %.1f re f\n", r, g, b, x, PAGE_HEIGHT - topY - h, w, h))
+    private fun appendFallbackRect(
+        sb: StringBuilder,
+        x: Float,
+        topY: Float,
+        w: Float,
+        h: Float,
+        r: Float,
+        g: Float,
+        b: Float,
+        strokeInk: Boolean = false,
+    ) {
+        val pdfBottomY = PAGE_HEIGHT - topY - h
+        if (strokeInk) {
+            sb.append(
+                String.format(
+                    Locale.US,
+                    "%.3f %.3f %.3f rg 0.078 0.078 0.078 RG 1.0 w %.1f %.1f %.1f %.1f re B\n",
+                    r,
+                    g,
+                    b,
+                    x,
+                    pdfBottomY,
+                    w,
+                    h,
+                ),
+            )
+        } else {
+            sb.append(
+                String.format(
+                    Locale.US,
+                    "%.3f %.3f %.3f rg %.1f %.1f %.1f %.1f re f\n",
+                    r,
+                    g,
+                    b,
+                    x,
+                    pdfBottomY,
+                    w,
+                    h,
+                ),
+            )
+        }
     }
 
-    private fun appendFallbackText(sb: StringBuilder, raw: String, x: Float, baselineTopY: Float, font: String, size: Float, r: Float, g: Float, b: Float) {
+    private fun appendFallbackText(
+        sb: StringBuilder,
+        raw: String,
+        x: Float,
+        baselineTopY: Float,
+        font: String,
+        size: Float,
+        r: Float,
+        g: Float,
+        b: Float,
+    ) {
         val safe = escapePdfAscii(raw)
-        sb.append(String.format(Locale.US, "BT /%s %.1f Tf %.3f %.3f %.3f rg %.1f %.1f Td (%s) Tj ET\n", font, size, r, g, b, x, PAGE_HEIGHT - baselineTopY, safe))
+        sb.append(
+            String.format(
+                Locale.US,
+                "BT /%s %.1f Tf %.3f %.3f %.3f rg %.1f %.1f Td (%s) Tj ET\n",
+                font,
+                size,
+                r,
+                g,
+                b,
+                x,
+                PAGE_HEIGHT - baselineTopY,
+                safe,
+            ),
+        )
     }
 
     private fun escapePdfAscii(raw: String): String {
@@ -649,12 +782,27 @@ object CashSlipPdfExporter {
         title: String,
         subtitle: String,
         meta: String,
+        pillText: String,
     ) {
         val rect = RectF(MARGIN_X, MARGIN_X, MARGIN_X + CONTENT_WIDTH, MARGIN_X + HEADER_HEIGHT)
         canvas.drawRoundRect(rect, 14f, 14f, paints.headerBg)
-        canvas.drawText(title, MARGIN_X + 18f, MARGIN_X + 30f, paints.headerTitle)
-        canvas.drawText(subtitle, MARGIN_X + 18f, MARGIN_X + 50f, paints.headerSubtitle)
-        canvas.drawText(meta, MARGIN_X + 18f, MARGIN_X + 67f, paints.headerMeta)
+        canvas.drawRoundRect(rect, 14f, 14f, paints.inkStroke)
+
+        canvas.drawText(title, MARGIN_X + 18f, MARGIN_X + 32f, paints.headerTitle)
+        canvas.drawText(subtitle, MARGIN_X + 18f, MARGIN_X + 52f, paints.headerSubtitle)
+        canvas.drawText(meta, MARGIN_X + 18f, MARGIN_X + 71f, paints.headerMeta)
+
+        // Signature dark ink pill on top-right
+        val pillW = (paints.pillText.measureText(pillText) + 22f).coerceAtLeast(66f)
+        val pillH = 22f
+        val pillRect = RectF(
+            MARGIN_X + CONTENT_WIDTH - 16f - pillW,
+            MARGIN_X + 16f,
+            MARGIN_X + CONTENT_WIDTH - 16f,
+            MARGIN_X + 16f + pillH,
+        )
+        canvas.drawRoundRect(pillRect, 11f, 11f, paints.pillBg)
+        canvas.drawText(pillText, pillRect.centerX(), pillRect.centerY() + 3.2f, paints.pillText)
     }
 
     private fun drawFooter(
@@ -669,77 +817,127 @@ object CashSlipPdfExporter {
         canvas.drawText("Page $pageNumber / $totalPages", MARGIN_X + CONTENT_WIDTH, FOOTER_Y, paints.footerRight)
     }
 
+    private fun denominationPill(spec: DenominationSpec): PillPalette {
+        if (spec.isCoin) {
+            return when (spec.value) {
+                20L -> PillPalette(Color.rgb(255, 240, 212), Color.rgb(133, 80, 0), Color.rgb(133, 80, 0))
+                10L -> PillPalette(Color.rgb(252, 231, 217), Color.rgb(168, 91, 50), Color.rgb(168, 91, 50))
+                5L -> PillPalette(Color.rgb(255, 245, 206), Color.rgb(138, 109, 0), Color.rgb(138, 109, 0))
+                2L -> PillPalette(Color.rgb(220, 238, 251), Color.rgb(37, 111, 158), Color.rgb(37, 111, 158))
+                else -> PillPalette(Color.rgb(253, 227, 238), Color.rgb(169, 58, 107), Color.rgb(169, 58, 107))
+            }
+        }
+        return when (spec.value) {
+            500L -> PillPalette(Color.rgb(215, 245, 234), Color.rgb(6, 122, 91), Color.rgb(6, 122, 91))
+            200L -> PillPalette(Color.rgb(255, 234, 214), Color.rgb(180, 74, 0), Color.rgb(180, 74, 0))
+            100L -> PillPalette(Color.rgb(230, 224, 255), Color.rgb(75, 46, 214), Color.rgb(75, 46, 214))
+            50L -> PillPalette(Color.rgb(217, 243, 248), Color.rgb(8, 103, 121), Color.rgb(8, 103, 121))
+            20L -> PillPalette(Color.rgb(237, 244, 207), Color.rgb(72, 102, 0), Color.rgb(72, 102, 0))
+            else -> PillPalette(Color.rgb(255, 226, 224), Color.rgb(180, 35, 24), Color.rgb(180, 35, 24))
+        }
+    }
+
     private class SlipPaints {
         val headerBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(0, 109, 61)
+            color = Color.rgb(202, 237, 111) // Signature Lime (#CAED6F)
             style = Paint.Style.FILL
         }
+        val inkStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(20, 20, 20)    // Crisp Ink (#141414)
+            style = Paint.Style.STROKE
+            strokeWidth = 1.4f
+        }
+        val thinInkStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(20, 20, 20)
+            style = Paint.Style.STROKE
+            strokeWidth = 0.9f
+        }
+        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(20, 20, 20)
+            style = Paint.Style.FILL
+        }
+        val pillText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(255, 251, 238) // Warm Cream (#FFFBEE)
+            textSize = 8.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
         val headerTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
+            color = Color.rgb(20, 20, 20)
             textSize = 18f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
         val headerSubtitle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(220, 248, 232)
+            color = Color.rgb(62, 80, 4)     // Dark Olive (#3E5004)
             textSize = 10.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         }
         val headerMeta = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(178, 244, 196)
+            color = Color.rgb(20, 20, 20)
             textSize = 9.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
         val tableHeaderBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(231, 240, 230)
+            color = Color.rgb(242, 237, 222) // Warm Sand (#F2EDDE)
             style = Paint.Style.FILL
         }
         val summaryBoxBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(234, 247, 237)
+            color = Color.rgb(202, 237, 111) // Signature Lime (#CAED6F)
             style = Paint.Style.FILL
         }
+        val summaryLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(62, 80, 4)
+            textSize = 9.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        }
+        val summaryWords = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(62, 80, 4)
+            textSize = 9.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+        }
         val tableHeader = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(21, 29, 23)
+            color = Color.rgb(20, 20, 20)
             textSize = 9.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
         val tableHeaderRight = Paint(tableHeader).apply { textAlign = Paint.Align.RIGHT }
         val zebraFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(243, 252, 241)
+            color = Color.rgb(255, 251, 238) // Warm Cream (#FFFBEE)
             style = Paint.Style.FILL
         }
         val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(198, 214, 199)
+            color = Color.rgb(230, 224, 206) // Soft Sand Divider (#E6E0CE)
             strokeWidth = 0.75f
         }
         val body = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(21, 29, 23)
+            color = Color.rgb(20, 20, 20)
             textSize = 10f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         }
         val boldBody = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(21, 29, 23)
+            color = Color.rgb(20, 20, 20)
             textSize = 10.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
         val mutedBody = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(60, 74, 63)
+            color = Color.rgb(89, 89, 89)    // Muted Ink (#595959)
             textSize = 9.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         }
         val amountRight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(0, 109, 61)
+            color = Color.rgb(20, 20, 20)
             textSize = 10.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textAlign = Paint.Align.RIGHT
         }
         val grandTotalRight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(0, 109, 61)
-            textSize = 16f
+            color = Color.rgb(20, 20, 20)
+            textSize = 17f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textAlign = Paint.Align.RIGHT
         }
         val footer = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(108, 123, 110)
+            color = Color.rgb(89, 89, 89)
             textSize = 8.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         }

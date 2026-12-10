@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -319,20 +320,14 @@ private fun HistoryTopHeader(
             )
         }
 
-        // Ledger | Analytics buttery sliding pill switcher
+        // Ledger | Analytics sliding pill switcher matching Settings segmented controls
         val motion = ExpressiveTheme.motion
-        val density = LocalDensity.current
         val tabBounds = remember { mutableStateMapOf<HistoryViewMode, Pair<Float, Float>>() }
-        val activeBounds = tabBounds[viewMode]
-        val animatedPillX by animateFloatAsState(
-            targetValue = activeBounds?.first ?: 0f,
+        val selectedIndex = if (viewMode == HistoryViewMode.ANALYTICS) 1f else 0f
+        val animatedProgressState = animateFloatAsState(
+            targetValue = selectedIndex,
             animationSpec = motion.slidingPillSpec(),
-            label = "history_mode_pill_x",
-        )
-        val animatedPillW by animateFloatAsState(
-            targetValue = activeBounds?.second ?: 0f,
-            animationSpec = motion.slidingPillSpec(),
-            label = "history_mode_pill_w",
+            label = "history_mode_pill_progress",
         )
         val pillShape = RoundedCornerShape(9.dp)
 
@@ -346,15 +341,36 @@ private fun HistoryTopHeader(
                     .padding(3.dp)
                     .height(IntrinsicSize.Min),
             ) {
-                if (animatedPillW > 0f) {
+                val ledgerBounds = tabBounds[HistoryViewMode.LEDGER]
+                val analyticsBounds = tabBounds[HistoryViewMode.ANALYTICS]
+                val fallbackBounds = tabBounds[viewMode]
+                if (fallbackBounds != null || (ledgerBounds != null && analyticsBounds != null)) {
                     Surface(
                         shape = pillShape,
                         color = palette.calc.limeFill,
                         border = BorderStroke(1.dp, palette.calc.limeBorder),
                         modifier = Modifier
-                            .offset { IntOffset(animatedPillX.roundToInt(), 0) }
-                            .width(with(density) { animatedPillW.toDp() })
-                            .fillMaxHeight(),
+                            .fillMaxHeight()
+                            .layout { measurable, constraints ->
+                                val progress = animatedProgressState.value
+                                val xPx: Float
+                                val wPx: Float
+                                if (ledgerBounds != null && analyticsBounds != null) {
+                                    xPx = ledgerBounds.first + (analyticsBounds.first - ledgerBounds.first) * progress
+                                    wPx = ledgerBounds.second + (analyticsBounds.second - ledgerBounds.second) * progress
+                                } else {
+                                    val b = fallbackBounds ?: (0f to 0f)
+                                    xPx = b.first
+                                    wPx = b.second
+                                }
+                                val targetW = wPx.roundToInt().coerceAtLeast(0)
+                                val placeable = measurable.measure(
+                                    constraints.copy(minWidth = targetW, maxWidth = targetW),
+                                )
+                                layout(placeable.width, placeable.height) {
+                                    placeable.placeRelative(xPx.roundToInt(), 0)
+                                }
+                            },
                     ) {}
                 }
 

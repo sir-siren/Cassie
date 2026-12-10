@@ -6,12 +6,14 @@ All notable changes to **Caisse** are documented in this file.
 
 ### New Features
 
+- **Blurred Share Drawer with Image, PDF & CSV Export**: Streamlined the Counter register footer to two bold actions—a green **Copy** button and a violet **Share** button—opening a 2/3-height blurred share drawer with a close button and one-tap **Export as Image**, **Export as PDF**, and **Export as CSV File**.
 - **Dedicated Analytics Controls in History**: Moved the date-range chips (`Today`, `7 Days`, `30 Days`, `Month`, `All Time`) and the `7 Days` / `30 Days` cash-flow bar charts exclusively into the **Analytics** tab, keeping the **Ledger** view clean and focused on today's summary and saved slips.
 
 ### Visual Upgrades
 
+- **New White-Theme Image & PDF Exports**: Redesigned exported cash slip images and printable A4 PDFs with crisp ink borders, signature lime headers & total cards, pastel denomination pills, and refined spacing—always exporting in the clean white theme across both Light and Dark app modes.
 - **Uniform Side Margins & Rhythm Across Every Tab**: Aligned **Calculator**, **History**, and **Settings** side margins (`8dp` on phones, `10dp` on top headers and dual-pane screens) and `16dp` primary card radii to match the **Counter** screen seamlessly.
-- **Crisp Counter First-Screen Proportions**: Tuned the Live Register card height, card spacing, and denomination row height so the top header, live register, and banknote counter all sit cleanly above the fold on launch.
+- **Crisp Counter Proportions & Smooth Sliding Controls**: Tuned the Live Register card height and counter sub-card spacing for comfortable scanning, and upgraded the **Ledger / Analytics** toggle in History to a smooth sliding pill switcher matching Settings.
 - **Harmonized Calculator Keypad**: Refined keypad typography weights (`AC` aligned with digits & operators), `8dp` grid spacing, and tactile `8dp → 12dp` press corner morphing.
 
 ### Performance & Memory Safety
@@ -20,6 +22,7 @@ All notable changes to **Caisse** are documented in this file.
 
 ### Fixes & Removals
 
+- Fixed Calculator display layout jumping and spacing shifts when pressing `=` to evaluate an expression.
 - Fixed off-center vertical and horizontal text alignment inside the History period chips (`Today`, `7 Days`, `30 Days`, `Month`, `All Time`), `N SLIPS` / `Audit PDF` pills, Settings version & backup badges, and Counter pieces/party pills.
 - Fixed the GitHub Actions release workflow YAML indentation error in `.github/workflows/release.yml`.
 

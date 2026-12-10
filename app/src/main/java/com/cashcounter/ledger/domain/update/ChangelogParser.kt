@@ -33,15 +33,15 @@ object ChangelogParser {
     // BEGIN_BUNDLED_CHANGELOG
     const val BUNDLED_V3_CHANGELOG: String = """
 ### New Features
+- Blurred Share Drawer with Image, PDF & CSV Export: the Counter register card now features clean green Copy and violet Share buttons—tap Share to open a 2/3-screen blurred drawer with Export as Image, Export as PDF, and Export as CSV File.
 - Dedicated Analytics Controls in History: date-range chips (Today, 7 Days, 30 Days, Month, All Time) and 7-Day / 30-Day cash-flow bar charts now live cleanly inside Analytics, keeping Ledger focused on your saved slips.
 - Counter Power Suite: 20-step Undo & Redo history, themed Confirm-Before-Clear safety dialog, Keep Screen Awake, and Frequent Party quick chips with Auto-Detect Shift.
-- Business Calculator Upgrades: dynamic default GST rate (5%, 12%, 18%, 28%), one-tap Reverse GST, -10% Discount, Margin & Markup helper sheet, and PDF tape export.
-- Settings Upgrades & In-App Changelog: Compact vs Comfortable density, Shop Name header on PDFs & receipts, Weekly/Monthly Auto-Backup Reminders, and structured What's New viewer.
+- Business Calculator & Settings Upgrades: dynamic default GST rate (5%, 12%, 18%, 28%), one-tap Reverse GST, -10% Discount, Margin & Markup sheet, Compact/Comfortable density, Shop Name receipt headers, and Weekly/Monthly Auto-Backup Reminders.
 
 ### Visual Upgrades
-- Uniform Margins & Alignment Across All Tabs: Calculator, History, and Settings now share the exact side margins, top header rhythm, and crisp 16dp card styling of Counter.
+- New White-Theme Image & PDF Exports: redesigned exported PNG cash slips and printable A4 PDFs with crisp ink borders, signature lime headers, pastel denomination pills, and clean spacing—always exported in white theme across both Light and Dark app modes.
+- Uniform Margins & Sliding Controls: Calculator, History, and Settings match Counter's exact side margins and 16dp cards, with a smooth sliding Ledger / Analytics pill switcher and tuned Live Register & counter spacing.
 - Unified Light & OLED Dark Redesign: matching crisp Light and deep OLED Dark themes across every tab and confirmation dialog, with buttery spring press animations and 8dp-to-12dp keypad corner morphing.
-- Balanced Counter First-Screen Layout: tuned Live Register card height, counter card spacing, and harmonized Calculator keypad typography so every control fits cleanly on screen.
 - Half-Expanded What's New Sheet: opens cleanly at half height with smooth drag-to-expand and categorized release highlights.
 
 ### Performance & Memory Safety
@@ -50,17 +50,17 @@ object ChangelogParser {
 - Hardened passphrase-protected backup engine with automatic sensitive buffer clearing.
 
 ### Fixes & Removals
+- Fixed Calculator display layout jumping when pressing = to evaluate expressions.
 - Fixed top chip text alignment in History (Today, 7 Days, 30 Days, Month, All Time) and centered badge pills across Counter, Calculator, History, and Settings.
 - Fixed the denomination × clear button shrinking or disappearing at 100+ counts and removed 1B bundle badges, Main Counter & Split buttons, and Digital Settlement from the Counter home screen.
-- Unified the Auto-Detect Shift toggle switch to match the sliding pill switch style across Settings.
-- Streamlined tactile haptics to a single calibrated Medium profile, removed Auto-Clear Clipboard timer, and retired legacy v1 backups (v2 and v3 supported).
+- Unified the Auto-Detect Shift toggle switch, streamlined haptics to a calibrated Medium profile, removed Auto-Clear Clipboard timer, and retired legacy v1 backups (v2 and v3 supported).
 """
     // END_BUNDLED_CHANGELOG
 
     fun bundledRelease(versionName: String): ChangelogRelease = parse(
         markdown = BUNDLED_V3_CHANGELOG,
         version = versionName,
-        subtitle = "Release v$versionName • Refined Layouts, Analytics & Speed",
+        subtitle = "Release v$versionName • Share Drawer, White Exports & Polish",
     )
 
     fun parse(

@@ -26,6 +26,9 @@ object HistoryCsvExporter {
     fun suggestedFileName(nowMillis: Long = System.currentTimeMillis()): String =
         "caisse_history_${(fileStampFormat.get() ?: SimpleDateFormat("yyyyMMdd_HHmm", Locale.US)).format(Date(nowMillis))}.csv"
 
+    fun suggestedSlipFileName(nowMillis: Long = System.currentTimeMillis()): String =
+        "caisse_cash_slip_${(fileStampFormat.get() ?: SimpleDateFormat("yyyyMMdd_HHmm", Locale.US)).format(Date(nowMillis))}.csv"
+
     fun exportToCsv(records: List<CashCountRecord>): String {
         val sb = StringBuilder(400 + records.size * 180)
         sb.append('\uFEFF')

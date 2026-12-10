@@ -350,12 +350,12 @@ private fun CalculatorReadoutDeck(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(horizontal = 18.dp, vertical = 12.dp),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (state.lastEvaluatedExpression.isEmpty()) 8.dp else 18.dp),
+                    .height(20.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 if (state.lastEvaluatedExpression.isNotEmpty()) {
@@ -372,8 +372,10 @@ private fun CalculatorReadoutDeck(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(74.dp)
                     .horizontalScroll(scrollState),
                 horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = state.displayResult,
@@ -407,7 +409,7 @@ private fun CalculatorReadoutDeck(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

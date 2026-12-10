@@ -377,14 +377,32 @@ class CaisseUiAndE2eTest {
             .assertIsDisplayed()
             .assertTextContains("Shortage", substring = true)
 
-        // 5. Scroll to Register Entry, ensure Morning Shift tag is active, verify Slip PDF button, and Save
+        // 5. Scroll to Register Entry, verify 2-button Copy + Share row & Share Drawer options, then Save
         composeRule.onNodeWithTag("counter_denomination_list").performScrollToKey("counter_footer")
         if (counterVm.uiState.value.shiftTag != ShiftTag.MORNING) {
             composeRule.onNodeWithTag("shift_tag_morning").performScrollTo().performClick()
         }
         waitForCondition { counterVm.uiState.value.shiftTag == ShiftTag.MORNING }
-        composeRule.onNodeWithTag("counter_export_pdf_button").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("counter_party_input").performTextInput("Desk A")
+        composeRule.onNodeWithTag("counter_copy_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("counter_share_button").performScrollTo().assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("counter_share_image_button").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("counter_export_pdf_button").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("counter_export_csv_button").fetchSemanticsNodes().size)
+
+        // Open Share drawer and verify all 3 export buttons + close X button
+        composeRule.onNodeWithTag("counter_share_button").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("counter_share_drawer").assertIsDisplayed()
+        composeRule.onNodeWithTag("counter_share_image_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("counter_export_pdf_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("counter_export_csv_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("counter_share_drawer_close").assertIsDisplayed().performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithTag("counter_share_drawer").fetchSemanticsNodes().size)
+
+        composeRule.onNodeWithTag("counter_party_input").performScrollTo().performTextInput("Desk A")
         waitForCondition { counterVm.uiState.value.partyName == "Desk A" }
         composeRule.onNodeWithTag("counter_save_button").performScrollTo().performClick()
         Shadows.shadowOf(Looper.getMainLooper()).idle()

@@ -176,7 +176,7 @@ fun CounterTotalCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = if (isExpanded) 18.dp else 16.dp),
+                .padding(horizontal = 15.dp, vertical = if (isExpanded) 22.dp else 20.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -228,7 +228,7 @@ fun CounterTotalCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -238,7 +238,7 @@ fun CounterTotalCard(
                 AutoSizeAmountText(
                     text = state.formattedGrandTotal,
                     color = palette.heroAmountColor,
-                    maxFontSize = if (isExpanded) 38.sp else 33.sp,
+                    maxFontSize = if (isExpanded) 40.sp else 36.sp,
                     minFontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
@@ -280,7 +280,7 @@ fun CounterTotalCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Text(
                 text = state.amountInWords,

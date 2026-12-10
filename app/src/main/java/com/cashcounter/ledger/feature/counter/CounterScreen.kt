@@ -84,8 +84,6 @@ fun CounterScreen(
     onSave: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
-    onShareImage: () -> Unit,
-    onExportPdf: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val bottomClearance = LocalBottomBarClearance.current
@@ -171,8 +169,6 @@ fun CounterScreen(
                         onSave = onSave,
                         onCopy = onCopy,
                         onShare = onShare,
-                        onShareImage = onShareImage,
-                        onExportPdf = onExportPdf,
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                 }
@@ -190,7 +186,7 @@ fun CounterScreen(
                     onClearExpected = onClearExpected,
                     onExpectedFocusChanged = { isExpectedFocused = it },
                     onDismissKeyboard = dismissKeyboard,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
                 )
                 DenominationList(
                     noteRows = state.noteRows,
@@ -223,8 +219,6 @@ fun CounterScreen(
                             onSave = onSave,
                             onCopy = onCopy,
                             onShare = onShare,
-                            onShareImage = onShareImage,
-                            onExportPdf = onExportPdf,
                         )
                     },
                     modifier = Modifier
@@ -362,8 +356,8 @@ private fun DenominationList(
     LazyColumn(
         state = listState,
         modifier = modifier.testTag("counter_denomination_list"),
-        contentPadding = PaddingValues(top = 10.dp, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = bottomPadding),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (noteRows.isNotEmpty()) {
             item(key = "notes_container", contentType = "denomination_container") {

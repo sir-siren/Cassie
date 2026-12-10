@@ -128,8 +128,8 @@ fun DenominationSectionContainer(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 9.dp, vertical = if (compact) 6.dp else 8.dp),
-            verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
+                .padding(horizontal = 10.dp, vertical = if (compact) 8.dp else 11.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
         ) {
             Row(
                 modifier = Modifier

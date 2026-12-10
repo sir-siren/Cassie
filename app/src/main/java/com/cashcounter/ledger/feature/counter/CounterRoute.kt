@@ -7,6 +7,7 @@ import android.net.Uri
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -64,6 +66,8 @@ import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
 import com.cashcounter.ledger.core.ui.SafePlatformActions
 import com.cashcounter.ledger.core.ui.ShareUtils
 import com.cashcounter.ledger.core.ui.WindowSizeTier
+import com.cashcounter.ledger.domain.history.format.HistoryCsvExporter
+import com.cashcounter.ledger.feature.counter.components.CounterShareDrawer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -94,6 +98,7 @@ fun CounterRoute(
     }
     var showTargetInput by rememberSaveable { mutableStateOf(false) }
     var showConfirmClearDialog by rememberSaveable { mutableStateOf(false) }
+    var showShareDrawer by rememberSaveable { mutableStateOf(false) }
 
     // Keep Screen Awake strictly while the Counter screen is active and the setting is enabled.
     DisposableEffect(context, state.settings.keepScreenAwake) {
@@ -138,6 +143,29 @@ fun CounterRoute(
         }
     }
 
+    val slipCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch(safeHandler) {
+            val record = viewModel.buildCurrentRecord()
+            val csv = withContext(Dispatchers.Default) {
+                HistoryCsvExporter.exportToCsv(listOf(record))
+            }
+            val ok = SafePlatformActions.safeWriteStagedToUri(context, uri, ".csv") { stream ->
+                stream.write(csv.toByteArray(Charsets.UTF_8))
+                stream.flush()
+                true
+            }.getOrDefault(false)
+            if (ok) {
+                CaisseHaptics.confirm(view, hapticsEnabled)
+                SafePlatformActions.safeToast(context, "Cash slip saved as CSV")
+            } else {
+                SafePlatformActions.safeToast(context, "Could not save CSV file")
+            }
+        }
+    }
+
     val onSave: () -> Unit = remember(viewModel, context) {
         {
             viewModel.saveCurrentCount {
@@ -155,14 +183,13 @@ fun CounterRoute(
             )
         }
     }
-    val onShare: () -> Unit = remember(viewModel, context, pickerGuard) {
+    val onOpenShareDrawer: () -> Unit = remember(state.hasData, context) {
         {
-            pickerGuard()
-            ShareUtils.shareText(
-                context = context,
-                subject = "Caisse Cash Slip",
-                text = viewModel.buildFormattedSlip(),
-            )
+            if (!state.hasData) {
+                SafePlatformActions.safeToast(context, "Enter counts first to share or export")
+            } else {
+                showShareDrawer = true
+            }
         }
     }
     val onShareImage: () -> Unit = remember(
@@ -247,6 +274,51 @@ fun CounterRoute(
             }
         }
     }
+    val onExportCsv: () -> Unit = remember(
+        state.hasData,
+        viewModel,
+        context,
+        view,
+        hapticsEnabled,
+        slipCsvLauncher,
+        pickerGuard,
+        scope,
+        safeHandler,
+    ) {
+        {
+            if (!state.hasData) {
+                SafePlatformActions.safeToast(context, "Enter counts first to export CSV")
+            } else {
+                val fileName = HistoryCsvExporter.suggestedSlipFileName()
+                val launched = SafePlatformActions.safeLaunchCreateDocument(
+                    launcher = slipCsvLauncher,
+                    suggestedFileName = fileName,
+                    onBeforeLaunch = pickerGuard,
+                )
+                if (!launched) {
+                    scope.launch(safeHandler) {
+                        val record = viewModel.buildCurrentRecord()
+                        val bytes = withContext(Dispatchers.Default) {
+                            HistoryCsvExporter.exportToCsv(listOf(record)).toByteArray(Charsets.UTF_8)
+                        }
+                        val shared = bytes.isNotEmpty() && SafePlatformActions.shareCacheExportFile(
+                            context = context,
+                            fileName = fileName,
+                            mimeType = "text/csv",
+                            bytes = bytes,
+                            chooserTitle = "Export Cash Slip CSV",
+                            onBeforeLaunch = pickerGuard,
+                        )
+                        if (shared) {
+                            CaisseHaptics.confirm(view, hapticsEnabled)
+                        } else {
+                            SafePlatformActions.safeToast(context, "Could not export CSV on this device")
+                        }
+                    }
+                }
+            }
+        }
+    }
     val onUndo: () -> Unit = remember(viewModel, view, hapticsEnabled) {
         {
             if (viewModel.undo()) {
@@ -292,6 +364,12 @@ fun CounterRoute(
         }
     }
 
+    val backdropBlur by animateDpAsState(
+        targetValue = if (showShareDrawer) 10.dp else 0.dp,
+        animationSpec = ExpressiveTheme.motion.fastEffectsSpec(),
+        label = "counter_share_blur",
+    )
+
     CounterScreen(
         state = state,
         windowTier = windowTier,
@@ -314,11 +392,19 @@ fun CounterRoute(
         onRemarkChange = viewModel::setRemark,
         onSave = onSave,
         onCopy = onCopy,
-        onShare = onShare,
-        onShareImage = onShareImage,
-        onExportPdf = onExportPdf,
-        modifier = modifier,
+        onShare = onOpenShareDrawer,
+        modifier = if (backdropBlur > 0.dp) modifier.blur(backdropBlur) else modifier,
     )
+
+    if (showShareDrawer) {
+        CounterShareDrawer(
+            state = state,
+            onDismiss = { showShareDrawer = false },
+            onExportImage = onShareImage,
+            onExportPdf = onExportPdf,
+            onExportCsv = onExportCsv,
+        )
+    }
 
     if (showConfirmClearDialog) {
         ClearCounterConfirmDialog(

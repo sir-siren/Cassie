@@ -15,6 +15,10 @@ import java.util.Locale
 
 /**
  * Native Android [PdfDocument] exporter for Caisse saved calculation history.
+ * Always renders in the crisp New White Theme (pure white page, signature lime header with
+ * `#141414` ink border, warm sand `#F2EDDE` table headers, `#FFFBEE` zebra rows) regardless of
+ * whether the app is in Light or Dark mode.
+ *
  * Produces clean, paginated A4 (595 x 842 pt) financial reports compatible with Android 7–16
  * using zero external PDF libraries and zero runtime storage permissions (via SAF CreateDocument).
  */
@@ -24,12 +28,12 @@ object CalculationHistoryPdfExporter {
     private const val PAGE_HEIGHT = 842
     private const val MARGIN_X = 36f
     private const val CONTENT_WIDTH = PAGE_WIDTH - (MARGIN_X * 2f)
-    private const val HEADER_HEIGHT = 82f
-    private const val TABLE_HEADER_HEIGHT = 26f
+    private const val HEADER_HEIGHT = 86f
+    private const val TABLE_HEADER_HEIGHT = 28f
     private const val FOOTER_Y = PAGE_HEIGHT - 28f
     private const val MAX_CONTENT_Y = PAGE_HEIGHT - 54f
     private const val ROW_LINE_HEIGHT = 14f
-    private const val ROW_VERTICAL_PAD = 10f
+    private const val ROW_VERTICAL_PAD = 12f
 
     private val fileStampFormat = object : ThreadLocal<SimpleDateFormat>() {
         override fun initialValue(): SimpleDateFormat =
@@ -118,6 +122,9 @@ object CalculationHistoryPdfExporter {
                 activePage = page
                 val canvas = page.canvas
 
+                // Pure white page background
+                canvas.drawColor(Color.WHITE)
+
                 drawPageHeader(
                     canvas = canvas,
                     paints = paints,
@@ -128,15 +135,15 @@ object CalculationHistoryPdfExporter {
                     totalPages = totalPages,
                 )
 
-                var y = MARGIN_X + HEADER_HEIGHT + 16f
+                var y = MARGIN_X + HEADER_HEIGHT + 18f
                 drawTableHeader(canvas, paints, y)
-                y += TABLE_HEADER_HEIGHT
+                y += TABLE_HEADER_HEIGHT + 4f
 
                 val pageRows = pages.getOrElse(pageIndex) { emptyList() }
                 if (pageRows.isEmpty()) {
                     canvas.drawText(
                         "No saved calculations recorded yet.",
-                        MARGIN_X + 10f,
+                        MARGIN_X + 12f,
                         y + 24f,
                         paints.bodyMuted,
                     )
@@ -184,10 +191,6 @@ object CalculationHistoryPdfExporter {
         shopName: String,
         outputStream: OutputStream,
     ) {
-        // Object layout:
-        // 1: Catalog, 2: Pages, 3: Helvetica (F1), 4: Helvetica-Bold (F2)
-        // For each page i in 0 until totalPages:
-        //   pageObj = 5 + i * 2, contentObj = 6 + i * 2
         val objects = mutableListOf<ByteArray>()
         val pageObjIds = (0 until totalPages).map { 5 + (it * 2) }
 
@@ -251,54 +254,97 @@ object CalculationHistoryPdfExporter {
     ): String {
         val sb = StringBuilder(2048)
         fun pdfY(topY: Float): Float = PAGE_HEIGHT - topY
-        fun rect(x: Float, topY: Float, w: Float, h: Float, r: Float, g: Float, b: Float) {
-            sb.append(String.format(Locale.US, "%.3f %.3f %.3f rg %.1f %.1f %.1f %.1f re f\n", r, g, b, x, PAGE_HEIGHT - topY - h, w, h))
+        fun rect(x: Float, topY: Float, w: Float, h: Float, r: Float, g: Float, b: Float, strokeInk: Boolean = false) {
+            val bottomY = PAGE_HEIGHT - topY - h
+            if (strokeInk) {
+                sb.append(
+                    String.format(
+                        Locale.US,
+                        "%.3f %.3f %.3f rg 0.078 0.078 0.078 RG 1.0 w %.1f %.1f %.1f %.1f re B\n",
+                        r,
+                        g,
+                        b,
+                        x,
+                        bottomY,
+                        w,
+                        h,
+                    ),
+                )
+            } else {
+                sb.append(
+                    String.format(
+                        Locale.US,
+                        "%.3f %.3f %.3f rg %.1f %.1f %.1f %.1f re f\n",
+                        r,
+                        g,
+                        b,
+                        x,
+                        bottomY,
+                        w,
+                        h,
+                    ),
+                )
+            }
         }
         fun text(str: String, x: Float, baselineTopY: Float, font: String, size: Float, r: Float, g: Float, b: Float) {
             val safe = escapePdfAscii(str)
-            sb.append(String.format(Locale.US, "BT /%s %.1f Tf %.3f %.3f %.3f rg %.1f %.1f Td (%s) Tj ET\n", font, size, r, g, b, x, pdfY(baselineTopY), safe))
+            sb.append(
+                String.format(
+                    Locale.US,
+                    "BT /%s %.1f Tf %.3f %.3f %.3f rg %.1f %.1f Td (%s) Tj ET\n",
+                    font,
+                    size,
+                    r,
+                    g,
+                    b,
+                    x,
+                    pdfY(baselineTopY),
+                    safe,
+                ),
+            )
         }
 
-        // Header emerald bar
-        rect(MARGIN_X, MARGIN_X, CONTENT_WIDTH, HEADER_HEIGHT, 0f, 0.427f, 0.239f)
+        // Signature Lime Header (#CAED6F) with #141414 ink border
+        rect(MARGIN_X, MARGIN_X, CONTENT_WIDTH, HEADER_HEIGHT, 0.792f, 0.929f, 0.435f, strokeInk = true)
         val headerTitle = if (shopName.isNotBlank()) "${shopName.trim().take(28)} - Calculations" else "Caisse - Calculation History"
-        text(headerTitle, MARGIN_X + 18f, MARGIN_X + 32f, "F2", 18f, 1f, 1f, 1f)
-        text("Generated $generatedLabel", MARGIN_X + 18f, MARGIN_X + 52f, "F1", 10.5f, 0.86f, 0.97f, 0.91f)
-        text("Total Entries: $totalRecords  |  Page $pageNumber of $totalPages", MARGIN_X + 18f, MARGIN_X + 68f, "F2", 9.5f, 0.70f, 0.96f, 0.77f)
+        text(headerTitle, MARGIN_X + 18f, MARGIN_X + 32f, "F2", 18f, 0.078f, 0.078f, 0.078f)
+        text("Generated $generatedLabel", MARGIN_X + 18f, MARGIN_X + 52f, "F1", 10.5f, 0.243f, 0.314f, 0.016f)
+        text("Total Entries: $totalRecords  |  Page $pageNumber of $totalPages", MARGIN_X + 18f, MARGIN_X + 70f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
 
-        var y = MARGIN_X + HEADER_HEIGHT + 16f
-        rect(MARGIN_X, y, CONTENT_WIDTH, TABLE_HEADER_HEIGHT, 0.906f, 0.941f, 0.902f)
-        val thY = y + 17f
-        text("#", MARGIN_X + 8f, thY, "F2", 9.5f, 0.08f, 0.11f, 0.09f)
-        text("DATE & TIME", MARGIN_X + 38f, thY, "F2", 9.5f, 0.08f, 0.11f, 0.09f)
-        text("EXPRESSION", MARGIN_X + 148f, thY, "F2", 9.5f, 0.08f, 0.11f, 0.09f)
-        text("RESULT", MARGIN_X + 410f, thY, "F2", 9.5f, 0.08f, 0.11f, 0.09f)
-        y += TABLE_HEADER_HEIGHT
+        var y = MARGIN_X + HEADER_HEIGHT + 18f
+        // Warm sand table header (#F2EDDE) with ink border
+        rect(MARGIN_X, y, CONTENT_WIDTH, TABLE_HEADER_HEIGHT, 0.949f, 0.929f, 0.871f, strokeInk = true)
+        val thY = y + 18f
+        text("#", MARGIN_X + 10f, thY, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
+        text("DATE & TIME", MARGIN_X + 40f, thY, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
+        text("EXPRESSION", MARGIN_X + 148f, thY, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
+        text("RESULT", MARGIN_X + 410f, thY, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
+        y += TABLE_HEADER_HEIGHT + 4f
 
         if (pageRows.isEmpty()) {
-            text("No saved calculations recorded yet.", MARGIN_X + 10f, y + 24f, "F1", 9.5f, 0.24f, 0.29f, 0.25f)
+            text("No saved calculations recorded yet.", MARGIN_X + 12f, y + 24f, "F1", 9.5f, 0.349f, 0.349f, 0.349f)
         } else {
             pageRows.forEachIndexed { idx, row ->
                 if (idx % 2 == 1) {
-                    rect(MARGIN_X, y, CONTENT_WIDTH, row.height, 0.953f, 0.988f, 0.945f)
+                    rect(MARGIN_X, y, CONTENT_WIDTH, row.height, 1.000f, 0.984f, 0.933f)
                 }
-                val baseY = y + 15f
-                text(row.indexLabel, MARGIN_X + 8f, baseY, "F1", 9.5f, 0.24f, 0.29f, 0.25f)
+                val baseY = y + 16f
+                text(row.indexLabel, MARGIN_X + 10f, baseY, "F1", 9.5f, 0.349f, 0.349f, 0.349f)
                 row.dateLines.forEachIndexed { i, line ->
-                    text(line, MARGIN_X + 38f, baseY + (i * ROW_LINE_HEIGHT), "F1", 9.5f, 0.24f, 0.29f, 0.25f)
+                    text(line, MARGIN_X + 40f, baseY + (i * ROW_LINE_HEIGHT), "F1", 9.5f, 0.349f, 0.349f, 0.349f)
                 }
                 row.exprLines.forEachIndexed { i, line ->
-                    text(line, MARGIN_X + 148f, baseY + (i * ROW_LINE_HEIGHT), "F1", 10.5f, 0.08f, 0.11f, 0.09f)
+                    text(line, MARGIN_X + 148f, baseY + (i * ROW_LINE_HEIGHT), "F1", 10.5f, 0.078f, 0.078f, 0.078f)
                 }
                 row.resultLines.forEachIndexed { i, line ->
-                    text(line, MARGIN_X + 410f, baseY + (i * ROW_LINE_HEIGHT), "F2", 11f, 0f, 0.427f, 0.239f)
+                    text(line, MARGIN_X + 410f, baseY + (i * ROW_LINE_HEIGHT), "F2", 11f, 0.078f, 0.078f, 0.078f)
                 }
                 y += row.height
             }
         }
 
-        text("Caisse - Calculation Record", MARGIN_X, FOOTER_Y, "F1", 8.5f, 0.42f, 0.48f, 0.43f)
-        text("Page $pageNumber / $totalPages", MARGIN_X + CONTENT_WIDTH - 64f, FOOTER_Y, "F1", 8.5f, 0.42f, 0.48f, 0.43f)
+        text("Caisse - Calculation Record", MARGIN_X, FOOTER_Y, "F1", 8.5f, 0.349f, 0.349f, 0.349f)
+        text("Page $pageNumber / $totalPages", MARGIN_X + CONTENT_WIDTH - 64f, FOOTER_Y, "F1", 8.5f, 0.349f, 0.349f, 0.349f)
         return sb.toString()
     }
 
@@ -337,10 +383,9 @@ object CalculationHistoryPdfExporter {
     ): List<List<LayoutRow>> {
         if (records.isEmpty()) return listOf(emptyList())
 
-        val colDateWidth = 108f
         val colExprWidth = 224f
         val colResultWidth = 148f
-        val firstRowY = MARGIN_X + HEADER_HEIGHT + 16f + TABLE_HEADER_HEIGHT
+        val firstRowY = MARGIN_X + HEADER_HEIGHT + 18f + TABLE_HEADER_HEIGHT + 4f
 
         val pages = mutableListOf<MutableList<LayoutRow>>()
         var currentPage = mutableListOf<LayoutRow>()
@@ -396,6 +441,7 @@ object CalculationHistoryPdfExporter {
             MARGIN_X + HEADER_HEIGHT,
         )
         canvas.drawRoundRect(headerRect, 14f, 14f, paints.headerBg)
+        canvas.drawRoundRect(headerRect, 14f, 14f, paints.inkStroke)
 
         val title = if (shopName.isNotBlank()) "${shopName.trim().take(28)} — Calculations" else "Caisse — Calculation History"
         canvas.drawText(
@@ -413,7 +459,7 @@ object CalculationHistoryPdfExporter {
         canvas.drawText(
             "Total Entries: $totalRecords  •  Page $pageNumber of $totalPages",
             MARGIN_X + 18f,
-            MARGIN_X + 68f,
+            MARGIN_X + 70f,
             paints.headerMeta,
         )
     }
@@ -423,18 +469,19 @@ object CalculationHistoryPdfExporter {
         paints: PdfPaints,
         topY: Float,
     ) {
-        canvas.drawRect(
+        val rect = RectF(
             MARGIN_X,
             topY,
             MARGIN_X + CONTENT_WIDTH,
             topY + TABLE_HEADER_HEIGHT,
-            paints.tableHeaderBg,
         )
-        val textY = topY + 17f
-        canvas.drawText("#", MARGIN_X + 8f, textY, paints.tableHeader)
-        canvas.drawText("DATE & TIME", MARGIN_X + 38f, textY, paints.tableHeader)
+        canvas.drawRoundRect(rect, 8f, 8f, paints.tableHeaderBg)
+        canvas.drawRoundRect(rect, 8f, 8f, paints.thinInkStroke)
+        val textY = topY + 18f
+        canvas.drawText("#", MARGIN_X + 10f, textY, paints.tableHeader)
+        canvas.drawText("DATE & TIME", MARGIN_X + 40f, textY, paints.tableHeader)
         canvas.drawText("EXPRESSION", MARGIN_X + 148f, textY, paints.tableHeader)
-        canvas.drawText("RESULT", MARGIN_X + CONTENT_WIDTH - 10f, textY, paints.tableHeaderRight)
+        canvas.drawText("RESULT", MARGIN_X + CONTENT_WIDTH - 12f, textY, paints.tableHeaderRight)
     }
 
     private fun drawTableRow(
@@ -443,10 +490,10 @@ object CalculationHistoryPdfExporter {
         row: LayoutRow,
         topY: Float,
     ) {
-        val baseLine = topY + 15f
-        canvas.drawText(row.indexLabel, MARGIN_X + 8f, baseLine, paints.bodyMuted)
+        val baseLine = topY + 16f
+        canvas.drawText(row.indexLabel, MARGIN_X + 10f, baseLine, paints.bodyMuted)
         row.dateLines.forEachIndexed { i, line ->
-            canvas.drawText(line, MARGIN_X + 38f, baseLine + (i * ROW_LINE_HEIGHT), paints.bodyMuted)
+            canvas.drawText(line, MARGIN_X + 40f, baseLine + (i * ROW_LINE_HEIGHT), paints.bodyMuted)
         }
         row.exprLines.forEachIndexed { i, line ->
             canvas.drawText(line, MARGIN_X + 148f, baseLine + (i * ROW_LINE_HEIGHT), paints.expression)
@@ -454,7 +501,7 @@ object CalculationHistoryPdfExporter {
         row.resultLines.forEachIndexed { i, line ->
             canvas.drawText(
                 line,
-                MARGIN_X + CONTENT_WIDTH - 10f,
+                MARGIN_X + CONTENT_WIDTH - 12f,
                 baseLine + (i * ROW_LINE_HEIGHT),
                 paints.result,
             )
@@ -474,7 +521,7 @@ object CalculationHistoryPdfExporter {
             FOOTER_Y - 14f,
             paints.divider,
         )
-        canvas.drawText("Caisse • Calculation Record", MARGIN_X, FOOTER_Y, paints.footer)
+        canvas.drawText("Caisse  •  Calculation Record", MARGIN_X, FOOTER_Y, paints.footer)
         canvas.drawText(
             "Page $pageNumber / $totalPages",
             MARGIN_X + CONTENT_WIDTH,
@@ -498,30 +545,40 @@ object CalculationHistoryPdfExporter {
 
     private class PdfPaints {
         val headerBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(0, 109, 61) // Caisse Primary Emerald (#006D3D)
+            color = Color.rgb(202, 237, 111) // Signature Lime (#CAED6F)
             style = Paint.Style.FILL
         }
+        val inkStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(20, 20, 20)    // Crisp Ink (#141414)
+            style = Paint.Style.STROKE
+            strokeWidth = 1.4f
+        }
+        val thinInkStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(20, 20, 20)
+            style = Paint.Style.STROKE
+            strokeWidth = 0.9f
+        }
         val headerTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
+            color = Color.rgb(20, 20, 20)
             textSize = 18f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
         val headerSubtitle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(220, 248, 232)
+            color = Color.rgb(62, 80, 4)     // Dark Olive (#3E5004)
             textSize = 10.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         }
         val headerMeta = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(178, 244, 196)
+            color = Color.rgb(20, 20, 20)
             textSize = 9.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
         val tableHeaderBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(231, 240, 230)
+            color = Color.rgb(242, 237, 222) // Warm Sand (#F2EDDE)
             style = Paint.Style.FILL
         }
         val tableHeader = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(21, 29, 23)
+            color = Color.rgb(20, 20, 20)
             textSize = 9.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
@@ -529,31 +586,31 @@ object CalculationHistoryPdfExporter {
             textAlign = Paint.Align.RIGHT
         }
         val zebraFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(243, 252, 241)
+            color = Color.rgb(255, 251, 238) // Warm Cream (#FFFBEE)
             style = Paint.Style.FILL
         }
         val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(198, 214, 199)
+            color = Color.rgb(230, 224, 206) // Soft Sand Divider (#E6E0CE)
             strokeWidth = 0.75f
         }
         val bodyMuted = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(60, 74, 63)
+            color = Color.rgb(89, 89, 89)
             textSize = 9.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         }
         val expression = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(21, 29, 23)
+            color = Color.rgb(20, 20, 20)
             textSize = 10.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         }
         val result = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(0, 109, 61)
+            color = Color.rgb(20, 20, 20)
             textSize = 11f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textAlign = Paint.Align.RIGHT
         }
         val footer = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(108, 123, 110)
+            color = Color.rgb(89, 89, 89)
             textSize = 8.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         }
