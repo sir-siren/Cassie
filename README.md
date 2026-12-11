@@ -76,7 +76,7 @@ mise run package
 
 ### 5. Automated GitHub Releases
 
-Push a semantic version tag (for example `v3.0.6`) after adding `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's GitHub Actions secrets. See **[docs/action_release.md](docs/action_release.md)** for the full step-by-step GitHub Actions release & in-app update setup guide, and **[DEVELOPMENT.md](DEVELOPMENT.md)** for local Android CLI development.
+Push a semantic version tag (for example `v3.1.0`) after adding `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's GitHub Actions secrets. See **[docs/action_release.md](docs/action_release.md)** for the full step-by-step GitHub Actions release & in-app update setup guide, and **[DEVELOPMENT.md](DEVELOPMENT.md)** for local Android CLI development.
 
 ## 📱 Navigation & Quick Controls
 
@@ -92,7 +92,7 @@ Push a semantic version tag (for example `v3.0.6`) after adding `KEYSTORE_BASE64
 
 | Category             | Constant / Setting                        | Default Value                      | Location                                                                            |
 | :------------------- | :---------------------------------------- | :--------------------------------- | :---------------------------------------------------------------------------------- |
-| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `3.0.6` (`30006`) / API `24`–`36`  | `app/build.gradle.kts`                                                              |
+| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `3.1.0` (`30100`) / API `24`–`36`  | `app/build.gradle.kts`                                                              |
 | **Denominations**    | Notes (`₹500`–`₹10`) & Coins (`₹20`–`₹1`) | `6` notes, `5` coins               | `app/src/main/java/com/cashcounter/ledger/core/model/DomainModels.kt`               |
 | **Precision Engine** | Counter / Calculator math types           | `BigInteger` / `BigDecimal`        | `app/src/main/java/com/cashcounter/ledger/domain/`                                  |
 | **Haptics Engine**   | Hardware-native tactile waveforms         | API 24–36+ calibrated Medium       | `app/src/main/java/com/cashcounter/ledger/core/ui/CaisseHaptics.kt`                 |

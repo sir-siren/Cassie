@@ -2,6 +2,31 @@
 
 All notable changes to **Caisse** are documented in this file.
 
+## [3.1.0] - 2026-12-11
+
+### New Features
+
+- **Caisse Quick Register Home Screen Widget**: Added a resizable Material 3 Jetpack Glance home screen widget (compact toolbar & expanded register layouts) displaying your latest cash total, piece count, slip count, and one-tap shortcuts to **Counter**, **Calculator**, and **History**, with automatic live updates whenever you save, edit, or clear slips.
+- **Privacy-Aware Widget Redaction**: Automatically masks balances and party names on the home screen widget whenever **App Lock** or **Privacy Screen** is enabled.
+- **Predictive Back Navigation**: Upgraded tab back handling to AndroidX `NavigationEvent` with live, directional edge-swipe scale and shift feedback when returning from Calculator, History, or Settings to Counter.
+
+### Visual Upgrades
+
+- **Buttery Interruptible Cross-Glide Tab Switching**: Replaced abrupt tab swaps with a zero-flash, GPU-only spring cross-glide for both entering and exiting tabs, paired with phase-deferred bottom navigation bar pill motion and icon tinting (zero per-frame recompositions).
+- **Refined Edge-to-Edge & Keyboard Insets**: Disabled system navigation bar contrast scrims on Android 10+, added proper window inset consumption across compact and tablet layouts, padded the App Lock screen for cutouts and system bars, and ensured modal bottom sheets with text fields lift cleanly above the keyboard.
+
+### Performance & Security
+
+- **Instant First-Time Tab Switches**: Added staggered post-first-frame idle tab pre-warming and cached-measure unplaced inactive tabs so returning to or visiting any tab skips layout thrashing without slowing down cold start.
+- **Background-Only Memory Cleanup & ANR Prevention**: Moved database memory shrinking off the main thread onto an IO maintenance scope.
+- **Hardened Intent & State Preservation**: Added strict incoming tab-intent allowlisting (`singleTop` + `onNewIntent`), diagnostic extra sanitization on crash recovery, `rememberSaveable` state retention across rotations for modal sheets and calculator tools, and streamlined R8 shrink rules.
+
+### Fixes & Polish
+
+- Fixed a 1-frame visual flash at the start of tab-switch transitions and eliminated per-frame recompositions on bottom bar icon tint animations.
+- Eliminated a layout-phase backwards write in segmented controls and composition-time state mutations in root navigation.
+- Verified Android 18 forward-compatibility and zero Android Lint warnings across all modules.
+
 ## [3.0.6] - 2026-12-11
 
 ### New Features

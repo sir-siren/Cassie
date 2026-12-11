@@ -33,32 +33,31 @@ object ChangelogParser {
     // BEGIN_BUNDLED_CHANGELOG
     const val BUNDLED_V3_CHANGELOG: String = """
 ### New Features
-- Unified Counter & Calculator Settings Card: Amount in Words language options now live cleanly inside the Counter & Calculator container right below the default GST rate.
-- Instant Warm-Mounted Tabs: Counter, Calculator, History, and Settings stay ready after first visit so switching tabs never reloads lists or loses your place.
-- Real Analytics Bar Charts Across Every Time Range: History Analytics charts real cash-flow bars across Today, 7 Days, 30 Days, Month, and All Time.
+- Home Screen Quick Register Widget: pin a resizable Caisse widget to your home screen to view your latest register total, piece count, and jump straight into Counter, Calculator, or History in one tap.
+- Privacy-Aware Widget Protection: when App Lock or Privacy Screen is enabled, your home screen widget automatically hides amounts and party names.
+- Predictive Back Gestures: swipe smoothly from the screen edge on Calculator, History, or Settings to glide back to Counter with real-time motion feedback.
 
 ### Visual Upgrades
-- Zero-Jump Live Register Card: locked the grand total row and 2-line Amount in Words area so the Live Register card never shifts height as numbers grow into crores.
-- Dark Black Progress Bars: updated the Physical Cash progress bar in History Analytics and Settings progress bars from green to crisp dark black in both Light and Dark themes.
-- Crisp Tab Transitions & Synced Bottom Pill: eliminated translucent ghosting and sluggish lag with a fast GPU directional glide matched to a snappier bottom navigation pill.
+- Silky Spring Tab Switching: rebuilt tab transitions with an interruptible directional cross-glide and zero-flash entry, paired with smoother bottom bar pill and icon animations.
+- Polished Edge-to-Edge & Keyboard Spacing: cleaner transparent system bars, safe notch padding on the lock screen, and bottom sheets that lift smoothly above the keyboard while typing.
+- Zero-Jump Live Register Card: locked the grand total and 2-line Amount in Words area so the register never shifts height as numbers grow.
 
-### Performance & Memory Safety
-- Instant Native Cold Startup: matched launch canvas to warm cream for zero flash, pre-warmed fonts and startup settings off the main thread, and deferred heavy background work until after Frame 1.
-- Zero-Relayout Pill Motion: active navigation bar pill glides purely on the GPU with zero per-frame layout passes.
-- Failsafe Info Cards & Memory Safety: recoverable issues surface clean dismissible info cards instead of crashing, with automatic background memory cleanup.
+### Performance & Security
+- Instant First-Visit Tabs: gently pre-warms tabs after startup and keeps hidden tabs ready without redrawing, so every tab switch feels immediate while keeping startup fast.
+- Smoother Background Maintenance: offloaded background memory cleanup away from the UI thread to prevent stalls when leaving the app.
+- Rotation State Preservation & Safe Shortcuts: open sheets, note splitter inputs, and calculator tools keep your place across screen rotations and foldables, with strictly verified widget shortcuts.
 
-### Fixes & Removals
-- Fixed Live Register card jumping downward when Amount in Words wraps from 1 line to 2 lines.
-- Fixed tab-switching stutter and overlapping ghost frames across Counter, Calculator, History, and Settings.
-- Fixed green progress bar colors in Analytics Payment Channel Mix and Settings progress indicators.
-- Ensured Keep Screen Awake only stays active while you are on the Counter tab.
+### Fixes & Polish
+- Fixed a 1-frame flash at the start of tab switches and removed unnecessary redraws on bottom bar animations.
+- Fixed segmented control pill sizing jitter on first appearance.
+- Resolved layout spacing and rotation resets across Float Templates, Margin Calculator, and Note Splitter sheets.
 """
     // END_BUNDLED_CHANGELOG
 
     fun bundledRelease(versionName: String): ChangelogRelease = parse(
         markdown = BUNDLED_V3_CHANGELOG,
         version = versionName,
-        subtitle = "Release v$versionName • Instant Start, Smooth Tabs & Layout Polish",
+        subtitle = "Release v$versionName • Home Widget, Predictive Back & Silky Tabs",
     )
 
     fun parse(
