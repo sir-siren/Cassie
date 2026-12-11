@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -252,8 +253,9 @@ class CaisseUiAndE2eTest {
 
         // Open Calculation Tape sheet -> verify PDF export button & Confirm Clear dialog when enabled
         composeRule.onNodeWithTag("calc_tape_button").performClick()
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
-        composeRule.waitForIdle()
+        waitForCondition {
+            composeRule.onAllNodesWithTag("calc_export_pdf_button").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("calc_export_pdf_button").assertIsDisplayed()
         composeRule.onNodeWithTag("calc_clear_tape_button").assertIsDisplayed().performClick()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -544,5 +546,54 @@ class CaisseUiAndE2eTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         composeRule.waitForIdle()
         assertEquals(0, composeRule.onAllNodesWithTag("failsafe_info_chip_card").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun v306Regression_liveRegisterHeightStableWarmTabsAndAmountInWordsInsideCounterCalc() {
+        mountApp(UserSettings(themeMode = "LIGHT", onboardingCompleted = true))
+
+        // 1. Live Register card height must stay rock-solid as words grow from 1 line to 2 lines
+        val initialBounds = composeRule.onNodeWithTag("counter_total_card").getUnclippedBoundsInRoot()
+        val initialHeight = initialBounds.bottom - initialBounds.top
+
+        // ₹79,68,000 ("Seventy Nine Lakh Sixty Eight Thousand Rupees Only" -> 1 line)
+        composeRule.onNodeWithTag("denom_input_N500").performTextInput("15936")
+        waitForCondition { counterVm.uiState.value.grandTotal == BigInteger.valueOf(7_968_000L) }
+        val midBounds = composeRule.onNodeWithTag("counter_total_card").getUnclippedBoundsInRoot()
+        val midHeight = midBounds.bottom - midBounds.top
+        assertEquals("Live Register card height must not jump at ₹79,68,000", initialHeight, midHeight)
+
+        // ₹1,49,68,000 ("One Crore Forty Nine Lakh Sixty Eight Thousand Rupees Only" -> 2 lines)
+        composeRule.onNodeWithTag("denom_input_N500").performTextClearance()
+        composeRule.onNodeWithTag("denom_input_N500").performTextInput("29936")
+        waitForCondition { counterVm.uiState.value.grandTotal == BigInteger.valueOf(14_968_000L) }
+        val largeBounds = composeRule.onNodeWithTag("counter_total_card").getUnclippedBoundsInRoot()
+        val largeHeight = largeBounds.bottom - largeBounds.top
+        assertEquals("Live Register card height must not jump when amount-in-words wraps to 2 lines", initialHeight, largeHeight)
+
+        // 2. Warm-mounted tab switching preserves Counter state without leaking inactive tab semantics
+        composeRule.onNodeWithTag("nav_calculator").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithTag("counter_total_card").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("calc_display_text").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("nav_settings").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithTag("calc_display_text").fetchSemanticsNodes().size)
+
+        // 3. Amount in Words lives inside Counter & Calculator section in Settings
+        composeRule.onNodeWithTag("settings_list").performScrollToKey("settings_counter_calc")
+        composeRule.onNodeWithTag("settings_words_en_in").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_gst_18").performScrollTo().assertIsDisplayed()
+
+        // Switch back to Counter -> previous ₹1,49,68,000 count is instantly preserved
+        composeRule.onNodeWithTag("nav_counter").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("counter_grand_total_text")
+            .assertIsDisplayed()
+            .assertTextContains("₹1,49,68,000")
     }
 }

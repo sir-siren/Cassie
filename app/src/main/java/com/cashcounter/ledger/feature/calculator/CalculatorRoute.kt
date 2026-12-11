@@ -98,18 +98,24 @@ fun CalculatorRoute(
         scope.launch(safeHandler) {
             val allHistory = runSuspendCatching { viewModel.getAllHistoryForPdf() }.getOrNull()
             if (allHistory == null) {
-                SafePlatformActions.safeToast(context, "Could not load calculations for PDF")
+                FailsafeEventBus.report(
+                    title = "PDF export couldn't start",
+                    detail = "Unable to load saved calculations for PDF export.",
+                )
                 return@launch
             }
             val shopName = state.settings.shopName
-            val exportedCount = SafePlatformActions.safeWriteStagedToUri(context, uri, ".pdf") { stream ->
+            val exportedCount = SafePlatformActions.safeWriteStagedToUri(context, uri, "calcpdf") { stream ->
                 CalculationHistoryPdfExporter.exportToPdf(allHistory, stream, shopName = shopName)
             }.getOrDefault(-1)
             if (exportedCount >= 0) {
                 CaisseHaptics.confirm(view, hapticsEnabled)
                 SafePlatformActions.safeToast(context, "Exported $exportedCount calculations to PDF")
             } else {
-                SafePlatformActions.safeToast(context, "Could not save PDF file")
+                FailsafeEventBus.report(
+                    title = "PDF export couldn't complete",
+                    detail = "Unable to save the calculator tape PDF to the selected location.",
+                )
             }
         }
     }
@@ -156,7 +162,10 @@ fun CalculatorRoute(
                         if (shared) {
                             CaisseHaptics.confirm(view, hapticsEnabled)
                         } else {
-                            SafePlatformActions.safeToast(context, "Could not export PDF on this device")
+                            FailsafeEventBus.report(
+                                title = "PDF export unavailable",
+                                detail = "Could not export or share the calculator PDF on this device.",
+                            )
                         }
                     }
                 }

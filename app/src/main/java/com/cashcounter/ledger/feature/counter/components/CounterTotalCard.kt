@@ -1,7 +1,6 @@
 package com.cashcounter.ledger.feature.counter.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -168,7 +167,7 @@ fun CounterTotalCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(animationSpec = motion.defaultSpatialSpec()),
+            .testTag("counter_total_card"),
         shape = HeroCardShape,
         color = palette.heroCardBg,
         border = heroBorder,
@@ -180,9 +179,9 @@ fun CounterTotalCard(
                 .padding(
                     horizontal = 15.dp,
                     vertical = when {
-                        compact -> 13.dp
-                        isExpanded -> 24.dp
-                        else -> 21.dp
+                        compact -> 11.dp
+                        isExpanded -> 20.dp
+                        else -> 16.dp
                     },
                 ),
         ) {
@@ -236,10 +235,18 @@ fun CounterTotalCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(if (compact) 7.dp else 13.dp))
+            Spacer(modifier = Modifier.height(if (compact) 6.dp else 10.dp))
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(
+                        when {
+                            compact -> 38.dp
+                            isExpanded -> 48.dp
+                            else -> 44.dp
+                        },
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -292,7 +299,7 @@ fun CounterTotalCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(if (compact) 6.dp else 10.dp))
+            Spacer(modifier = Modifier.height(if (compact) 5.dp else 8.dp))
 
             Text(
                 text = state.amountInWords,
@@ -301,6 +308,7 @@ fun CounterTotalCard(
                     lineHeight = 16.sp,
                 ),
                 color = palette.heroCardFg.copy(alpha = 0.85f),
+                minLines = 2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier

@@ -146,6 +146,9 @@ class GitHubAppUpdateRepository(
             val connection = openValidatedGitHubConnection(release.apkDownloadUrl)
             try {
                 val totalBytes = connection.contentLengthLong.takeIf { it > 0L } ?: release.apkSizeBytes
+                if (totalBytes > MAX_APK_BYTES) {
+                    throw IOException("Update package exceeds maximum expected size.")
+                }
                 var downloaded = 0L
                 var lastReported = -1
                 val buffer = ByteArray(16 * 1024)
@@ -180,8 +183,9 @@ class GitHubAppUpdateRepository(
                 throw IOException("Downloaded update file is empty.")
             }
 
-            val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
-            if (!actualSha256.equals(requiredSha256, ignoreCase = true)) {
+            val actualSha256Bytes = digest.digest()
+            val expectedSha256Bytes = hexToBytesOrNull(requiredSha256)
+            if (expectedSha256Bytes == null || !MessageDigest.isEqual(actualSha256Bytes, expectedSha256Bytes)) {
                 targetFile.delete()
                 return@withContext UpdateDownloadResult.Failure(
                     "Downloaded file failed integrity verification and was discarded.",
@@ -264,6 +268,19 @@ class GitHubAppUpdateRepository(
             }
         }
         throw IOException("Too many redirects while contacting GitHub.")
+    }
+
+    private fun hexToBytesOrNull(hex: String): ByteArray? {
+        val clean = hex.trim()
+        if (clean.length != 64) return null
+        val out = ByteArray(32)
+        for (i in out.indices) {
+            val hi = Character.digit(clean[i * 2], 16)
+            val lo = Character.digit(clean[i * 2 + 1], 16)
+            if (hi < 0 || lo < 0) return null
+            out[i] = ((hi shl 4) or lo).toByte()
+        }
+        return out
     }
 
     companion object {

@@ -33,34 +33,32 @@ object ChangelogParser {
     // BEGIN_BUNDLED_CHANGELOG
     const val BUNDLED_V3_CHANGELOG: String = """
 ### New Features
-- Real Analytics Bar Charts Across Every Time Range: History Analytics now charts real cash-flow bars for Today (4-hour blocks), 7 Days (daily), 30 Days (5-day spans), Month (weekly), and All Time (adaptive daily, monthly, and multi-year totals).
-- Calculator History Confirm-Before-Clear: clearing the calculation tape now asks for confirmation whenever Confirm Before Clear is enabled in Settings.
-- Non-Crashing Failsafe Info Chip Card: recoverable hiccups now display a crisp floating info card explaining what happened with an × close button.
-- Blurred Share Drawer with Image, PDF & CSV Export: tap Share in Counter to open a blurred drawer with one-tap Image, PDF, and CSV export.
+- Unified Counter & Calculator Settings Card: Amount in Words language options now live cleanly inside the Counter & Calculator container right below the default GST rate.
+- Instant Warm-Mounted Tabs: Counter, Calculator, History, and Settings stay ready after first visit so switching tabs never reloads lists or loses your place.
+- Real Analytics Bar Charts Across Every Time Range: History Analytics charts real cash-flow bars across Today, 7 Days, 30 Days, Month, and All Time.
 
 ### Visual Upgrades
-- Universal Background Blur: every dialog, bottom sheet, share drawer, and What's New drawer softly blurs the background when open.
-- 3/4-Screen Draggable What's New Sheet: opens cleanly at 3/4 height and expands to full screen only when you drag the top handle upward.
-- Sleeker Bottom Navbar & Full-Green Active Toggles: refined medium navbar height and full-green active toggle tiles inside Settings Counter & Calculator.
-- Working Compact & Comfortable Row Density: visibly adjusts row height, spacing, and button sizing across Counter, History, and Settings.
-- Focused Calculator Chips & 50% Standby State: streamlined to Clear, +GST, and Round with matching Light & OLED Dark colors and 50% opacity when no number is entered.
+- Zero-Jump Live Register Card: locked the grand total row and 2-line Amount in Words area so the Live Register card never shifts height as numbers grow into crores.
+- Dark Black Progress Bars: updated the Physical Cash progress bar in History Analytics and Settings progress bars from green to crisp dark black in both Light and Dark themes.
+- Crisp Tab Transitions & Synced Bottom Pill: eliminated translucent ghosting and sluggish lag with a fast GPU directional glide matched to a snappier bottom navigation pill.
 
 ### Performance & Memory Safety
-- Single-pass O(N) analytics engine and zero-allocation Canvas chart rendering for smoother scrolling and lower battery usage.
-- Instant cold and hot startup with cached default counter rows, lazy tab initialization, and zero idle animations.
-- Memory-safe architecture with zero force-unwraps and automatic background memory trimming.
+- Instant Native Cold Startup: matched launch canvas to warm cream for zero flash, pre-warmed fonts and startup settings off the main thread, and deferred heavy background work until after Frame 1.
+- Zero-Relayout Pill Motion: active navigation bar pill glides purely on the GPU with zero per-frame layout passes.
+- Failsafe Info Cards & Memory Safety: recoverable issues surface clean dismissible info cards instead of crashing, with automatic background memory cleanup.
 
 ### Fixes & Removals
-- Removed the Shop / Business Header option from Settings Appearance.
-- Removed Petty Cash and Bank Deposit shift tags from Counter, keeping Morning Shift and Evening Shift.
-- Fixed Calculator chip background/text contrast mismatches and Calculator Confirm Clear behavior.
+- Fixed Live Register card jumping downward when Amount in Words wraps from 1 line to 2 lines.
+- Fixed tab-switching stutter and overlapping ghost frames across Counter, Calculator, History, and Settings.
+- Fixed green progress bar colors in Analytics Payment Channel Mix and Settings progress indicators.
+- Ensured Keep Screen Awake only stays active while you are on the Counter tab.
 """
     // END_BUNDLED_CHANGELOG
 
     fun bundledRelease(versionName: String): ChangelogRelease = parse(
         markdown = BUNDLED_V3_CHANGELOG,
         version = versionName,
-        subtitle = "Release v$versionName • All-Range Analytics, Blur & Speed",
+        subtitle = "Release v$versionName • Instant Start, Smooth Tabs & Layout Polish",
     )
 
     fun parse(

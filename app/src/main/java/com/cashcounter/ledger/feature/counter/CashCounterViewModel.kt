@@ -13,6 +13,7 @@ import com.cashcounter.ledger.core.model.DenominationSpec
 import com.cashcounter.ledger.core.model.DrawerTemplate
 import com.cashcounter.ledger.core.model.ShiftTag
 import com.cashcounter.ledger.core.model.TillVarianceStatus
+import com.cashcounter.ledger.core.safety.FailsafeEventBus
 import com.cashcounter.ledger.domain.counter.format.ReceiptFormatter
 import com.cashcounter.ledger.domain.counter.math.BankBundleFormatter
 import com.cashcounter.ledger.domain.counter.math.NumberToWordsConverter
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -49,7 +51,9 @@ class CashCounterViewModel(
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
-    private val safeHandler = safeCoroutineExceptionHandler()
+    private val safeHandler = safeCoroutineExceptionHandler { err ->
+        FailsafeEventBus.reportThrowable("Counter action paused", err)
+    }
     private val draftFlow = MutableStateFlow(CashCounterDraft())
     private var saveJob: Job? = null
 
@@ -62,14 +66,27 @@ class CashCounterViewModel(
     private val rowCache = HashMap<String, DenominationRowState>(Currencies.INR.denominations.size)
     private var rowCacheIndianGrouping: Boolean? = null
 
+    private val cachedStartupSettings = preferencesRepository.readCachedSnapshot()
+
+    private val settingsFlow = preferencesRepository.settings
+        .onStart {
+            if (cachedStartupSettings != null) {
+                emit(cachedStartupSettings)
+            }
+        }
+        .distinctUntilChanged()
+
     private val templatesFlow: Flow<List<DrawerTemplate>> =
-        drawerTemplateRepository?.observeAll()?.catch { emit(emptyList()) } ?: flowOf(emptyList())
+        (drawerTemplateRepository?.observeAll()?.catch { emit(emptyList()) } ?: flowOf(emptyList()))
+            .onStart { emit(emptyList()) }
 
     private val frequentPartiesFlow: Flow<List<String>> =
-        cashCountRepository.observeFrequentParties(8).catch { emit(emptyList()) }
+        cashCountRepository.observeFrequentParties(8)
+            .catch { emit(emptyList()) }
+            .onStart { emit(emptyList()) }
 
     val uiState: StateFlow<CashCounterUiState> = combine(
-        preferencesRepository.settings,
+        settingsFlow,
         draftFlow,
         undoRedoFlags,
         templatesFlow,
@@ -248,7 +265,13 @@ class CashCounterViewModel(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
-            initialValue = CashCounterUiState(),
+            initialValue = cachedStartupSettings?.let { cached ->
+                CashCounterUiState(
+                    settings = cached,
+                    coinRows = if (cached.showCoins) CashCounterUiState.defaultCoinRows() else emptyList(),
+                    amountInWords = NumberToWordsConverter.convert(BigInteger.ZERO, Currencies.INR, cached.wordsLanguage),
+                )
+            } ?: CashCounterUiState(),
         )
 
     private fun buildOrReuseRow(
@@ -536,7 +559,11 @@ class CashCounterViewModel(
             updatedAtMillis = System.currentTimeMillis(),
         )
         val job = viewModelScope.launch(safeHandler) {
-            val saved = runSuspendCatching { repo.save(template) }.isSuccess
+            val saved = runSuspendCatching { repo.save(template) }
+                .onFailure { err ->
+                    FailsafeEventBus.reportThrowable("Could not save drawer preset", err)
+                }
+                .isSuccess
             onResult(saved)
         }
         saveJob = job
@@ -576,6 +603,9 @@ class CashCounterViewModel(
         val repo = drawerTemplateRepository ?: return
         viewModelScope.launch(safeHandler) {
             runSuspendCatching { repo.delete(id) }
+                .onFailure { err ->
+                    FailsafeEventBus.reportThrowable("Could not delete drawer preset", err)
+                }
         }
     }
 
@@ -644,11 +674,14 @@ class CashCounterViewModel(
         if (!state.hasData) return
         val record = buildCurrentRecord()
         val job = viewModelScope.launch(safeHandler) {
-            val saved = runSuspendCatching { cashCountRepository.save(record) }
-            if (saved.isSuccess) {
-                draftFlow.update { it.copy(editingRecordId = 0L) }
-                onSaved()
-            }
+            runSuspendCatching { cashCountRepository.save(record) }
+                .onSuccess {
+                    draftFlow.update { it.copy(editingRecordId = 0L) }
+                    onSaved()
+                }
+                .onFailure { err ->
+                    FailsafeEventBus.reportThrowable("Could not save cash slip", err)
+                }
         }
         saveJob = job
         job.invokeOnCompletion { if (saveJob === job) saveJob = null }

@@ -24,7 +24,12 @@ object ApkInstaller {
     fun installApk(context: Context, apkFilePath: String): ApkInstallLaunchResult {
         val apkFile = File(apkFilePath)
         val allowedDir = File(context.cacheDir, "updates").canonicalPath + File.separator
-        if (!apkFile.exists() || !apkFile.canonicalPath.startsWith(allowedDir)) {
+        if (
+            !apkFile.exists() ||
+            !apkFile.isFile ||
+            apkFile.length() <= 0L ||
+            !apkFile.canonicalPath.startsWith(allowedDir)
+        ) {
             return ApkInstallLaunchResult.Error("Update file is missing. Please download again.")
         }
 

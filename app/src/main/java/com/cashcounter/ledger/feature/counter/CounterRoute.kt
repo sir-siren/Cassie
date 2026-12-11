@@ -82,6 +82,7 @@ fun CounterRoute(
     windowTier: WindowSizeTier,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    isActive: Boolean = true,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -100,13 +101,14 @@ fun CounterRoute(
     var showShareDrawer by rememberSaveable { mutableStateOf(false) }
 
     // Keep Screen Awake strictly while the Counter screen is active and the setting is enabled.
-    DisposableEffect(context, state.settings.keepScreenAwake) {
+    DisposableEffect(context, isActive, state.settings.keepScreenAwake) {
         val window = context.findActivity()?.window
-        if (state.settings.keepScreenAwake && window != null) {
+        val holdAwake = isActive && state.settings.keepScreenAwake
+        if (holdAwake && window != null) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         onDispose {
-            if (state.settings.keepScreenAwake && window != null) {
+            if (holdAwake && window != null) {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
         }
@@ -130,7 +132,7 @@ fun CounterRoute(
             val record = viewModel.buildCurrentRecord()
             val lang = state.settings.wordsLanguage
             val shopName = state.settings.shopName
-            val ok = SafePlatformActions.safeWriteStagedToUri(context, uri, ".pdf") { stream ->
+            val ok = SafePlatformActions.safeWriteStagedToUri(context, uri, "pdf") { stream ->
                 CashSlipPdfExporter.exportSingleSlipToPdf(record, lang, stream, shopName = shopName)
             }.getOrDefault(false)
             if (ok) {
@@ -154,7 +156,7 @@ fun CounterRoute(
             val csv = withContext(Dispatchers.Default) {
                 HistoryCsvExporter.exportToCsv(listOf(record))
             }
-            val ok = SafePlatformActions.safeWriteStagedToUri(context, uri, ".csv") { stream ->
+            val ok = SafePlatformActions.safeWriteStagedToUri(context, uri, "csv") { stream ->
                 stream.write(csv.toByteArray(Charsets.UTF_8))
                 stream.flush()
                 true
@@ -275,7 +277,10 @@ fun CounterRoute(
                         if (shared) {
                             CaisseHaptics.confirm(view, hapticsEnabled)
                         } else {
-                            SafePlatformActions.safeToast(context, "Could not export PDF on this device")
+                            FailsafeEventBus.report(
+                                title = "PDF export unavailable",
+                                detail = "Could not export or share the cash slip PDF on this device.",
+                            )
                         }
                     }
                 }
@@ -320,7 +325,10 @@ fun CounterRoute(
                         if (shared) {
                             CaisseHaptics.confirm(view, hapticsEnabled)
                         } else {
-                            SafePlatformActions.safeToast(context, "Could not export CSV on this device")
+                            FailsafeEventBus.report(
+                                title = "CSV export unavailable",
+                                detail = "Could not export or share the cash slip CSV on this device.",
+                            )
                         }
                     }
                 }

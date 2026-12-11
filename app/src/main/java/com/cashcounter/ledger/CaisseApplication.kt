@@ -2,6 +2,7 @@ package com.cashcounter.ledger
 
 import android.app.Application
 import android.content.ComponentCallbacks2
+import androidx.core.content.res.ResourcesCompat
 import com.cashcounter.ledger.core.common.CurrencyFormatter
 import com.cashcounter.ledger.core.safety.CaisseCrashShield
 import com.cashcounter.ledger.di.AppContainer
@@ -15,8 +16,8 @@ import kotlinx.coroutines.launch
  * DataStore, and lazy database handles survive Activity configuration changes
  * without recreating database or preferences instances.
  *
- * Pre-warms DataStore preferences asynchronously off the main thread in [onCreate]
- * so the cold-start pipeline reaches the first interactive frame with zero disk stalls.
+ * Pre-warms startup snapshot, DataStore preferences, and bundled font cache asynchronously
+ * off the main thread in [onCreate] so cold start reaches Frame 1 with zero disk stalls.
  */
 class CaisseApplication : Application() {
     @Volatile
@@ -24,7 +25,7 @@ class CaisseApplication : Application() {
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    val appContainer: AppContainer by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+    val appContainer: AppContainer by lazy(LazyThreadSafetyMode.PUBLICATION) {
         containerInitialized = true
         AppContainer(this)
     }
@@ -33,6 +34,7 @@ class CaisseApplication : Application() {
         super.onCreate()
         CaisseCrashShield.install(this)
         appScope.launch {
+            runCatching { ResourcesCompat.getFont(this@CaisseApplication, R.font.google_sans_flex) }
             runCatching { appContainer.prewarmPreferences() }
         }
     }

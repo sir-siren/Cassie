@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -373,12 +374,12 @@ private fun ChannelMixCard(
     val palette = ExpressiveTheme.palette
     val currency = Currencies.INR
 
-    val cashColor = if (palette.isDark) cs.primary else palette.accent
+    val cashColor = if (palette.isDark) Color(0xFF0E0E11) else Color(0xFF141414)
     val upiColor = Color(0xFF2E7CE6)
     val cardColor = Color(0xFFD9822B)
     val bankColor = Color(0xFF7C4DFF)
 
-    val channels = remember(snapshot) {
+    val channels = remember(snapshot, cashColor) {
         listOf(
             ChannelSegment("Physical Cash", snapshot.totalCashIn, cashColor),
             ChannelSegment("UPI", snapshot.totalUpi, upiColor),
@@ -419,7 +420,8 @@ private fun ChannelMixCard(
 
             // Stacked horizontal bar (pre-filtered outside draw pass)
             val activeSegments = remember(channels) { channels.filter { it.amount.signum() > 0 } }
-            val trackBg = cs.surfaceContainerHigh
+            val trackBg = if (palette.isDark) Color(0xFF2C2C34) else cs.surfaceContainerHigh
+            val darkOutline = if (palette.isDark) Color(0xFF565664) else Color.Transparent
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -427,25 +429,33 @@ private fun ChannelMixCard(
             ) {
                 val radius = CornerRadius(size.height / 2f, size.height / 2f)
                 drawRoundRect(color = trackBg, cornerRadius = radius)
-                if (totalAll <= 0.0 || activeSegments.isEmpty()) return@Canvas
-                var cursorX = 0f
-                for (idx in activeSegments.indices) {
-                    val seg = activeSegments[idx]
-                    val frac = (seg.amount.toDouble() / totalAll).toFloat().coerceIn(0f, 1f)
-                    val w = if (idx == activeSegments.lastIndex) {
-                        (size.width - cursorX).coerceAtLeast(0f)
-                    } else {
-                        (size.width * frac).coerceAtLeast(3.dp.toPx())
+                if (totalAll > 0.0 && activeSegments.isNotEmpty()) {
+                    var cursorX = 0f
+                    for (idx in activeSegments.indices) {
+                        val seg = activeSegments[idx]
+                        val frac = (seg.amount.toDouble() / totalAll).toFloat().coerceIn(0f, 1f)
+                        val w = if (idx == activeSegments.lastIndex) {
+                            (size.width - cursorX).coerceAtLeast(0f)
+                        } else {
+                            (size.width * frac).coerceAtLeast(3.dp.toPx())
+                        }
+                        if (w > 0f) {
+                            drawRoundRect(
+                                color = seg.color,
+                                topLeft = Offset(cursorX, 0f),
+                                size = Size(w, size.height),
+                                cornerRadius = radius,
+                            )
+                            cursorX += w
+                        }
                     }
-                    if (w > 0f) {
-                        drawRoundRect(
-                            color = seg.color,
-                            topLeft = Offset(cursorX, 0f),
-                            size = Size(w, size.height),
-                            cornerRadius = radius,
-                        )
-                        cursorX += w
-                    }
+                }
+                if (palette.isDark) {
+                    drawRoundRect(
+                        color = darkOutline,
+                        cornerRadius = radius,
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
                 }
             }
 
@@ -464,6 +474,11 @@ private fun ChannelMixCard(
                             Surface(
                                 shape = CircleShape,
                                 color = seg.color,
+                                border = if (palette.isDark && seg.color == cashColor) {
+                                    BorderStroke(1.dp, darkOutline)
+                                } else {
+                                    null
+                                },
                                 modifier = Modifier.size(9.dp),
                             ) {}
                             Text(

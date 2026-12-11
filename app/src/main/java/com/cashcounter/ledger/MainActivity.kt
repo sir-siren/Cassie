@@ -70,14 +70,13 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runCatching { enableEdgeToEdge() }
-        if (appContainer.preferencesRepository.readCachedSnapshot()?.privacyScreenEnabled == true) {
+        val initialSnapshot = appContainer.readCachedStartupSettings()
+        if (initialSnapshot?.privacyScreenEnabled == true) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
         setContent {
-            // Read lightweight StartupSnapshotCache synchronously for zero-blank-frame cold start
-            val cachedSnapshot = remember { appContainer.preferencesRepository.readCachedSnapshot() }
             val loadedSettings by appContainer.preferencesRepository.settings
-                .collectAsStateWithLifecycle(initialValue = cachedSnapshot)
+                .collectAsStateWithLifecycle(initialValue = initialSnapshot)
 
             ReportDrawnWhen { loadedSettings != null }
 
@@ -92,14 +91,20 @@ class MainActivity : FragmentActivity() {
             val suppressNextStopLock = remember { mutableStateOf(false) }
             val lifecycleOwner = LocalLifecycleOwner.current
 
-            val powerManager = remember(this) {
-                runCatching { getSystemService(PowerManager::class.java) }.getOrNull()
-            }
-            var isPowerSaveMode by remember(powerManager) {
-                mutableStateOf(runCatching { powerManager?.isPowerSaveMode == true }.getOrDefault(false))
+            var isPowerSaveMode by remember { mutableStateOf(false) }
+            var firstFrameRendered by remember { mutableStateOf(false) }
+
+            LaunchedEffect(Unit) {
+                withFrameNanos { }
+                firstFrameRendered = true
             }
 
-            DisposableEffect(lifecycleOwner, powerManager) {
+            DisposableEffect(lifecycleOwner, firstFrameRendered) {
+                if (!firstFrameRendered) {
+                    return@DisposableEffect onDispose {}
+                }
+                val powerManager = runCatching { getSystemService(PowerManager::class.java) }.getOrNull()
+                isPowerSaveMode = runCatching { powerManager?.isPowerSaveMode == true }.getOrDefault(false)
                 val receiver = object : BroadcastReceiver() {
                     override fun onReceive(context: Context?, intent: Intent?) {
                         isPowerSaveMode = runCatching {
@@ -108,23 +113,29 @@ class MainActivity : FragmentActivity() {
                     }
                 }
                 var registered = false
+                fun registerIfNeeded() {
+                    if (!registered) {
+                        runCatching {
+                            ContextCompat.registerReceiver(
+                                this@MainActivity,
+                                receiver,
+                                IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+                                ContextCompat.RECEIVER_NOT_EXPORTED,
+                            )
+                            registered = true
+                        }
+                    }
+                }
+                if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    registerIfNeeded()
+                }
                 val observer = LifecycleEventObserver { _, event ->
                     when (event) {
                         Lifecycle.Event.ON_START -> {
                             isPowerSaveMode = runCatching {
                                 powerManager?.isPowerSaveMode == true
                             }.getOrDefault(false)
-                            if (!registered) {
-                                runCatching {
-                                    ContextCompat.registerReceiver(
-                                        this@MainActivity,
-                                        receiver,
-                                        IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
-                                        ContextCompat.RECEIVER_NOT_EXPORTED,
-                                    )
-                                    registered = true
-                                }
-                            }
+                            registerIfNeeded()
                         }
                         Lifecycle.Event.ON_STOP -> {
                             if (registered) {

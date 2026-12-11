@@ -15,34 +15,52 @@ class StartupSnapshotCache(
     prefsName: String = PREFS_NAME,
 ) {
 
-    private val prefs = context.applicationContext.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+    private val prefs by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        context.applicationContext.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+    }
 
-    fun readOrNull(): UserSettings? = runCatching {
-        if (!prefs.getBoolean(KEY_INITIALIZED, false)) return@runCatching null
-        val gst = prefs.getInt(KEY_DEFAULT_GST, 18)
-        val reminderDays = prefs.getInt(KEY_BACKUP_REMINDER_DAYS, 0)
-        UserSettings(
-            showCoins = prefs.getBoolean(KEY_SHOW_COINS, true),
-            wordsLanguage = runCatching {
-                WordsLanguage.valueOf(prefs.getString(KEY_WORDS_LANGUAGE, WordsLanguage.EN_IN.name) ?: WordsLanguage.EN_IN.name)
-            }.getOrDefault(WordsLanguage.EN_IN),
-            themeMode = prefs.getString(KEY_THEME_MODE, "SYSTEM") ?: "SYSTEM",
-            compactDensity = prefs.getBoolean(KEY_COMPACT_DENSITY, false),
-            hapticsEnabled = prefs.getBoolean(KEY_HAPTICS_ENABLED, true),
-            keepScreenAwake = prefs.getBoolean(KEY_KEEP_SCREEN_AWAKE, false),
-            confirmBeforeClear = prefs.getBoolean(KEY_CONFIRM_BEFORE_CLEAR, true),
-            autoDetectShift = prefs.getBoolean(KEY_AUTO_DETECT_SHIFT, true),
-            defaultGstPercent = if (gst in UserSettings.SUPPORTED_GST_RATES) gst else 18,
-            shopName = prefs.getString(KEY_SHOP_NAME, "").orEmpty(),
-            backupReminderDays = if (reminderDays in UserSettings.SUPPORTED_REMINDER_DAYS) reminderDays else 0,
-            lastBackupTimestampMillis = prefs.getLong(KEY_LAST_BACKUP_TS, 0L),
-            privacyScreenEnabled = prefs.getBoolean(KEY_PRIVACY_SCREEN, false),
-            appLockEnabled = prefs.getBoolean(KEY_APP_LOCK, false),
-            onboardingCompleted = prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false),
-        )
-    }.getOrNull()
+    @Volatile
+    private var hasLoaded = false
+
+    @Volatile
+    private var inMemorySnapshot: UserSettings? = null
+
+    fun readOrNull(): UserSettings? {
+        if (hasLoaded) return inMemorySnapshot
+        val loaded = runCatching {
+            if (!prefs.getBoolean(KEY_INITIALIZED, false)) return@runCatching null
+            val gst = prefs.getInt(KEY_DEFAULT_GST, 18)
+            val reminderDays = prefs.getInt(KEY_BACKUP_REMINDER_DAYS, 0)
+            val rawTheme = prefs.getString(KEY_THEME_MODE, "SYSTEM") ?: "SYSTEM"
+            val safeTheme = if (rawTheme in VALID_THEME_MODES) rawTheme else "SYSTEM"
+            UserSettings(
+                showCoins = prefs.getBoolean(KEY_SHOW_COINS, true),
+                wordsLanguage = runCatching {
+                    WordsLanguage.valueOf(prefs.getString(KEY_WORDS_LANGUAGE, WordsLanguage.EN_IN.name) ?: WordsLanguage.EN_IN.name)
+                }.getOrDefault(WordsLanguage.EN_IN),
+                themeMode = safeTheme,
+                compactDensity = prefs.getBoolean(KEY_COMPACT_DENSITY, false),
+                hapticsEnabled = prefs.getBoolean(KEY_HAPTICS_ENABLED, true),
+                keepScreenAwake = prefs.getBoolean(KEY_KEEP_SCREEN_AWAKE, false),
+                confirmBeforeClear = prefs.getBoolean(KEY_CONFIRM_BEFORE_CLEAR, true),
+                autoDetectShift = prefs.getBoolean(KEY_AUTO_DETECT_SHIFT, true),
+                defaultGstPercent = if (gst in UserSettings.SUPPORTED_GST_RATES) gst else 18,
+                shopName = prefs.getString(KEY_SHOP_NAME, "").orEmpty().take(60),
+                backupReminderDays = if (reminderDays in UserSettings.SUPPORTED_REMINDER_DAYS) reminderDays else 0,
+                lastBackupTimestampMillis = prefs.getLong(KEY_LAST_BACKUP_TS, 0L).coerceAtLeast(0L),
+                privacyScreenEnabled = prefs.getBoolean(KEY_PRIVACY_SCREEN, false),
+                appLockEnabled = prefs.getBoolean(KEY_APP_LOCK, false),
+                onboardingCompleted = prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false),
+            )
+        }.getOrNull()
+        inMemorySnapshot = loaded
+        hasLoaded = true
+        return loaded
+    }
 
     fun write(settings: UserSettings) {
+        inMemorySnapshot = settings
+        hasLoaded = true
         runCatching {
             prefs.edit {
                 putBoolean(KEY_INITIALIZED, true)
@@ -66,6 +84,7 @@ class StartupSnapshotCache(
     }
 
     private companion object {
+        val VALID_THEME_MODES = setOf("SYSTEM", "LIGHT", "DARK")
         const val PREFS_NAME = "caisse_startup_bootstrap"
         const val KEY_INITIALIZED = "init"
         const val KEY_SHOW_COINS = "coins"

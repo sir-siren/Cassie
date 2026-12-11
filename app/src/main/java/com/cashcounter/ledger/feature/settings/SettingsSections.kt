@@ -367,6 +367,8 @@ internal fun CaisseBrandAndUpdateCard(
                         )
                         LinearProgressIndicator(
                             progress = { updateState.progressPercent / 100f },
+                            color = palette.heroBadgeBg,
+                            trackColor = palette.heroCardFg.copy(alpha = 0.22f),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -542,119 +544,112 @@ internal fun SettingsCounterAndCalcSection(
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
 
-    Column(
+    LedgerCard(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        shape = SectionCardShape,
+        containerColor = cs.surface,
+        borderColor = palette.strongBorder,
+        contentPadding = 16.dp,
     ) {
-        LedgerCard(
+        SectionHeader(
+            icon = CaisseIcons.PaymentsFilled,
+            title = "Counter & Calculator",
+            subtitle = "Workflow safety, GST rate & language",
+            badgeContainerColor = cs.surface,
+            badgeContentColor = cs.onSurface,
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            shape = SectionCardShape,
-            containerColor = cs.surface,
-            borderColor = palette.strongBorder,
-            contentPadding = 16.dp,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            SectionHeader(
-                icon = CaisseIcons.PaymentsFilled,
-                title = "Counter & Calculator",
-                subtitle = "Workflow safety, GST rate & language",
-                badgeContainerColor = cs.surface,
-                badgeContentColor = cs.onSurface,
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                SettingsBentoToggleTile(
-                    icon = CaisseIcons.RupeeCoin,
-                    title = "Show Coins",
-                    subtitle = "₹20 down to ₹1",
-                    checked = state.settings.showCoins,
-                    onCheckedChange = onShowCoinsChange,
-                    testTag = "settings_show_coins_switch",
-                    modifier = Modifier.weight(1f),
-                )
-                SettingsBentoToggleTile(
-                    icon = CaisseIcons.Vibration,
-                    title = "Haptics",
-                    subtitle = "Tactile key feedback",
-                    checked = state.settings.hapticsEnabled,
-                    onCheckedChange = onHapticsEnabledChange,
-                    testTag = "settings_haptics_switch",
-                    vibrateOnTap = false,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                SettingsBentoToggleTile(
-                    icon = CaisseIcons.WbSunny,
-                    title = "Keep Awake",
-                    subtitle = "While on Counter",
-                    checked = state.settings.keepScreenAwake,
-                    onCheckedChange = onKeepScreenAwakeChange,
-                    testTag = "settings_keep_awake_switch",
-                    modifier = Modifier.weight(1f),
-                )
-                SettingsBentoToggleTile(
-                    icon = CaisseIcons.Security,
-                    title = "Confirm Clear",
-                    subtitle = "Protect tally reset",
-                    checked = state.settings.confirmBeforeClear,
-                    onCheckedChange = onConfirmBeforeClearChange,
-                    testTag = "settings_confirm_clear_switch",
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
             SettingsBentoToggleTile(
-                icon = CaisseIcons.History,
-                title = "Auto-Detect Shift",
-                subtitle = "Pre-selects Morning, Afternoon, or Evening by time of day",
-                checked = state.settings.autoDetectShift,
-                onCheckedChange = onAutoDetectShiftChange,
-                testTag = "settings_auto_shift_switch",
-                modifier = Modifier.fillMaxWidth(),
+                icon = CaisseIcons.RupeeCoin,
+                title = "Show Coins",
+                subtitle = "₹20 down to ₹1",
+                checked = state.settings.showCoins,
+                onCheckedChange = onShowCoinsChange,
+                testTag = "settings_show_coins_switch",
+                modifier = Modifier.weight(1f),
             )
-
-            Spacer(modifier = Modifier.height(14.dp))
-            Text(
-                text = "DEFAULT GST RATE (CALCULATOR)",
-                style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 11.5.sp),
-                color = cs.onSurface,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            ExpressiveConnectedButtonGroup(
-                options = SettingsViewModel.SUPPORTED_GST_RATES,
-                selected = state.settings.defaultGstPercent,
-                labelOf = { "$it%" },
-                onSelect = onDefaultGstChange,
-                selectedContainerColor = palette.calc.limeFill,
-                selectedContentColor = palette.heroCardFg,
-                itemTestTag = { "settings_gst_$it" },
+            SettingsBentoToggleTile(
+                icon = CaisseIcons.Vibration,
+                title = "Haptics",
+                subtitle = "Tactile key feedback",
+                checked = state.settings.hapticsEnabled,
+                onCheckedChange = onHapticsEnabledChange,
+                testTag = "settings_haptics_switch",
+                vibrateOnTap = false,
+                modifier = Modifier.weight(1f),
             )
         }
 
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SettingsBentoToggleTile(
+                icon = CaisseIcons.WbSunny,
+                title = "Keep Awake",
+                subtitle = "While on Counter",
+                checked = state.settings.keepScreenAwake,
+                onCheckedChange = onKeepScreenAwakeChange,
+                testTag = "settings_keep_awake_switch",
+                modifier = Modifier.weight(1f),
+            )
+            SettingsBentoToggleTile(
+                icon = CaisseIcons.Security,
+                title = "Confirm Clear",
+                subtitle = "Protect tally reset",
+                checked = state.settings.confirmBeforeClear,
+                onCheckedChange = onConfirmBeforeClearChange,
+                testTag = "settings_confirm_clear_switch",
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        SettingsBentoToggleTile(
+            icon = CaisseIcons.History,
+            title = "Auto-Detect Shift",
+            subtitle = "Pre-selects Morning, Afternoon, or Evening by time of day",
+            checked = state.settings.autoDetectShift,
+            onCheckedChange = onAutoDetectShiftChange,
+            testTag = "settings_auto_shift_switch",
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = "DEFAULT GST RATE (CALCULATOR)",
+            style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 11.5.sp),
+            color = cs.onSurface,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        ExpressiveConnectedButtonGroup(
+            options = SettingsViewModel.SUPPORTED_GST_RATES,
+            selected = state.settings.defaultGstPercent,
+            labelOf = { "$it%" },
+            onSelect = onDefaultGstChange,
+            selectedContainerColor = palette.calc.limeFill,
+            selectedContentColor = palette.heroCardFg,
+            itemTestTag = { "settings_gst_$it" },
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = "AMOUNT IN WORDS",
+            style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 11.5.sp),
+            color = cs.onSurface,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = "AMOUNT IN WORDS",
-                style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
-                    fontSize = 11.5.sp,
-                    letterSpacing = 0.5.sp,
-                ),
-                color = cs.onSurface,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
             WordsLanguageButton(
                 lang = WordsLanguage.EN_INTL,
                 selected = state.settings.wordsLanguage == WordsLanguage.EN_INTL,
@@ -938,9 +933,13 @@ internal fun SettingsPrivacyAndDataSection(
                 Text(
                     text = activeOp.label,
                     style = ExpressiveTheme.typography.labelMediumEmphasized,
-                    color = if (palette.isDark) cs.primary else palette.accent,
+                    color = cs.onSurface,
                 )
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    color = if (palette.isDark) cs.onSurface else palette.heroBadgeBg,
+                    trackColor = cs.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
 

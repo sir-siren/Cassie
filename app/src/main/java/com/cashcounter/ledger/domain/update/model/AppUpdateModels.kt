@@ -94,14 +94,22 @@ object UpdateValidator {
 
     fun isAllowedGitHubUrl(rawUrl: String): Boolean {
         val trimmed = rawUrl.trim()
-        if (!trimmed.startsWith("https://", ignoreCase = true)) return false
+        if (trimmed.isEmpty() || !trimmed.startsWith("https://", ignoreCase = true)) return false
+        if (trimmed.any { it.isISOControl() || it.isWhitespace() || it == '\\' }) return false
         val withoutScheme = trimmed.substring(8)
         val authority = withoutScheme.substringBefore('/').substringBefore('?').substringBefore('#')
-        if (authority.contains('@')) return false
-        val host = authority.substringBefore(':').lowercase()
-        val port = authority.substringAfter(':', "")
-        if (port.isNotEmpty() && port != "443") return false
-        return host in ALLOWED_GITHUB_HOSTS
+        if (authority.isEmpty() || authority.contains('@')) return false
+        val rawHost = authority.substringBefore(':').lowercase()
+        val rawPort = authority.substringAfter(':', "")
+        if (rawPort.isNotEmpty() && rawPort != "443") return false
+        if (rawHost !in ALLOWED_GITHUB_HOSTS) return false
+
+        val uri = runCatching { java.net.URI(trimmed) }.getOrNull() ?: return false
+        if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        if (uri.rawUserInfo != null) return false
+        val parsedHost = uri.host?.lowercase() ?: return false
+        if (uri.port != -1 && uri.port != 443) return false
+        return parsedHost == rawHost && parsedHost in ALLOWED_GITHUB_HOSTS
     }
 
     fun parseExpectedSha256(checksumsContent: String, targetFileName: String): String? {

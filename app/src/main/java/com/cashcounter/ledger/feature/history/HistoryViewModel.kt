@@ -11,6 +11,7 @@ import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.FlowPeriodSummary
+import com.cashcounter.ledger.core.safety.FailsafeEventBus
 import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
 import com.cashcounter.ledger.domain.history.AnalyticsRange
 import com.cashcounter.ledger.domain.history.HistoryAnalyticsEngine
@@ -50,7 +51,9 @@ class HistoryViewModel(
     searchDebounceMs: Long = SEARCH_DEBOUNCE_MS,
 ) : ViewModel() {
 
-    private val safeHandler = safeCoroutineExceptionHandler()
+    private val safeHandler = safeCoroutineExceptionHandler { err ->
+        FailsafeEventBus.reportThrowable("History action paused", err)
+    }
     private val filterFlow = MutableStateFlow(HistoryFilterState())
     private val pageLimitFlow = MutableStateFlow(PAGE_SIZE)
 
@@ -279,6 +282,10 @@ class HistoryViewModel(
     fun deleteRecord(id: Long) {
         viewModelScope.launch(safeHandler) {
             runSuspendCatching { cashCountRepository.delete(id) }
+                .onFailure { err ->
+                    FailsafeEventBus.reportThrowable("Could not delete cash slip", err)
+                    return@launch
+                }
             filterFlow.update { state ->
                 state.copy(
                     selectedRecordId = if (state.selectedRecordId == id) null else state.selectedRecordId,

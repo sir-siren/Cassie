@@ -2,6 +2,31 @@
 
 All notable changes to **Caisse** are documented in this file.
 
+## [3.0.6] - 2026-12-11
+
+### New Features
+
+- **Unified Counter & Calculator Settings Card**: Moved the **Amount in Words** language selector (`English`, `Indian English`, `हिन्दी`, `മലയാളം`, `தமிழ்`) directly inside the **Counter & Calculator** container in Settings so every counter preference lives in one cohesive card.
+- **Warm-Mounted Tab Navigation**: Visited tabs (**Counter**, **Calculator**, **History**, **Settings**) stay hot in memory after first visit, preserving scroll state and switching instantly without rebuilding lists from scratch.
+
+### Visual Upgrades
+
+- **Rock-Solid Live Register Card Height**: Locked the Live Register amount row height and reserved a fixed 2-line footprint for **Amount in Words** so the card and the **Notes** section below never jump or shift as totals cross from lakhs into crores.
+- **Dark Black Progress Bars**: Updated the **Physical Cash** progress bar and legend dot in **History → Analytics → Payment Channel Mix**, as well as update and operation progress bars in **Settings**, from green to crisp dark black (`#141414`) with clean contrast in both Light and OLED Dark themes.
+- **Crisp, Ghost-Free Tab Transitions & Synchronized Pill Glide**: Replaced overlapping translucent tab cross-fades with a clean GPU-only directional entrance glide paired with a faster, critically-damped sliding pill on the bottom navigation bar.
+
+### Performance & Memory Safety
+
+- **Native-Speed Cold Startup**: Matched the Light Theme launch window background directly to Caisse cream (`#FFFBEE`), cached startup settings in memory, pre-warmed the bundled variable font off the main thread, eliminated startup lock contention, and deferred non-essential system queries and local storage loading until strictly after Frame 1.
+- **Zero-Relayout Navigation Bar Motion**: Switched the active bottom bar pill to pure GPU `graphicsLayer` translation to eliminate per-frame layout passes during tab switches.
+
+### Fixes & Removals
+
+- Fixed Live Register card height jumping whenever the formatted amount in words wrapped from 1 line to 2 lines.
+- Fixed tab-switching stutter, frame drops, and translucent ghosting when tapping rapidly between Counter, Calculator, History, and Settings.
+- Fixed green progress bar color mismatches in Analytics Channel Mix and Settings progress bars.
+- Scoped **Keep Screen Awake** strictly to when the Counter tab is actively visible.
+
 ## [3.0.4] - 2026-12-10
 
 ### New Features

@@ -34,7 +34,9 @@ import com.cashcounter.ledger.core.update.ApkInstaller
 import com.cashcounter.ledger.domain.history.format.HistoryCsvExporter
 import com.cashcounter.ledger.domain.settings.backup.BackupCodec
 import com.cashcounter.ledger.domain.update.model.UpdateState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val SETTINGS_ROUTE_TAG = "CaisseSettingsRoute"
 
@@ -152,7 +154,10 @@ fun SettingsRoute(
                     .onFailure { Log.e(SETTINGS_ROUTE_TAG, "CSV export payload read failed", it) }
                     .getOrNull()
                 if (payload == null) {
-                    SafePlatformActions.safeToast(context, "Could not prepare CSV export")
+                    FailsafeEventBus.report(
+                        title = "CSV export couldn't start",
+                        detail = "Unable to prepare your cash ledger CSV export.",
+                    )
                     return@launch
                 }
                 val written = SafePlatformActions.safeWriteStagedToUri(context, uri, "caisse_csv") { stream ->
@@ -163,7 +168,10 @@ fun SettingsRoute(
                     CaisseHaptics.confirm(view, hapticsEnabled)
                     SafePlatformActions.safeToast(context, "Exported ${payload.recordCount} slips to CSV")
                 } else {
-                    SafePlatformActions.safeToast(context, "Could not write CSV file")
+                    FailsafeEventBus.report(
+                        title = "CSV export couldn't complete",
+                        detail = "Unable to write the CSV file to the chosen folder.",
+                    )
                 }
             } finally {
                 viewModel.endOperation()
@@ -184,7 +192,10 @@ fun SettingsRoute(
                     .onFailure { Log.e(SETTINGS_ROUTE_TAG, "Calc PDF snapshot read failed", it) }
                     .getOrNull()
                 if (records == null) {
-                    SafePlatformActions.safeToast(context, "Could not load calculations for PDF")
+                    FailsafeEventBus.report(
+                        title = "PDF export couldn't start",
+                        detail = "Unable to load saved calculations for PDF export.",
+                    )
                     return@launch
                 }
                 val shopName = state.settings.shopName
@@ -195,7 +206,10 @@ fun SettingsRoute(
                     CaisseHaptics.confirm(view, hapticsEnabled)
                     SafePlatformActions.safeToast(context, "Exported $exportedCount calculations to PDF")
                 } else {
-                    SafePlatformActions.safeToast(context, "Could not save PDF file")
+                    FailsafeEventBus.report(
+                        title = "PDF export couldn't complete",
+                        detail = "Unable to save the calculator PDF to the chosen folder.",
+                    )
                 }
             } finally {
                 viewModel.endOperation()
@@ -216,7 +230,10 @@ fun SettingsRoute(
                     .onFailure { Log.e(SETTINGS_ROUTE_TAG, "Cash PDF snapshot read failed", it) }
                     .getOrNull()
                 if (records == null) {
-                    SafePlatformActions.safeToast(context, "Could not load cash slips for PDF")
+                    FailsafeEventBus.report(
+                        title = "Cash PDF couldn't start",
+                        detail = "Unable to load saved cash slips for PDF export.",
+                    )
                     return@launch
                 }
                 val shopName = state.settings.shopName
@@ -232,7 +249,10 @@ fun SettingsRoute(
                     CaisseHaptics.confirm(view, hapticsEnabled)
                     SafePlatformActions.safeToast(context, "Exported $exportedCount cash slips to PDF")
                 } else {
-                    SafePlatformActions.safeToast(context, "Could not save PDF file")
+                    FailsafeEventBus.report(
+                        title = "Cash PDF couldn't complete",
+                        detail = "Unable to save the register PDF to the chosen folder.",
+                    )
                 }
             } finally {
                 viewModel.endOperation()
@@ -270,7 +290,10 @@ fun SettingsRoute(
                         message = "$prefix (${payload.cashSlipCount} slips, ${payload.calcCount} calcs)",
                     )
                 } else {
-                    SafePlatformActions.safeToast(context, "Could not write backup file")
+                    FailsafeEventBus.report(
+                        title = "Backup couldn't save",
+                        detail = "Unable to write the backup file to the chosen folder.",
+                    )
                 }
             } finally {
                 SensitiveBuffer.wipe(passphrase)
@@ -411,14 +434,19 @@ fun SettingsRoute(
                     scope.launch(safeHandler) {
                         try {
                             val records = runSuspendCatching { viewModel.getAllCashCountsForPdf() }.getOrNull()
+                            val shopName = state.settings.shopName
                             val bytes = records?.let {
-                                CashSlipPdfExporter.renderRegisterReportPdfBytes(
-                                    records = it,
-                                    shopName = state.settings.shopName,
-                                    periodLabel = "All Time",
-                                )
+                                withContext(Dispatchers.IO) {
+                                    runSuspendCatching {
+                                        CashSlipPdfExporter.renderRegisterReportPdfBytes(
+                                            records = it,
+                                            shopName = shopName,
+                                            periodLabel = "All Time",
+                                        )
+                                    }.getOrNull()
+                                }
                             }
-                            val shared = bytes != null && SafePlatformActions.shareCacheExportFile(
+                            val shared = bytes != null && bytes.isNotEmpty() && SafePlatformActions.shareCacheExportFile(
                                 context = context,
                                 fileName = fileName,
                                 mimeType = "application/pdf",
@@ -429,7 +457,10 @@ fun SettingsRoute(
                             if (shared) {
                                 CaisseHaptics.confirm(view, hapticsEnabled)
                             } else {
-                                SafePlatformActions.safeToast(context, "Could not export Cash PDF on this device")
+                                FailsafeEventBus.report(
+                                    title = "Cash PDF unavailable",
+                                    detail = "Could not export or share the cash register PDF on this device.",
+                                )
                             }
                         } finally {
                             viewModel.endOperation()
@@ -486,10 +517,15 @@ fun SettingsRoute(
                     scope.launch(safeHandler) {
                         try {
                             val records = runSuspendCatching { viewModel.getAllCalculationsForPdf() }.getOrNull()
+                            val shopName = state.settings.shopName
                             val bytes = records?.let {
-                                CalculationHistoryPdfExporter.renderToPdfBytes(it, shopName = state.settings.shopName)
+                                withContext(Dispatchers.IO) {
+                                    runSuspendCatching {
+                                        CalculationHistoryPdfExporter.renderToPdfBytes(it, shopName = shopName)
+                                    }.getOrNull()
+                                }
                             }
-                            val shared = bytes != null && SafePlatformActions.shareCacheExportFile(
+                            val shared = bytes != null && bytes.isNotEmpty() && SafePlatformActions.shareCacheExportFile(
                                 context = context,
                                 fileName = fileName,
                                 mimeType = "application/pdf",
@@ -500,7 +536,10 @@ fun SettingsRoute(
                             if (shared) {
                                 CaisseHaptics.confirm(view, hapticsEnabled)
                             } else {
-                                SafePlatformActions.safeToast(context, "Could not export Calculator PDF on this device")
+                                FailsafeEventBus.report(
+                                    title = "Calculator PDF unavailable",
+                                    detail = "Could not export or share the calculator PDF on this device.",
+                                )
                             }
                         } finally {
                             viewModel.endOperation()

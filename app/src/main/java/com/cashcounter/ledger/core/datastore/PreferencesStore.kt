@@ -35,10 +35,10 @@ private val Context.cashCounterDataStore: DataStore<Preferences> by preferencesD
 class PreferencesStore(
     context: Context,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val startupSnapshotCache: StartupSnapshotCache = StartupSnapshotCache(context.applicationContext),
     private val cryptoVaultProvider: () -> CryptoVault,
 ) {
     private val dataStore = context.applicationContext.cashCounterDataStore
-    private val startupSnapshotCache = StartupSnapshotCache(context.applicationContext)
 
     private object Keys {
         val SHOW_COINS = booleanPreferencesKey("show_coins")

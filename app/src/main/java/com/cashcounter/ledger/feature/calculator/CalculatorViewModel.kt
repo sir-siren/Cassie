@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.cashcounter.ledger.core.common.runSuspendCatching
 import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
 import com.cashcounter.ledger.core.model.CalculationRecord
+import com.cashcounter.ledger.core.safety.FailsafeEventBus
 import com.cashcounter.ledger.domain.calculator.math.CalculatorEngine
 import com.cashcounter.ledger.domain.calculator.repository.CalculatorHistoryRepository
 import com.cashcounter.ledger.domain.settings.repository.PreferencesRepository
@@ -30,7 +31,9 @@ class CalculatorViewModel(
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
-    private val safeHandler = safeCoroutineExceptionHandler()
+    private val safeHandler = safeCoroutineExceptionHandler { err ->
+        FailsafeEventBus.reportThrowable("Calculator action paused", err)
+    }
     private val draftFlow = MutableStateFlow(CalculatorDraft())
     private var saveJob: Job? = null
 
@@ -349,12 +352,18 @@ class CalculatorViewModel(
     fun deleteHistoryItem(id: Long) {
         viewModelScope.launch(safeHandler) {
             runSuspendCatching { historyRepository.delete(id) }
+                .onFailure { err ->
+                    FailsafeEventBus.reportThrowable("Could not delete calculation", err)
+                }
         }
     }
 
     fun clearHistory() {
         viewModelScope.launch(safeHandler) {
             runSuspendCatching { historyRepository.clearAll() }
+                .onFailure { err ->
+                    FailsafeEventBus.reportThrowable("Could not clear calculator tape", err)
+                }
         }
     }
 

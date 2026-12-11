@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -39,9 +38,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+
+private val NavPillShape = RoundedCornerShape(10.dp)
 
 /**
  * Full-width flat bottom navigation bar for Light & AMOLED Dark themes with a buttery
@@ -76,12 +76,6 @@ fun CaisseNavigationBar(
             val barHeight = 52.dp
             val pillWidth = 64.dp
             val pillHeight = 34.dp
-            val pillShape = RoundedCornerShape(10.dp)
-            val pillBg by animateColorAsState(
-                targetValue = palette.navPillBg,
-                animationSpec = motion.fastEffectsSpec(),
-                label = "nav_sliding_pill_bg",
-            )
 
             BoxWithConstraints(
                 modifier = Modifier
@@ -98,16 +92,18 @@ fun CaisseNavigationBar(
                 )
                 val pillTopOffset = (barHeight - pillHeight) / 2
 
-                // Gliding active tab pill behind the tab icons
+                // GPU-only gliding active tab pill behind the tab icons (zero per-frame relayout)
                 Box(
                     modifier = Modifier
-                        .offset {
-                            val pillX = slotWidth.toPx() * animatedIndexState.value + (slotWidth.toPx() - pillWidth.toPx()) / 2f
-                            IntOffset(pillX.toInt(), pillTopOffset.roundToPx())
+                        .graphicsLayer {
+                            val slotPx = slotWidth.toPx()
+                            val pillPx = pillWidth.toPx()
+                            translationX = slotPx * animatedIndexState.value + (slotPx - pillPx) / 2f
+                            translationY = pillTopOffset.toPx()
                         }
                         .size(width = pillWidth, height = pillHeight)
-                        .clip(pillShape)
-                        .background(pillBg),
+                        .clip(NavPillShape)
+                        .background(palette.navPillBg),
                 )
 
                 Row(
@@ -167,7 +163,7 @@ fun CaisseNavigationBar(
                                     Box(
                                         modifier = Modifier
                                             .size(width = pillWidth, height = pillHeight)
-                                            .clip(pillShape)
+                                            .clip(NavPillShape)
                                             .background(hoverBg),
                                     )
                                 }

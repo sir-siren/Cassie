@@ -67,7 +67,7 @@ fun HistoryRoute(
         scope.launch(safeHandler) {
             val lang = state.wordsLanguage
             val shopName = state.shopName
-            val ok = SafePlatformActions.safeWriteStagedToUri(context, uri, ".pdf") { stream ->
+            val ok = SafePlatformActions.safeWriteStagedToUri(context, uri, "slip_pdf") { stream ->
                 CashSlipPdfExporter.exportSingleSlipToPdf(
                     record = record,
                     wordsLanguage = lang,
@@ -96,7 +96,7 @@ fun HistoryRoute(
                 viewModel.getPeriodRecordsForAuditPdf()
             }
             val shopName = state.shopName
-            val ok = SafePlatformActions.safeWriteStagedToUri(context, uri, ".pdf") { stream ->
+            val ok = SafePlatformActions.safeWriteStagedToUri(context, uri, "audit_pdf") { stream ->
                 CashSlipPdfExporter.exportRegisterReportToPdf(
                     records = records,
                     outputStream = stream,
@@ -156,7 +156,10 @@ fun HistoryRoute(
                     if (shared) {
                         CaisseHaptics.confirm(view, hapticsEnabled)
                     } else {
-                        SafePlatformActions.safeToast(context, "Could not export audit PDF on this device")
+                        FailsafeEventBus.report(
+                            title = "Audit PDF unavailable",
+                            detail = "Could not export or share the audit PDF on this device.",
+                        )
                     }
                 }
             }
@@ -251,7 +254,10 @@ fun HistoryRoute(
                     if (shared) {
                         CaisseHaptics.confirm(view, hapticsEnabled)
                     } else {
-                        SafePlatformActions.safeToast(context, "Could not export PDF on this device")
+                        FailsafeEventBus.report(
+                            title = "PDF export unavailable",
+                            detail = "Could not export or share the cash slip PDF on this device.",
+                        )
                     }
                 }
             }

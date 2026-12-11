@@ -38,6 +38,8 @@ object SafePlatformActions {
     private const val TAG = "CaissePlatformIO"
     private const val EXPORTS_DIR = "exports"
     private const val TEMP_EXPORT_DIR = "export_staging"
+    private const val UPDATES_DIR = "updates"
+    private const val EXPORT_CACHE_TTL_MS = 30L * 60L * 1000L
     private val mainHandler = Handler(Looper.getMainLooper())
 
     fun safeToast(
@@ -127,6 +129,7 @@ object SafePlatformActions {
         runSuspendCatching {
             val safeName = sanitizeExportFileName(fileName)
             val exportsDir = File(context.cacheDir, EXPORTS_DIR).apply { mkdirs() }
+            pruneStaleFiles(exportsDir, EXPORT_CACHE_TTL_MS)
             val targetFile = File(exportsDir, safeName)
             val canonicalDir = exportsDir.canonicalPath + File.separator
             if (!targetFile.canonicalPath.startsWith(canonicalDir)) {
@@ -179,7 +182,8 @@ object SafePlatformActions {
     ): Result<T> = withContext(Dispatchers.IO) {
         runSuspendCatching {
             val stagingDir = File(context.cacheDir, TEMP_EXPORT_DIR).apply { mkdirs() }
-            val tempFile = File.createTempFile(tempPrefix, ".tmp", stagingDir)
+            val safePrefix = sanitizeTempPrefix(tempPrefix)
+            val tempFile = File.createTempFile(safePrefix, ".tmp", stagingDir)
             try {
                 val result = FileOutputStream(tempFile).use { tempOut ->
                     val r = writer(tempOut)
@@ -264,8 +268,55 @@ object SafePlatformActions {
             ?: throw IOException("Document provider returned a null output stream.")
     }
 
-    private fun sanitizeExportFileName(raw: String): String {
-        val cleaned = raw.trim().replace(Regex("[^A-Za-z0-9._-]"), "_")
-        return cleaned.ifBlank { "caisse_export.dat" }.take(96)
+    /**
+     * Deletes all temporary financial export files, staged PDF/CSV buffers, and downloaded update
+     * packages from private app cache. Invoked during full encrypted data wipe.
+     */
+    fun clearAllExportCaches(context: Context) {
+        val cacheRoot = context.applicationContext?.cacheDir ?: context.cacheDir
+        listOf(EXPORTS_DIR, TEMP_EXPORT_DIR, UPDATES_DIR).forEach { dirName ->
+            runCatching {
+                val dir = File(cacheRoot, dirName)
+                if (dir.exists() && dir.isDirectory) {
+                    dir.listFiles()?.forEach { child ->
+                        runCatching { child.deleteRecursively() }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun pruneStaleFiles(dir: File, maxAgeMs: Long, nowMs: Long = System.currentTimeMillis()) {
+        runCatching {
+            val cutoff = nowMs - maxAgeMs
+            dir.listFiles()?.forEach { child ->
+                if (child.isFile && child.lastModified() in 1L until cutoff) {
+                    runCatching { child.delete() }
+                }
+            }
+        }
+    }
+
+    internal fun sanitizeTempPrefix(raw: String): String {
+        val cleaned = raw.filter { it.isLetterOrDigit() || it == '_' }.trim('_')
+        val normalized = if (cleaned.startsWith("caisse_", ignoreCase = true)) {
+            cleaned.lowercase()
+        } else if (cleaned.isEmpty()) {
+            "caisse_stage"
+        } else {
+            "caisse_${cleaned.lowercase()}"
+        }
+        return normalized.take(32)
+    }
+
+    internal fun sanitizeExportFileName(raw: String): String {
+        var cleaned = raw.trim()
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+        while (cleaned.contains("..")) {
+            cleaned = cleaned.replace("..", "_")
+        }
+        cleaned = cleaned.trimStart('.', '_', '-')
+        val safe = cleaned.ifBlank { "caisse_export.dat" }.take(96)
+        return if (safe.startsWith('.')) "caisse_$safe".take(96) else safe
     }
 }

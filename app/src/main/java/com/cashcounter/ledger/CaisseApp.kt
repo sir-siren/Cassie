@@ -1,14 +1,9 @@
 package com.cashcounter.ledger
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,15 +28,22 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -62,7 +64,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.cashcounter.ledger.core.designsystem.CaisseBrandMint
 import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
+import com.cashcounter.ledger.core.designsystem.ExpressiveEasing
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.designsystem.LocalPowerSaveMode
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.safety.FailsafeEventBus
 import com.cashcounter.ledger.core.ui.BackdropBlurState
@@ -191,7 +195,37 @@ private fun CashLedgerAppContentLazy(
     }
 
     var activeTab by rememberSaveable { mutableStateOf(AppDestination.COUNTER) }
-    val saveableStateHolder = rememberSaveableStateHolder()
+    val mountedTabs = remember { mutableStateListOf<AppDestination>() }
+    if (activeTab !in mountedTabs) {
+        mountedTabs.add(activeTab)
+    }
+    var lastTabOrdinal by remember { mutableIntStateOf(activeTab.ordinal) }
+    var slideDirection by remember { mutableFloatStateOf(1f) }
+    val tabEntranceProgress = remember { Animatable(1f) }
+    val powerSaveMode = LocalPowerSaveMode.current
+
+    if (activeTab.ordinal != lastTabOrdinal) {
+        slideDirection = if (activeTab.ordinal > lastTabOrdinal) 1f else -1f
+        lastTabOrdinal = activeTab.ordinal
+    }
+
+    var hasRenderedInitialTab by remember { mutableStateOf(false) }
+    LaunchedEffect(activeTab) {
+        if (!hasRenderedInitialTab) {
+            hasRenderedInitialTab = true
+            tabEntranceProgress.snapTo(1f)
+        } else {
+            tabEntranceProgress.snapTo(0f)
+            tabEntranceProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = if (powerSaveMode) 65 else 135,
+                    easing = ExpressiveEasing.EmphasizedDecelerate,
+                ),
+            )
+        }
+    }
+
     val counterListState = rememberLazyListState()
     val historyListState = rememberLazyListState()
     val settingsListState = rememberLazyListState()
@@ -264,73 +298,71 @@ private fun CashLedgerAppContentLazy(
                 val windowTier = WindowSizeTier.fromWidth(maxWidth)
                 val windowPosture = WindowPosture.resolve(maxWidth, maxHeight)
                 val palette = ExpressiveTheme.palette
-                val motion = ExpressiveTheme.motion
 
         val screenContent: @Composable (Modifier) -> Unit = { contentMod ->
             CompositionLocalProvider(LocalWindowPosture provides windowPosture) {
-                AnimatedContent(
-                    targetState = activeTab,
-                    modifier = contentMod,
-                    transitionSpec = {
-                        val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
-                        (fadeIn(motion.fastEffectsSpec()) +
-                            slideInHorizontally(
-                                animationSpec = motion.defaultSpatialSpec(),
-                                initialOffsetX = { width -> (width * 0.06f * direction).toInt() },
-                            ) +
-                            scaleIn(
-                                initialScale = 0.985f,
-                                animationSpec = motion.defaultSpatialSpec(),
-                            )) togetherWith (fadeOut(motion.fastEffectsSpec()) +
-                            slideOutHorizontally(
-                                animationSpec = motion.fastSpatialSpec(),
-                                targetOffsetX = { width -> (-width * 0.04f * direction).toInt() },
-                            ))
-                    },
-                    label = "caisse_tab_transition",
-                ) { destination ->
-                    saveableStateHolder.SaveableStateProvider(key = destination.name) {
-                        when (destination) {
-                            AppDestination.COUNTER -> CounterRoute(
-                                viewModel = remember(counterViewModelProvider) { counterViewModelProvider() },
-                                windowTier = windowTier,
-                                modifier = Modifier.fillMaxSize(),
-                                listState = counterListState,
-                            )
-                            AppDestination.CALCULATOR -> CalculatorRoute(
-                                viewModel = remember(calculatorViewModelProvider) { calculatorViewModelProvider() },
-                                windowTier = windowTier,
-                                onResetCounterCounts = { counterViewModelProvider().resetCountsOnly() },
-                                onApplyToCounterTarget = { targetAmount ->
-                                    counterViewModelProvider().applyExpectedFromCalculator(targetAmount)
-                                    activeTab = AppDestination.COUNTER
-                                },
-                                onLoadSplitToCounter = { splitCounts ->
-                                    counterViewModelProvider().loadFromNoteSplitter(splitCounts)
-                                    activeTab = AppDestination.COUNTER
-                                },
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            AppDestination.HISTORY -> HistoryRoute(
-                                viewModel = remember(historyViewModelProvider) { historyViewModelProvider() },
-                                windowTier = windowTier,
-                                onReloadInCounter = { record ->
-                                    counterViewModelProvider().loadRecordForEdit(record)
-                                    activeTab = AppDestination.COUNTER
-                                },
-                                modifier = Modifier.fillMaxSize(),
-                                listState = historyListState,
-                            )
-                            AppDestination.SETTINGS -> SettingsRoute(
-                                viewModel = remember(settingsViewModelProvider) { settingsViewModelProvider() },
-                                windowTier = windowTier,
-                                onDataWiped = {
-                                    counterViewModelProvider().clearAll()
-                                    calculatorViewModelProvider().onClearAll()
-                                },
-                                modifier = Modifier.fillMaxSize(),
-                                listState = settingsListState,
-                            )
+                Box(modifier = contentMod) {
+                    mountedTabs.forEach { destination ->
+                        key(destination) {
+                            val isSelected = destination == activeTab
+                            val tabModifier = if (isSelected) {
+                                Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        val progress = tabEntranceProgress.value
+                                        alpha = 0.86f + (0.14f * progress)
+                                        translationX = (1f - progress) * 10.dp.toPx() * slideDirection
+                                    }
+                            } else {
+                                Modifier
+                                    .clearAndSetSemantics {}
+                                    .layout { _, _ -> layout(0, 0) {} }
+                            }
+                            Box(modifier = tabModifier) {
+                                when (destination) {
+                                    AppDestination.COUNTER -> CounterRoute(
+                                        viewModel = remember(counterViewModelProvider) { counterViewModelProvider() },
+                                        windowTier = windowTier,
+                                        modifier = Modifier.fillMaxSize(),
+                                        listState = counterListState,
+                                        isActive = isSelected,
+                                    )
+                                    AppDestination.CALCULATOR -> CalculatorRoute(
+                                        viewModel = remember(calculatorViewModelProvider) { calculatorViewModelProvider() },
+                                        windowTier = windowTier,
+                                        onResetCounterCounts = { counterViewModelProvider().resetCountsOnly() },
+                                        onApplyToCounterTarget = { targetAmount ->
+                                            counterViewModelProvider().applyExpectedFromCalculator(targetAmount)
+                                            activeTab = AppDestination.COUNTER
+                                        },
+                                        onLoadSplitToCounter = { splitCounts ->
+                                            counterViewModelProvider().loadFromNoteSplitter(splitCounts)
+                                            activeTab = AppDestination.COUNTER
+                                        },
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                    AppDestination.HISTORY -> HistoryRoute(
+                                        viewModel = remember(historyViewModelProvider) { historyViewModelProvider() },
+                                        windowTier = windowTier,
+                                        onReloadInCounter = { record ->
+                                            counterViewModelProvider().loadRecordForEdit(record)
+                                            activeTab = AppDestination.COUNTER
+                                        },
+                                        modifier = Modifier.fillMaxSize(),
+                                        listState = historyListState,
+                                    )
+                                    AppDestination.SETTINGS -> SettingsRoute(
+                                        viewModel = remember(settingsViewModelProvider) { settingsViewModelProvider() },
+                                        windowTier = windowTier,
+                                        onDataWiped = {
+                                            counterViewModelProvider().clearAll()
+                                            calculatorViewModelProvider().onClearAll()
+                                        },
+                                        modifier = Modifier.fillMaxSize(),
+                                        listState = settingsListState,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

@@ -4,7 +4,10 @@ import android.content.Context
 import com.cashcounter.ledger.core.common.runSuspendCatching
 import com.cashcounter.ledger.core.database.AppDatabase
 import com.cashcounter.ledger.core.datastore.PreferencesStore
+import com.cashcounter.ledger.core.datastore.StartupSnapshotCache
+import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.security.CryptoVault
+import com.cashcounter.ledger.core.ui.SafePlatformActions
 import com.cashcounter.ledger.data.calculator.RoomCalculatorHistoryRepository
 import com.cashcounter.ledger.data.counter.RoomCashCountRepository
 import com.cashcounter.ledger.data.counter.RoomDrawerTemplateRepository
@@ -45,9 +48,19 @@ class AppContainer(context: Context) {
         AppDatabase.getInstance(appContext, cryptoVault)
     }
 
-    private val preferencesStore: PreferencesStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        PreferencesStore(context = appContext, ioDispatcher = Dispatchers.IO) { cryptoVault }
+    private val startupSnapshotCache: StartupSnapshotCache by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        StartupSnapshotCache(appContext)
     }
+
+    private val preferencesStore: PreferencesStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        PreferencesStore(
+            context = appContext,
+            ioDispatcher = Dispatchers.IO,
+            startupSnapshotCache = startupSnapshotCache,
+        ) { cryptoVault }
+    }
+
+    fun readCachedStartupSettings(): UserSettings? = startupSnapshotCache.readOrNull()
 
     val cashCountRepository: CashCountRepository by lazy(LazyThreadSafetyMode.NONE) {
         RoomCashCountRepository(ioDispatcher = Dispatchers.IO) { database }
@@ -73,8 +86,9 @@ class AppContainer(context: Context) {
         GitHubAppUpdateRepository(context = appContext, ioDispatcher = Dispatchers.IO)
     }
 
-    /** Pre-warms DataStore asynchronously at process start without blocking the main thread. */
+    /** Pre-warms startup snapshot and DataStore asynchronously at process start without blocking main thread. */
     suspend fun prewarmPreferences() = withContext(Dispatchers.IO) {
+        runCatching { startupSnapshotCache.readOrNull() }
         runSuspendCatching { preferencesRepository.settings.first() }
     }
 
@@ -96,5 +110,6 @@ class AppContainer(context: Context) {
         runSuspendCatching { drawerTemplateRepository.clearAll() }
         runSuspendCatching { calculatorHistoryRepository.clearAll() }
         runSuspendCatching { preferencesRepository.clearDraft() }
+        runCatching { SafePlatformActions.clearAllExportCaches(appContext) }
     }
 }

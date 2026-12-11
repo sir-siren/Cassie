@@ -1,6 +1,9 @@
 package com.cashcounter.ledger.core
 
+import android.content.Context
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.cashcounter.ledger.core.datastore.StartupSnapshotCache
 import com.cashcounter.ledger.core.designsystem.BatterySaverExpressiveMotion
 import com.cashcounter.ledger.core.designsystem.DefaultExpressiveMotion
 import com.cashcounter.ledger.core.model.CalculationRecord
@@ -8,18 +11,26 @@ import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.safety.CaisseCrashShield
+import com.cashcounter.ledger.core.safety.FailsafeEventBus
 import com.cashcounter.ledger.core.testing.FakePreferencesRepository
 import com.cashcounter.ledger.core.ui.HapticAction
 import com.cashcounter.ledger.core.ui.HapticDispatchMode
 import com.cashcounter.ledger.core.ui.HapticFeedbackPolicy
 import com.cashcounter.ledger.core.ui.HapticHardwareTier
+import com.cashcounter.ledger.core.ui.SafePlatformActions
 import com.cashcounter.ledger.core.ui.WindowPosture
+import com.cashcounter.ledger.core.update.ApkInstallLaunchResult
+import com.cashcounter.ledger.core.update.ApkInstaller
+import com.cashcounter.ledger.domain.calculator.repository.CalculatorHistoryRepository
 import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
 import com.cashcounter.ledger.domain.settings.backup.BackupCodec
 import com.cashcounter.ledger.domain.settings.backup.BackupEncodeResult
 import com.cashcounter.ledger.domain.settings.backup.BackupImportResult
 import com.cashcounter.ledger.domain.settings.backup.PortableSettings
 import com.cashcounter.ledger.feature.counter.CashCounterViewModel
+import com.cashcounter.ledger.feature.settings.SettingsViewModel
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -335,6 +346,145 @@ class HardeningAndFeaturesTest {
         assertNotEquals(DefaultExpressiveMotion, BatterySaverExpressiveMotion)
     }
 
+    // -------------------------------------------------------------------------
+    // 5. Security, Cache Hygiene, ApkInstaller & Failsafe Recovery
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun safePlatformActionsSanitizesTempPrefixFilenamesAndWipesExportCaches() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        // Short/dotfile/empty temp prefixes always normalize to safe >= 7 char non-dot prefixes
+        listOf("", ".", ".pdf", ".csv", "a", "../../evil").forEach { raw ->
+            val sanitized = SafePlatformActions.sanitizeTempPrefix(raw)
+            assertTrue("Prefix must be >= 3 chars for File.createTempFile: $sanitized", sanitized.length >= 3)
+            assertFalse("Prefix must not start with dot: $sanitized", sanitized.startsWith('.'))
+            assertTrue("Prefix must start with caisse_: $sanitized", sanitized.startsWith("caisse_"))
+        }
+
+        // Export filenames strip path traversal, dotfiles, and dangerous chars
+        val traversal = SafePlatformActions.sanitizeExportFileName("../../secret/.env")
+        assertFalse(traversal.contains(".."))
+        assertFalse(traversal.contains("/"))
+        assertFalse(traversal.startsWith('.'))
+
+        val dotOnly = SafePlatformActions.sanitizeExportFileName("....")
+        assertEquals("caisse_export.dat", dotOnly)
+
+        val dotFile = SafePlatformActions.sanitizeExportFileName(".hidden_slip.pdf")
+        assertFalse(dotFile.startsWith('.'))
+        assertTrue(dotFile.endsWith(".pdf"))
+
+        // clearAllExportCaches removes files from exports, export_staging, and updates
+        val exportsFile = File(File(context.cacheDir, "exports").apply { mkdirs() }, "slip.pdf").apply { writeText("x") }
+        val stagingFile = File(File(context.cacheDir, "export_staging").apply { mkdirs() }, "stage.tmp").apply { writeText("y") }
+        val updateFile = File(File(context.cacheDir, "updates").apply { mkdirs() }, "caisse-update.apk").apply { writeText("z") }
+        assertTrue(exportsFile.exists() && stagingFile.exists() && updateFile.exists())
+
+        SafePlatformActions.clearAllExportCaches(context)
+        assertFalse(exportsFile.exists())
+        assertFalse(stagingFile.exists())
+        assertFalse(updateFile.exists())
+    }
+
+    @Test
+    fun apkInstallerRejectsTraversalDirectoriesAndEmptyFiles() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+        val outsideFile = File(context.cacheDir, "outside.apk").apply { writeText("fake") }
+        val emptyApk = File(updatesDir, "empty.apk").apply { writeBytes(ByteArray(0)) }
+
+        try {
+            assertTrue(ApkInstaller.installApk(context, outsideFile.absolutePath) is ApkInstallLaunchResult.Error)
+            assertTrue(ApkInstaller.installApk(context, updatesDir.absolutePath) is ApkInstallLaunchResult.Error)
+            assertTrue(ApkInstaller.installApk(context, emptyApk.absolutePath) is ApkInstallLaunchResult.Error)
+            assertTrue(
+                ApkInstaller.installApk(context, "${updatesDir.absolutePath}/../outside.apk") is ApkInstallLaunchResult.Error,
+            )
+        } finally {
+            outsideFile.delete()
+            emptyApk.delete()
+        }
+    }
+
+    @Test
+    fun startupSnapshotCacheValidatesCorruptedPreferencesSafely() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val testPrefsName = "test_startup_snapshot_security"
+        val rawPrefs = context.getSharedPreferences(testPrefsName, Context.MODE_PRIVATE)
+        rawPrefs.edit()
+            .putBoolean("init", true)
+            .putString("theme", "INVALID_INJECTED_THEME")
+            .putString("lang", "UNKNOWN_LANG")
+            .putInt("gst", 999)
+            .putInt("backup_remind", 999)
+            .putLong("last_backup_ts", -5000L)
+            .putString("shop_name", "A".repeat(200))
+            .commit()
+
+        val cache = StartupSnapshotCache(context, prefsName = testPrefsName)
+        val snapshot = cache.readOrNull()
+        assertTrue(snapshot != null)
+        assertEquals("SYSTEM", snapshot?.themeMode)
+        assertEquals(18, snapshot?.defaultGstPercent)
+        assertEquals(0, snapshot?.backupReminderDays)
+        assertEquals(0L, snapshot?.lastBackupTimestampMillis)
+        assertEquals(60, snapshot?.shopName?.length)
+
+        rawPrefs.edit().clear().commit()
+    }
+
+    @Test
+    fun viewModelWriteFailuresReportSanitizedFailsafeNoticeWithoutCrashing() = runBlocking {
+        FailsafeEventBus.dismiss()
+        val prefs = FakePreferencesRepository(UserSettings(onboardingCompleted = true))
+        val failingCashRepo = object : CashCountRepository by NoOpCashCountRepository() {
+            override suspend fun save(record: CashCountRecord): Long {
+                throw IOException("Disk full while writing Ramesh Traders ₹5,00,000")
+            }
+        }
+        val counterVm = CashCounterViewModel(failingCashRepo, prefs)
+        val collector = launch(Dispatchers.Unconfined) { counterVm.uiState.collect {} }
+
+        counterVm.setCount("N500", "2")
+        counterVm.uiState.first { it.grandTotal == BigInteger.valueOf(1_000L) }
+        var onSavedCalled = false
+        counterVm.saveCurrentCount { onSavedCalled = true }
+
+        val deadline = System.currentTimeMillis() + 2_000L
+        while (FailsafeEventBus.notice.value == null && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20L)
+        }
+        val notice = FailsafeEventBus.notice.value
+        assertFalse(onSavedCalled)
+        assertTrue(notice != null)
+        assertEquals("Recovered Safely", notice?.title)
+        assertTrue(notice?.detail?.contains("Could not save cash slip") == true)
+        assertFalse("Failsafe detail must never leak raw party name", notice?.detail?.contains("Ramesh") == true)
+        assertFalse("Failsafe detail must never leak raw amounts", notice?.detail?.contains("5,00,000") == true)
+        FailsafeEventBus.dismiss()
+        collector.cancel()
+
+        // Settings wipe failure also reports sanitized notice cleanly
+        val settingsVm = SettingsViewModel(
+            preferencesRepository = prefs,
+            cashCountRepository = NoOpCashCountRepository(),
+            calculatorHistoryRepository = NoOpCalcHistoryRepository(),
+            wipeAllAction = { throw IOException("Storage busy") },
+        )
+        var wipeCompleted = false
+        settingsVm.wipeAllData { wipeCompleted = true }
+
+        val wipeDeadline = System.currentTimeMillis() + 2_000L
+        while (FailsafeEventBus.notice.value == null && System.currentTimeMillis() < wipeDeadline) {
+            Thread.sleep(20L)
+        }
+        assertFalse(wipeCompleted)
+        assertEquals("Recovered Safely", FailsafeEventBus.notice.value?.title)
+        assertTrue(FailsafeEventBus.notice.value?.detail?.contains("Could not clear saved data") == true)
+        FailsafeEventBus.dismiss()
+    }
+
     private class NoOpCashCountRepository : CashCountRepository {
         private val listFlow = MutableStateFlow<List<CashCountRecord>>(emptyList())
         override fun observeAll(): Flow<List<CashCountRecord>> = listFlow
@@ -344,6 +494,17 @@ class HardeningAndFeaturesTest {
         override suspend fun getAllSnapshot(): List<CashCountRecord> = emptyList()
         override suspend fun save(record: CashCountRecord): Long = 1L
         override suspend fun saveAll(records: List<CashCountRecord>) = Unit
+        override suspend fun delete(id: Long) = Unit
+        override suspend fun clearAll() = Unit
+    }
+
+    private class NoOpCalcHistoryRepository : CalculatorHistoryRepository {
+        private val listFlow = MutableStateFlow<List<CalculationRecord>>(emptyList())
+        override fun observeRecent(limit: Int): Flow<List<CalculationRecord>> = listFlow
+        override fun observeCount(): Flow<Int> = MutableStateFlow(0)
+        override suspend fun getAllSnapshot(): List<CalculationRecord> = emptyList()
+        override suspend fun save(record: CalculationRecord): Long = 1L
+        override suspend fun saveAll(records: List<CalculationRecord>) = Unit
         override suspend fun delete(id: Long) = Unit
         override suspend fun clearAll() = Unit
     }

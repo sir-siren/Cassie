@@ -60,18 +60,18 @@ class ExpressiveMotionScheme(
             )
         }
 
-    // Fluid glide spring for sliding pills, segmented controls, and bottom nav indicators.
+    // Crisp, responsive glide spring for sliding pills, segmented controls, and bottom nav indicators.
     fun <T> slidingPillSpec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
         if (batterySaverMode) {
             spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = 1800f,
+                stiffness = 2400f,
                 visibilityThreshold = visibilityThreshold,
             )
         } else {
             spring(
-                dampingRatio = 0.78f,
-                stiffness = 420f,
+                dampingRatio = 0.88f,
+                stiffness = 920f,
                 visibilityThreshold = visibilityThreshold,
             )
         }

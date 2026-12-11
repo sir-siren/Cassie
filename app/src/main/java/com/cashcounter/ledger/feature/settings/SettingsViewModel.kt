@@ -14,6 +14,7 @@ import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.DrawerTemplate
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.model.WordsLanguage
+import com.cashcounter.ledger.core.safety.FailsafeEventBus
 import com.cashcounter.ledger.core.security.SensitiveBuffer
 import com.cashcounter.ledger.domain.calculator.repository.CalculatorHistoryRepository
 import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
@@ -106,6 +107,7 @@ class SettingsViewModel(
     private val safeHandler = safeCoroutineExceptionHandler { err ->
         Log.e(TAG, "Uncaught SettingsViewModel coroutine error", err)
         activeOperationFlow.value = null
+        FailsafeEventBus.reportThrowable("Settings action paused", err)
     }
     private val updateStateFlow = MutableStateFlow<UpdateState>(UpdateState.Idle)
     private val activeOperationFlow = MutableStateFlow<SettingsOperation?>(null)
@@ -684,10 +686,11 @@ class SettingsViewModel(
 
     fun wipeAllData(onCompleted: () -> Unit) {
         viewModelScope.launch(safeHandler) {
-            val result = runSuspendCatching { wipeAllAction() }
-            if (result.isSuccess) {
-                onCompleted()
-            }
+            runSuspendCatching { wipeAllAction() }
+                .onSuccess { onCompleted() }
+                .onFailure { err ->
+                    FailsafeEventBus.reportThrowable("Could not clear saved data", err)
+                }
         }
     }
 

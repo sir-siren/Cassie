@@ -52,8 +52,12 @@ class AppUpdateDomainTest {
         assertFalse(UpdateValidator.isAllowedGitHubUrl("http://github.com/octocat/caisse/app.apk"))
         assertFalse(UpdateValidator.isAllowedGitHubUrl("https://evil.example.com/app.apk"))
         assertFalse(UpdateValidator.isAllowedGitHubUrl("https://github.com@evil.example.com/app.apk"))
+        assertFalse(UpdateValidator.isAllowedGitHubUrl("https://api.github.com\\@evil.example.com/app.apk"))
+        assertFalse(UpdateValidator.isAllowedGitHubUrl("https://github.com/octocat/caisse/app.apk\r\nX-Inject: 1"))
+        assertFalse(UpdateValidator.isAllowedGitHubUrl("https://github.com/octocat/caisse/app .apk"))
         assertFalse(UpdateValidator.isAllowedGitHubUrl("https://127.0.0.1/app.apk"))
         assertFalse(UpdateValidator.isAllowedGitHubUrl("https://github.com:8443/app.apk"))
+        assertTrue(UpdateValidator.isAllowedGitHubUrl("https://github.com:443/octocat/caisse/app.apk"))
     }
 
     @Test
