@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,8 +62,8 @@ fun CalculatorMarginSheet(
     val isLight = !palette.isDark
     val fieldColors = caisseTextFieldColors()
 
-    var costText by remember { mutableStateOf("") }
-    var sellText by remember(initialSellValue) {
+    var costText by rememberSaveable { mutableStateOf("") }
+    var sellText by rememberSaveable(initialSellValue) {
         mutableStateOf(
             if (initialSellValue != null && initialSellValue.compareTo(BigDecimal.ZERO) > 0) {
                 CalculatorEngine.formatPlainForReuse(initialSellValue)
@@ -87,6 +91,8 @@ fun CalculatorMarginSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 4.dp)
                 .testTag("calc_margin_sheet"),
             verticalArrangement = Arrangement.spacedBy(12.dp),

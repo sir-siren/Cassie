@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -61,8 +62,8 @@ fun SettingsRoute(
             FailsafeEventBus.reportThrowable("Settings action paused", err)
         }
     }
-    var showWipeConfirm by remember { mutableStateOf(false) }
-    var showBackupPassphraseDialog by remember { mutableStateOf(false) }
+    var showWipeConfirm by rememberSaveable { mutableStateOf(false) }
+    var showBackupPassphraseDialog by rememberSaveable { mutableStateOf(false) }
     val pendingExportPassphraseRef = remember { arrayOfNulls<CharArray>(1) }
 
     fun consumePendingExportPassphrase(): CharArray? {

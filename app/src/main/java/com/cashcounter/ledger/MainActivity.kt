@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.view.WindowManager
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
@@ -31,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +63,7 @@ import com.cashcounter.ledger.core.ui.BiometricLockController
 import com.cashcounter.ledger.core.ui.LocalExternalPickerGuard
 import com.cashcounter.ledger.core.ui.SafePlatformActions
 import com.cashcounter.ledger.di.AppContainer
+import com.cashcounter.ledger.navigation.AppDestination
 import kotlinx.coroutines.yield
 
 class MainActivity : FragmentActivity() {
@@ -67,9 +71,17 @@ class MainActivity : FragmentActivity() {
     private val appContainer: AppContainer
         get() = (application as CaisseApplication).appContainer
 
+    private var pendingLaunchTab by mutableStateOf<AppDestination?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        runCatching { enableEdgeToEdge() }
+        runCatching {
+            enableEdgeToEdge()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
+            }
+        }
+        pendingLaunchTab = parseAllowedLaunchTab(intent)
         val initialSnapshot = appContainer.readCachedStartupSettings()
         if (initialSnapshot?.privacyScreenEnabled == true) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -204,36 +216,49 @@ class MainActivity : FragmentActivity() {
                 effectiveSettings.onboardingCompleted &&
                 !isUnlocked
 
-            LaunchedEffect(lockActive) {
-                if (lockActive) {
+            val wasLockActive = remember { mutableStateOf(false) }
+            SideEffect {
+                if (lockActive && !wasLockActive.value) {
                     triggerUnlock()
                 }
+                wasLockActive.value = lockActive
             }
 
-            DisposableEffect(darkTheme) {
-                runCatching {
-                    enableEdgeToEdge(
-                        statusBarStyle = if (darkTheme) {
-                            SystemBarStyle.dark(Color.TRANSPARENT)
-                        } else {
-                            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                        },
-                        navigationBarStyle = if (darkTheme) {
-                            SystemBarStyle.dark(Color.TRANSPARENT)
-                        } else {
-                            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                        },
-                    )
+            val lastAppliedDarkTheme = remember { mutableStateOf<Boolean?>(null) }
+            SideEffect {
+                if (lastAppliedDarkTheme.value != darkTheme) {
+                    lastAppliedDarkTheme.value = darkTheme
+                    runCatching {
+                        enableEdgeToEdge(
+                            statusBarStyle = if (darkTheme) {
+                                SystemBarStyle.dark(Color.TRANSPARENT)
+                            } else {
+                                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                            },
+                            navigationBarStyle = if (darkTheme) {
+                                SystemBarStyle.dark(Color.TRANSPARENT)
+                            } else {
+                                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                            },
+                        )
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            window.isNavigationBarContrastEnforced = false
+                        }
+                    }
                 }
-                onDispose {}
             }
 
-            LaunchedEffect(effectiveSettings.privacyScreenEnabled, lockActive) {
-                runCatching {
-                    if (effectiveSettings.privacyScreenEnabled || lockActive) {
-                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    } else {
-                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            val requireSecureWindow = effectiveSettings.privacyScreenEnabled || lockActive
+            val lastSecureFlag = remember { mutableStateOf<Boolean?>(null) }
+            SideEffect {
+                if (lastSecureFlag.value != requireSecureWindow) {
+                    lastSecureFlag.value = requireSecureWindow
+                    runCatching {
+                        if (requireSecureWindow) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        }
                     }
                 }
             }
@@ -266,10 +291,39 @@ class MainActivity : FragmentActivity() {
                         CashLedgerAppShell(
                             container = appContainer,
                             settings = resolved,
+                            requestedTab = pendingLaunchTab,
+                            onConsumeRequestedTab = { pendingLaunchTab = null },
                         )
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        parseAllowedLaunchTab(intent)?.let { requested ->
+            pendingLaunchTab = requested
+        }
+    }
+
+    companion object {
+        const val ACTION_OPEN_TAB = "com.cashcounter.ledger.action.OPEN_TAB"
+        const val EXTRA_LAUNCH_TAB = "extra_launch_tab"
+
+        /**
+         * Strictly allowlists incoming tab navigation intents against [AppDestination.entries].
+         * Rejects missing/unrecognized actions, unknown destination strings, and never reads
+         * untrusted nested intents.
+         */
+        internal fun parseAllowedLaunchTab(intent: Intent?): AppDestination? {
+            if (intent == null || intent.action != ACTION_OPEN_TAB) return null
+            val rawTab = runCatching { intent.getStringExtra(EXTRA_LAUNCH_TAB) }.getOrNull()
+                ?.trim()
+                ?.take(32)
+                ?: return null
+            return AppDestination.entries.firstOrNull { it.name == rawTab }
         }
     }
 }
@@ -283,6 +337,7 @@ private fun AppLockOverlay(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding()
             .padding(32.dp)
             .testTag("app_lock_overlay"),
         verticalArrangement = Arrangement.Center,

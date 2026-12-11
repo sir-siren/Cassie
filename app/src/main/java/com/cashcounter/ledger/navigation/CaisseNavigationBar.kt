@@ -10,7 +10,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -32,21 +31,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 
 private val NavPillShape = RoundedCornerShape(10.dp)
+private val NavPillCornerRadius = 10.dp
+private val NavBarHeight = 52.dp
+private val NavPillWidth = 64.dp
+private val NavPillHeight = 34.dp
 
 /**
- * Full-width flat bottom navigation bar for Light & AMOLED Dark themes with a buttery
- * spring-gliding active pill indicator, crisp icons, pointer hover feedback
- * for tablets/ChromeOS, and zero grey touch ripple wash.
+ * Full-width flat bottom navigation bar for Light & AMOLED Dark themes.
+ * Uses phase-deferred draw/layer reads (zero recompositions during pill glide, icon tint,
+ * press scale, or hover fade) and eliminates BoxWithConstraints subcomposition overhead.
  */
 @Composable
 fun CaisseNavigationBar(
@@ -73,35 +82,39 @@ fun CaisseNavigationBar(
                 thickness = 1.dp,
                 color = palette.navBarDivider,
             )
-            val barHeight = 52.dp
-            val pillWidth = 64.dp
-            val pillHeight = 34.dp
 
-            BoxWithConstraints(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .height(barHeight)
+                    .height(NavBarHeight)
                     .padding(horizontal = 8.dp),
             ) {
-                val slotWidth = maxWidth / entries.size
                 val animatedIndexState = animateFloatAsState(
                     targetValue = selectedIndex.toFloat(),
                     animationSpec = motion.slidingPillSpec(),
                     label = "nav_sliding_pill_index",
                 )
-                val pillTopOffset = (barHeight - pillHeight) / 2
 
-                // GPU-only gliding active tab pill behind the tab icons (zero per-frame relayout)
+                // GPU-only gliding active tab pill positioned via placeWithLayer (zero subcomposition, zero relayout)
                 Box(
                     modifier = Modifier
-                        .graphicsLayer {
-                            val slotPx = slotWidth.toPx()
-                            val pillPx = pillWidth.toPx()
-                            translationX = slotPx * animatedIndexState.value + (slotPx - pillPx) / 2f
-                            translationY = pillTopOffset.toPx()
+                        .layout { measurable, constraints ->
+                            val barWidthPx = constraints.maxWidth
+                            val barHeightPx = constraints.maxHeight
+                            val pillWidthPx = NavPillWidth.roundToPx().coerceAtMost(barWidthPx)
+                            val pillHeightPx = NavPillHeight.roundToPx().coerceAtMost(barHeightPx)
+                            val slotPx = barWidthPx.toFloat() / entries.size.coerceAtLeast(1)
+                            val topPx = ((barHeightPx - pillHeightPx) / 2).coerceAtLeast(0)
+                            val placeable = measurable.measure(
+                                Constraints.fixed(pillWidthPx, pillHeightPx),
+                            )
+                            layout(barWidthPx, barHeightPx) {
+                                placeable.placeWithLayer(0, topPx) {
+                                    translationX = slotPx * animatedIndexState.value + (slotPx - pillWidthPx) / 2f
+                                }
+                            }
                         }
-                        .size(width = pillWidth, height = pillHeight)
                         .clip(NavPillShape)
                         .background(palette.navPillBg),
                 )
@@ -119,17 +132,17 @@ fun CaisseNavigationBar(
                         val isPressed by interactionSource.collectIsPressedAsState()
                         val isHovered by interactionSource.collectIsHoveredAsState()
 
-                        val hoverBg by animateColorAsState(
+                        val hoverBgState = animateColorAsState(
                             targetValue = if (!isSelected && isHovered) cs.surfaceContainerHigh else Color.Transparent,
                             animationSpec = motion.fastEffectsSpec(),
                             label = "nav_hover_bg_${dest.name}",
                         )
-                        val iconTint by animateColorAsState(
+                        val iconTintState = animateColorAsState(
                             targetValue = if (isSelected) palette.navActiveIcon else palette.navInactiveIcon,
                             animationSpec = motion.fastEffectsSpec(),
                             label = "nav_icon_${dest.name}",
                         )
-                        val pressScale by animateFloatAsState(
+                        val pressScaleState = animateFloatAsState(
                             targetValue = when {
                                 isPressed -> 0.90f
                                 isHovered -> 1.04f
@@ -138,6 +151,9 @@ fun CaisseNavigationBar(
                             animationSpec = motion.fastSpatialSpec(),
                             label = "nav_scale_${dest.name}",
                         )
+                        val iconTintProducer = remember(iconTintState) {
+                            ColorProducer { iconTintState.value }
+                        }
 
                         Column(
                             modifier = Modifier
@@ -156,26 +172,32 @@ fun CaisseNavigationBar(
                             verticalArrangement = Arrangement.Center,
                         ) {
                             Box(
-                                modifier = Modifier.size(width = pillWidth, height = pillHeight),
+                                modifier = Modifier
+                                    .size(width = NavPillWidth, height = NavPillHeight)
+                                    .drawBehind {
+                                        val bg = hoverBgState.value
+                                        if (bg.alpha > 0.001f) {
+                                            val radiusPx = NavPillCornerRadius.toPx()
+                                            drawRoundRect(
+                                                color = bg,
+                                                cornerRadius = CornerRadius(radiusPx, radiusPx),
+                                            )
+                                        }
+                                    },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (!isSelected) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(width = pillWidth, height = pillHeight)
-                                            .clip(NavPillShape)
-                                            .background(hoverBg),
-                                    )
-                                }
                                 Icon(
-                                    imageVector = if (isSelected) dest.selectedIcon else dest.unselectedIcon,
+                                    painter = rememberVectorPainter(
+                                        image = if (isSelected) dest.selectedIcon else dest.unselectedIcon,
+                                    ),
                                     contentDescription = dest.label,
-                                    tint = iconTint,
+                                    tint = iconTintProducer,
                                     modifier = Modifier
                                         .size(22.dp)
                                         .graphicsLayer {
-                                            scaleX = pressScale
-                                            scaleY = pressScale
+                                            val s = pressScaleState.value
+                                            scaleX = s
+                                            scaleY = s
                                         },
                                 )
                             }

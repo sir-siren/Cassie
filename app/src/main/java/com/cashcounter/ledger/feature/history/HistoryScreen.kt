@@ -166,7 +166,7 @@ fun HistoryScreen(
                         .padding(horizontal = 10.dp),
                     contentPadding = PaddingValues(top = 6.dp, bottom = LocalBottomBarClearance.current + 14.dp),
                 ) {
-                    item(key = "analytics_panel") {
+                    item(key = "analytics_panel", contentType = "analytics_panel") {
                         HistoryAnalyticsPanel(
                             window = state.filterState.summaryWindow,
                             snapshot = state.analytics,

@@ -10,6 +10,7 @@ import java.math.BigInteger
 /** Jetpack DataStore-backed implementation of [PreferencesRepository]. */
 class DataStorePreferencesRepository(
     private val store: PreferencesStore,
+    private val onSettingsChanged: suspend () -> Unit = {},
 ) : PreferencesRepository {
     override val settings: Flow<UserSettings> = store.settingsFlow
 
@@ -27,5 +28,6 @@ class DataStorePreferencesRepository(
 
     override suspend fun updateSettings(transform: (UserSettings) -> UserSettings) {
         store.updateSettings(transform)
+        runCatching { onSettingsChanged() }
     }
 }

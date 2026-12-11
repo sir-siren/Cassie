@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="caisse_widget_min_width">180dp</dimen>
+    <dimen name="caisse_widget_min_height">100dp</dimen>
+    <dimen name="caisse_widget_min_resize_width">120dp</dimen>
+    <dimen name="caisse_widget_min_resize_height">60dp</dimen>
+    <dimen name="caisse_widget_max_resize_width">420dp</dimen>
+    <dimen name="caisse_widget_max_resize_height">280dp</dimen>
+</resources>

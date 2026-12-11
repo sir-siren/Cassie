@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,6 +37,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +70,11 @@ private enum class SplitterMode(val label: String) {
 
 private val KEEP_TARGET_PRESETS = listOf(2_000L, 5_000L, 10_000L)
 
+private val StringSetSaver = Saver<Set<String>, List<String>>(
+    save = { it.toList() },
+    restore = { it.toSet() },
+)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun NoteSplitterSheet(
@@ -87,15 +95,15 @@ fun NoteSplitterSheet(
     val hasDrawerInventory = remember(availableDrawerCounts) {
         availableDrawerCounts.values.any { it.signum() > 0 }
     }
-    var mode by remember {
+    var mode by rememberSaveable {
         mutableStateOf(if (initialAmount.signum() > 0) SplitterMode.EXACT_CHANGE else if (hasDrawerInventory) SplitterMode.BANK_DEPOSIT else SplitterMode.EXACT_CHANGE)
     }
-    var targetText by remember(initialAmount) {
+    var targetText by rememberSaveable(initialAmount) {
         mutableStateOf(if (initialAmount.signum() > 0) initialAmount.toString() else "")
     }
-    var notesOnly by remember { mutableStateOf(false) }
-    var excludedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var keepTargetText by remember { mutableStateOf("5000") }
+    var notesOnly by rememberSaveable { mutableStateOf(false) }
+    var excludedIds by rememberSaveable(stateSaver = StringSetSaver) { mutableStateOf(emptySet()) }
+    var keepTargetText by rememberSaveable { mutableStateOf("5000") }
 
     val targetBig = remember(targetText) {
         if (targetText.isBlank()) BigInteger.ZERO else runCatching { BigInteger(targetText) }.getOrDefault(BigInteger.ZERO)
@@ -129,6 +137,7 @@ fun NoteSplitterSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 4.dp)
                 .testTag("note_splitter_sheet"),

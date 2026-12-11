@@ -45,9 +45,7 @@ class CrashRecoveryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runCatching { enableEdgeToEdge() }
-        val diagnostic = intent.getStringExtra(EXTRA_DIAGNOSTIC_SUMMARY)
-            ?.take(1200)
-            ?: "Caisse recovered safely from an unexpected error."
+        val diagnostic = sanitizeDiagnosticExtra(intent)
 
         setContent {
             CashLedgerTheme(themeMode = "SYSTEM", hapticsEnabled = false) {
@@ -74,6 +72,21 @@ class CrashRecoveryActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
+    private fun sanitizeDiagnosticExtra(sourceIntent: Intent?): String {
+        val raw = runCatching { sourceIntent?.getStringExtra(EXTRA_DIAGNOSTIC_SUMMARY) }.getOrNull()
+        val cleaned = raw
+            ?.filter { ch -> ch == '\n' || (!ch.isISOControl() && ch != '\u0000') }
+            ?.trim()
+            ?.take(1200)
+        return cleaned?.takeIf { it.isNotEmpty() }
+            ?: "Caisse recovered safely from an unexpected error."
     }
 
     companion object {

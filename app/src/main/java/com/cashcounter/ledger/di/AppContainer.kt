@@ -20,8 +20,12 @@ import com.cashcounter.ledger.domain.counter.repository.DrawerTemplateRepository
 import com.cashcounter.ledger.domain.settings.backup.BackupRestoreExecutor
 import com.cashcounter.ledger.domain.settings.repository.PreferencesRepository
 import com.cashcounter.ledger.domain.update.repository.AppUpdateRepository
+import com.cashcounter.ledger.widget.CaisseWidgetUpdater
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -31,6 +35,7 @@ import kotlinx.coroutines.withContext
  */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
+    private val maintenanceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @Volatile
     private var cryptoVaultInitialized = false
@@ -63,7 +68,10 @@ class AppContainer(context: Context) {
     fun readCachedStartupSettings(): UserSettings? = startupSnapshotCache.readOrNull()
 
     val cashCountRepository: CashCountRepository by lazy(LazyThreadSafetyMode.NONE) {
-        RoomCashCountRepository(ioDispatcher = Dispatchers.IO) { database }
+        RoomCashCountRepository(
+            ioDispatcher = Dispatchers.IO,
+            onDataChanged = { syncHomeScreenWidgets() },
+        ) { database }
     }
 
     val drawerTemplateRepository: DrawerTemplateRepository by lazy(LazyThreadSafetyMode.NONE) {
@@ -79,7 +87,10 @@ class AppContainer(context: Context) {
     }
 
     val preferencesRepository: PreferencesRepository by lazy(LazyThreadSafetyMode.NONE) {
-        DataStorePreferencesRepository(preferencesStore)
+        DataStorePreferencesRepository(
+            store = preferencesStore,
+            onSettingsChanged = { syncHomeScreenWidgets() },
+        )
     }
 
     val appUpdateRepository: AppUpdateRepository by lazy(LazyThreadSafetyMode.NONE) {
@@ -101,8 +112,15 @@ class AppContainer(context: Context) {
             runCatching { cryptoVault.clearCachedKey() }
         }
         if (databaseInitialized) {
-            runCatching { AppDatabase.shrinkMemory(database) }
+            // Offload SQLite PRAGMA shrink_memory off the main thread to avoid ON_STOP / trim ANR contention.
+            maintenanceScope.launch {
+                runCatching { AppDatabase.shrinkMemory(database) }
+            }
         }
+    }
+
+    suspend fun syncHomeScreenWidgets() {
+        runSuspendCatching { CaisseWidgetUpdater.syncFromApp(appContext, this) }
     }
 
     suspend fun wipeAllEncryptedData() = withContext(Dispatchers.IO) {
@@ -111,5 +129,6 @@ class AppContainer(context: Context) {
         runSuspendCatching { calculatorHistoryRepository.clearAll() }
         runSuspendCatching { preferencesRepository.clearDraft() }
         runCatching { SafePlatformActions.clearAllExportCaches(appContext) }
+        syncHomeScreenWidgets()
     }
 }

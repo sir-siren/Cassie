@@ -4,4 +4,6 @@
     <string name="tab_calculator">Calculator</string>
     <string name="tab_history">History</string>
     <string name="tab_settings">Settings</string>
+    <string name="widget_quick_register_label">Caisse Quick Register</string>
+    <string name="widget_quick_register_description">View your latest cash total and jump straight to Counter, Calculator, or History.</string>
 </resources>

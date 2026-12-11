@@ -26,6 +26,7 @@ import java.math.BigInteger
  */
 class RoomCashCountRepository(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val onDataChanged: suspend () -> Unit = {},
     private val databaseProvider: () -> AppDatabase,
 ) : CashCountRepository {
 
@@ -109,27 +110,38 @@ class RoomCashCountRepository(
     }
 
     override suspend fun save(record: CashCountRecord): Long = withContext(ioDispatcher) {
-        databaseProvider().cashCountDao().insert(record.toEntity())
+        val id = databaseProvider().cashCountDao().insert(record.toEntity())
+        runCatching { onDataChanged() }
+        id
     }
 
-    override suspend fun saveAll(records: List<CashCountRecord>) = withContext(ioDispatcher) {
-        if (records.isEmpty()) return@withContext
-        val db = databaseProvider()
-        val entities = ArrayList<com.cashcounter.ledger.core.database.CashCountEntity>(records.size)
-        for (rec in records) {
-            entities.add(rec.toEntity())
+    override suspend fun saveAll(records: List<CashCountRecord>) {
+        withContext(ioDispatcher) {
+            if (records.isEmpty()) return@withContext
+            val db = databaseProvider()
+            val entities = ArrayList<com.cashcounter.ledger.core.database.CashCountEntity>(records.size)
+            for (rec in records) {
+                entities.add(rec.toEntity())
+            }
+            db.withTransaction {
+                db.cashCountDao().insertAll(entities)
+            }
+            AppDatabase.runAnalyze(db)
+            runCatching { onDataChanged() }
         }
-        db.withTransaction {
-            db.cashCountDao().insertAll(entities)
+    }
+
+    override suspend fun delete(id: Long) {
+        withContext(ioDispatcher) {
+            databaseProvider().cashCountDao().deleteById(id)
+            runCatching { onDataChanged() }
         }
-        AppDatabase.runAnalyze(db)
     }
 
-    override suspend fun delete(id: Long) = withContext(ioDispatcher) {
-        databaseProvider().cashCountDao().deleteById(id)
-    }
-
-    override suspend fun clearAll() = withContext(ioDispatcher) {
-        databaseProvider().cashCountDao().clearAll()
+    override suspend fun clearAll() {
+        withContext(ioDispatcher) {
+            databaseProvider().cashCountDao().clearAll()
+            runCatching { onDataChanged() }
+        }
     }
 }

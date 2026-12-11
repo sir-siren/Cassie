@@ -39,7 +39,6 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -54,7 +53,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -359,8 +358,6 @@ fun <T> ExpressiveConnectedButtonGroup(
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
     val itemShape = LightRounded10Shape
     val slotGap = 4.dp
-    val density = LocalDensity.current
-    var containerWidthPx by remember { mutableIntStateOf(0) }
     val animatedIndexState = animateFloatAsState(
         targetValue = selectedIndex.toFloat(),
         animationSpec = motion.slidingPillSpec(),
@@ -388,27 +385,34 @@ fun <T> ExpressiveConnectedButtonGroup(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(4.dp)
-                .height(IntrinsicSize.Min)
-                .onSizeChanged { containerWidthPx = it.width },
+                .height(IntrinsicSize.Min),
         ) {
-            val count = options.size
-            val gapPx = with(density) { slotGap.toPx() }
-            val slotWidthPx = ((containerWidthPx - gapPx * (count - 1)) / count).coerceAtLeast(0f)
+            val count = options.size.coerceAtLeast(1)
 
-            // Sliding active pill layer gliding behind the option labels (zero-recomposition placement)
-            if (slotWidthPx > 0f) {
-                Surface(
-                    shape = itemShape,
-                    color = animatedPillBg,
-                    border = BorderStroke(1.dp, animatedPillBorder),
-                    modifier = Modifier
-                        .offset {
-                            IntOffset(((slotWidthPx + gapPx) * animatedIndexState.value).roundToInt(), 0)
+            // Sliding active pill layer measured & placed directly in Layout phase (zero backwards write, zero first-frame pop)
+            Surface(
+                shape = itemShape,
+                color = animatedPillBg,
+                border = BorderStroke(1.dp, animatedPillBorder),
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .layout { measurable, constraints ->
+                        val gapPx = slotGap.toPx()
+                        val slotWidthPx = ((constraints.maxWidth - gapPx * (count - 1)) / count)
+                            .coerceAtLeast(0f)
+                        val slotWidthInt = slotWidthPx.roundToInt()
+                        val placeable = measurable.measure(
+                            constraints.copy(
+                                minWidth = slotWidthInt,
+                                maxWidth = slotWidthInt,
+                            ),
+                        )
+                        val offsetX = ((slotWidthPx + gapPx) * animatedIndexState.value).roundToInt()
+                        layout(constraints.maxWidth, placeable.height) {
+                            placeable.placeRelative(offsetX, 0)
                         }
-                        .width(with(density) { slotWidthPx.toDp() })
-                        .fillMaxHeight(),
-                ) {}
-            }
+                    },
+            ) {}
 
             // Interactive option slots rendered on top of the sliding pill
             Row(

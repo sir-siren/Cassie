@@ -1,15 +1,18 @@
 package com.cashcounter.ledger
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -29,21 +32,21 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -53,15 +56,23 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigationevent.NavigationEvent
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.NavigationEventTransitionState
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.cashcounter.ledger.core.designsystem.CaisseBrandMint
 import com.cashcounter.ledger.core.designsystem.ExpressiveCookieBadge
 import com.cashcounter.ledger.core.designsystem.ExpressiveEasing
@@ -91,7 +102,11 @@ import com.cashcounter.ledger.feature.settings.SettingsRoute
 import com.cashcounter.ledger.feature.settings.SettingsViewModel
 import com.cashcounter.ledger.navigation.AppDestination
 import com.cashcounter.ledger.navigation.CaisseNavigationBar
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Lazy on-demand ViewModel shell: each tab's ViewModel is created only on first visit (or
@@ -102,6 +117,8 @@ fun CashLedgerAppShell(
     container: AppContainer,
     settings: UserSettings,
     modifier: Modifier = Modifier,
+    requestedTab: AppDestination? = null,
+    onConsumeRequestedTab: () -> Unit = {},
 ) {
     val storeOwner = checkNotNull(LocalViewModelStoreOwner.current) {
         "CashLedgerAppShell requires a ViewModelStoreOwner"
@@ -149,6 +166,8 @@ fun CashLedgerAppShell(
         calculatorViewModelProvider = calculatorVmProvider,
         historyViewModelProvider = historyVmProvider,
         settingsViewModelProvider = settingsVmProvider,
+        requestedTab = requestedTab,
+        onConsumeRequestedTab = onConsumeRequestedTab,
         modifier = modifier,
     )
 }
@@ -161,6 +180,8 @@ fun CashLedgerAppContent(
     historyViewModel: HistoryViewModel,
     settingsViewModel: SettingsViewModel,
     modifier: Modifier = Modifier,
+    requestedTab: AppDestination? = null,
+    onConsumeRequestedTab: () -> Unit = {},
 ) {
     CashLedgerAppContentLazy(
         settings = settings,
@@ -168,6 +189,8 @@ fun CashLedgerAppContent(
         calculatorViewModelProvider = { calculatorViewModel },
         historyViewModelProvider = { historyViewModel },
         settingsViewModelProvider = { settingsViewModel },
+        requestedTab = requestedTab,
+        onConsumeRequestedTab = onConsumeRequestedTab,
         modifier = modifier,
     )
 }
@@ -179,6 +202,8 @@ private fun CashLedgerAppContentLazy(
     calculatorViewModelProvider: () -> CalculatorViewModel,
     historyViewModelProvider: () -> HistoryViewModel,
     settingsViewModelProvider: () -> SettingsViewModel,
+    requestedTab: AppDestination?,
+    onConsumeRequestedTab: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (!settings.onboardingCompleted) {
@@ -195,34 +220,81 @@ private fun CashLedgerAppContentLazy(
     }
 
     var activeTab by rememberSaveable { mutableStateOf(AppDestination.COUNTER) }
-    val mountedTabs = remember { mutableStateListOf<AppDestination>() }
-    if (activeTab !in mountedTabs) {
-        mountedTabs.add(activeTab)
-    }
-    var lastTabOrdinal by remember { mutableIntStateOf(activeTab.ordinal) }
+    var exitingTab by remember { mutableStateOf<AppDestination?>(null) }
     var slideDirection by remember { mutableFloatStateOf(1f) }
-    val tabEntranceProgress = remember { Animatable(1f) }
+    var transitionToken by remember { mutableIntStateOf(0) }
+    val transitionProgress = remember { Animatable(1f) }
+    val transitionScope = rememberCoroutineScope()
+    val activeTransitionJob = remember { mutableStateOf<Job?>(null) }
     val powerSaveMode = LocalPowerSaveMode.current
 
-    if (activeTab.ordinal != lastTabOrdinal) {
-        slideDirection = if (activeTab.ordinal > lastTabOrdinal) 1f else -1f
-        lastTabOrdinal = activeTab.ordinal
+    fun selectTab(target: AppDestination) {
+        if (target == activeTab) return
+        val previous = activeTab
+        val direction = if (target.ordinal >= previous.ordinal) 1f else -1f
+        val token = transitionToken + 1
+        transitionToken = token
+        slideDirection = direction
+        exitingTab = previous
+        activeTab = target
+        activeTransitionJob.value?.cancel()
+        activeTransitionJob.value = transitionScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            // Snap synchronously before the first composed frame so there is zero 1-frame flash.
+            transitionProgress.snapTo(0f)
+            transitionProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = if (powerSaveMode) {
+                    tween(
+                        durationMillis = 90,
+                        easing = ExpressiveEasing.EmphasizedDecelerate,
+                    )
+                } else {
+                    spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = 560f,
+                        visibilityThreshold = 0.001f,
+                    )
+                },
+            )
+            if (transitionToken == token) {
+                exitingTab = null
+            }
+        }
     }
 
-    var hasRenderedInitialTab by remember { mutableStateOf(false) }
-    LaunchedEffect(activeTab) {
-        if (!hasRenderedInitialTab) {
-            hasRenderedInitialTab = true
-            tabEntranceProgress.snapTo(1f)
-        } else {
-            tabEntranceProgress.snapTo(0f)
-            tabEntranceProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = if (powerSaveMode) 65 else 135,
-                    easing = ExpressiveEasing.EmphasizedDecelerate,
-                ),
-            )
+    SideEffect {
+        if (requestedTab != null) {
+            if (activeTab != requestedTab) {
+                selectTab(requestedTab)
+            }
+            onConsumeRequestedTab()
+        }
+    }
+
+    var mountedTabs by remember { mutableStateOf(listOf(activeTab)) }
+    val effectiveMountedTabs = if (activeTab in mountedTabs) {
+        mountedTabs
+    } else {
+        mountedTabs + activeTab
+    }
+    SideEffect {
+        if (effectiveMountedTabs !== mountedTabs) {
+            mountedTabs = effectiveMountedTabs
+        }
+    }
+
+    // Staggered post-first-frame idle pre-warming so first-ever tab switches are instant at 120fps
+    // while keeping cold startup strictly focused on Frame 1 of Counter.
+    LaunchedEffect(powerSaveMode) {
+        if (powerSaveMode) return@LaunchedEffect
+        withFrameNanos { }
+        delay(320L)
+        for (destination in AppDestination.entries) {
+            if (destination !in mountedTabs) {
+                withFrameNanos { }
+                mountedTabs = mountedTabs + destination
+                delay(140L)
+            }
         }
     }
 
@@ -233,9 +305,12 @@ private fun CashLedgerAppContentLazy(
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
 
-    BackHandler(enabled = activeTab != AppDestination.COUNTER) {
-        activeTab = AppDestination.COUNTER
-    }
+    val backEventState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = backEventState,
+        isBackEnabled = activeTab != AppDestination.COUNTER,
+        onBackCompleted = { selectTab(AppDestination.COUNTER) },
+    )
 
     val keyboardShortcutModifier = Modifier.onPreviewKeyEvent { event: KeyEvent ->
         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -243,19 +318,19 @@ private fun CashLedgerAppContentLazy(
         if (primaryModifier) {
             when (event.key) {
                 Key.One -> {
-                    activeTab = AppDestination.COUNTER
+                    selectTab(AppDestination.COUNTER)
                     return@onPreviewKeyEvent true
                 }
                 Key.Two -> {
-                    activeTab = AppDestination.CALCULATOR
+                    selectTab(AppDestination.CALCULATOR)
                     return@onPreviewKeyEvent true
                 }
                 Key.Three -> {
-                    activeTab = AppDestination.HISTORY
+                    selectTab(AppDestination.HISTORY)
                     return@onPreviewKeyEvent true
                 }
                 Key.Four -> {
-                    activeTab = AppDestination.SETTINGS
+                    selectTab(AppDestination.SETTINGS)
                     return@onPreviewKeyEvent true
                 }
                 Key.S -> {
@@ -298,26 +373,69 @@ private fun CashLedgerAppContentLazy(
                 val windowTier = WindowSizeTier.fromWidth(maxWidth)
                 val windowPosture = WindowPosture.resolve(maxWidth, maxHeight)
                 val palette = ExpressiveTheme.palette
+                val defaultBg = MaterialTheme.colorScheme.background
 
         val screenContent: @Composable (Modifier) -> Unit = { contentMod ->
             CompositionLocalProvider(LocalWindowPosture provides windowPosture) {
                 Box(modifier = contentMod) {
-                    mountedTabs.forEach { destination ->
+                    effectiveMountedTabs.forEach { destination ->
                         key(destination) {
                             val isSelected = destination == activeTab
-                            val tabModifier = if (isSelected) {
-                                Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        val progress = tabEntranceProgress.value
-                                        alpha = 0.86f + (0.14f * progress)
-                                        translationX = (1f - progress) * 10.dp.toPx() * slideDirection
-                                    }
+                            val isExiting = destination == exitingTab && !isSelected
+                            val isPlaced = isSelected || isExiting
+                            val tabSurfaceBg = if (destination == AppDestination.CALCULATOR) {
+                                palette.calc.screenBg
                             } else {
-                                Modifier
-                                    .clearAndSetSemantics {}
-                                    .layout { _, _ -> layout(0, 0) {} }
+                                defaultBg
                             }
+                            val tabModifier = Modifier
+                                .fillMaxSize()
+                                .zIndex(if (isSelected) 1f else 0f)
+                                .then(if (!isSelected) Modifier.clearAndSetSemantics {} else Modifier)
+                                .layout { measurable, constraints ->
+                                    // Measure once at full viewport constraints so cached LazyColumn
+                                    // viewports never re-measure on return; skip placement when hidden
+                                    // for 0 GPU draw & 0 touch cost.
+                                    val placeable = measurable.measure(constraints)
+                                    layout(placeable.width, placeable.height) {
+                                        if (isPlaced) {
+                                            placeable.placeRelative(0, 0)
+                                        }
+                                    }
+                                }
+                                .graphicsLayer {
+                                    if (!isPlaced) return@graphicsLayer
+                                    val p = transitionProgress.value.coerceIn(0f, 1f)
+                                    if (isSelected) {
+                                        val backEvent = (backEventState.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent
+                                        val backProgress = backEvent?.progress?.coerceIn(0f, 1f) ?: 0f
+                                        val backShift = when (backEvent?.swipeEdge) {
+                                            NavigationEvent.EDGE_LEFT -> backProgress * 18.dp.toPx()
+                                            NavigationEvent.EDGE_RIGHT -> -backProgress * 18.dp.toPx()
+                                            else -> 0f
+                                        }
+                                        val enterAlpha = if (exitingTab != null) {
+                                            ((p - 0.06f) / 0.68f).coerceIn(0f, 1f)
+                                        } else {
+                                            1f
+                                        }
+                                        val enterScale = 0.985f + (0.015f * p)
+                                        val backScale = 1f - (backProgress * 0.04f)
+                                        val combinedScale = enterScale * backScale
+                                        scaleX = combinedScale
+                                        scaleY = combinedScale
+                                        alpha = enterAlpha * (1f - (backProgress * 0.08f))
+                                        translationX = ((1f - p) * 18.dp.toPx() * slideDirection) + backShift
+                                    } else {
+                                        val exitAlpha = (1f - (p / 0.55f)).coerceIn(0f, 1f)
+                                        val exitScale = 1f - (0.015f * p)
+                                        scaleX = exitScale
+                                        scaleY = exitScale
+                                        alpha = exitAlpha
+                                        translationX = -p * 12.dp.toPx() * slideDirection
+                                    }
+                                }
+                                .background(tabSurfaceBg)
                             Box(modifier = tabModifier) {
                                 when (destination) {
                                     AppDestination.COUNTER -> CounterRoute(
@@ -333,11 +451,11 @@ private fun CashLedgerAppContentLazy(
                                         onResetCounterCounts = { counterViewModelProvider().resetCountsOnly() },
                                         onApplyToCounterTarget = { targetAmount ->
                                             counterViewModelProvider().applyExpectedFromCalculator(targetAmount)
-                                            activeTab = AppDestination.COUNTER
+                                            selectTab(AppDestination.COUNTER)
                                         },
                                         onLoadSplitToCounter = { splitCounts ->
                                             counterViewModelProvider().loadFromNoteSplitter(splitCounts)
-                                            activeTab = AppDestination.COUNTER
+                                            selectTab(AppDestination.COUNTER)
                                         },
                                         modifier = Modifier.fillMaxSize(),
                                     )
@@ -346,7 +464,7 @@ private fun CashLedgerAppContentLazy(
                                         windowTier = windowTier,
                                         onReloadInCounter = { record ->
                                             counterViewModelProvider().loadRecordForEdit(record)
-                                            activeTab = AppDestination.COUNTER
+                                            selectTab(AppDestination.COUNTER)
                                         },
                                         modifier = Modifier.fillMaxSize(),
                                         listState = historyListState,
@@ -374,7 +492,7 @@ private fun CashLedgerAppContentLazy(
                 val scaffoldBg = if (activeTab == AppDestination.CALCULATOR) {
                     palette.calc.screenBg
                 } else {
-                    MaterialTheme.colorScheme.background
+                    defaultBg
                 }
                 Scaffold(
                     containerColor = scaffoldBg,
@@ -383,7 +501,8 @@ private fun CashLedgerAppContentLazy(
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(innerPadding),
+                            .padding(innerPadding)
+                            .consumeWindowInsets(innerPadding),
                     ) {
                         NavigationRail(
                             containerColor = palette.navBarBg,
@@ -411,9 +530,7 @@ private fun CashLedgerAppContentLazy(
                                     selected = selected,
                                     onClick = {
                                         CaisseHaptics.click(view, hapticsEnabled)
-                                        if (!selected) {
-                                            activeTab = dest
-                                        }
+                                        selectTab(dest)
                                     },
                                     icon = {
                                         Icon(
@@ -460,7 +577,7 @@ private fun CashLedgerAppContentLazy(
                 val scaffoldBg = if (activeTab == AppDestination.CALCULATOR) {
                     palette.calc.screenBg
                 } else {
-                    MaterialTheme.colorScheme.background
+                    defaultBg
                 }
                 Scaffold(
                     containerColor = scaffoldBg,
@@ -471,9 +588,7 @@ private fun CashLedgerAppContentLazy(
                                 activeTab = activeTab,
                                 onSelect = { dest ->
                                     CaisseHaptics.click(view, hapticsEnabled)
-                                    if (activeTab != dest) {
-                                        activeTab = dest
-                                    }
+                                    selectTab(dest)
                                 },
                             )
                         }
@@ -482,7 +597,8 @@ private fun CashLedgerAppContentLazy(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(innerPadding),
+                            .padding(innerPadding)
+                            .consumeWindowInsets(innerPadding),
                     ) {
                         screenContent(Modifier.fillMaxSize())
                     }

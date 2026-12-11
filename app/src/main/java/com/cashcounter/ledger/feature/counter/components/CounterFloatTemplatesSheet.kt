@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,7 +34,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,8 +79,8 @@ fun CounterFloatTemplatesSheet(
     val hapticsEnabled = LocalHapticsEnabled.current
     val fieldColors = caisseTextFieldColors()
 
-    var templateName by remember { mutableStateOf("") }
-    var customDrawer by remember(currentDrawerName) { mutableStateOf(currentDrawerName) }
+    var templateName by rememberSaveable { mutableStateOf("") }
+    var customDrawer by rememberSaveable(currentDrawerName) { mutableStateOf(currentDrawerName) }
 
     RegisterBackdropBlurEffect()
     ModalBottomSheet(
@@ -93,6 +94,7 @@ fun CounterFloatTemplatesSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 4.dp)
                 .testTag("float_templates_sheet"),

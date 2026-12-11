@@ -48,3 +48,6 @@ Cassie rust/*.pdf
 Cassie rust/*.png
 Cassie rust/*.csv
 
+# Local agent skills & tooling
+.agent/
+.agents/

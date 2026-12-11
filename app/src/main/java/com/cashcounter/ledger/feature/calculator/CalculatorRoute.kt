@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,10 +87,10 @@ fun CalculatorRoute(
             FailsafeEventBus.reportThrowable("Calculator action paused", err)
         }
     }
-    var showTapeSheet by remember { mutableStateOf(false) }
-    var showMarginSheet by remember { mutableStateOf(false) }
-    var showSplitterSheet by remember { mutableStateOf(false) }
-    var showClearHistoryConfirm by remember { mutableStateOf(false) }
+    var showTapeSheet by rememberSaveable { mutableStateOf(false) }
+    var showMarginSheet by rememberSaveable { mutableStateOf(false) }
+    var showSplitterSheet by rememberSaveable { mutableStateOf(false) }
+    var showClearHistoryConfirm by rememberSaveable { mutableStateOf(false) }
 
     val pdfExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf"),
