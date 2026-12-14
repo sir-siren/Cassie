@@ -92,7 +92,7 @@ Push a semantic version tag (for example `v3.1.0`) after adding `KEYSTORE_BASE64
 
 | Category             | Constant / Setting                        | Default Value                      | Location                                                                            |
 | :------------------- | :---------------------------------------- | :--------------------------------- | :---------------------------------------------------------------------------------- |
-| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `3.1.0` (`30100`) / API `24`–`36`  | `app/build.gradle.kts`                                                              |
+| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `3.1.1` (`30101`) / API `24`–`36`  | `app/build.gradle.kts`                                                              |
 | **Denominations**    | Notes (`₹500`–`₹10`) & Coins (`₹20`–`₹1`) | `6` notes, `5` coins               | `app/src/main/java/com/cashcounter/ledger/core/model/DomainModels.kt`               |
 | **Precision Engine** | Counter / Calculator math types           | `BigInteger` / `BigDecimal`        | `app/src/main/java/com/cashcounter/ledger/domain/`                                  |
 | **Haptics Engine**   | Hardware-native tactile waveforms         | API 24–36+ calibrated Medium       | `app/src/main/java/com/cashcounter/ledger/core/ui/CaisseHaptics.kt`                 |

@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.runtime.compositionLocalOf
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import com.cashcounter.ledger.core.common.runSuspendCatching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -56,6 +57,34 @@ object SafePlatformActions {
                 runCatching { Toast.makeText(appContext, message, duration).show() }
             }
         }
+    }
+
+    /**
+     * Safely opens an external HTTPS URL in the user's browser, rejecting non-HTTPS schemes
+     * and gracefully surfacing a toast if no browser is available.
+     */
+    fun safeOpenHttpsUrl(
+        context: Context,
+        url: String,
+        onBeforeLaunch: () -> Unit = {},
+    ): Boolean {
+        val parsed = runCatching { url.trim().toUri() }.getOrNull()
+        if (parsed == null || !parsed.scheme.equals("https", ignoreCase = true) || parsed.host.isNullOrBlank()) {
+            safeToast(context, "Unable to open invalid link")
+            return false
+        }
+        onBeforeLaunch()
+        return runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, parsed).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        }.onFailure { err ->
+            Log.w(TAG, "No browser available to open HTTPS link", err)
+            safeToast(context, "No browser found on this device to open this link")
+        }.getOrDefault(false)
     }
 
     /**

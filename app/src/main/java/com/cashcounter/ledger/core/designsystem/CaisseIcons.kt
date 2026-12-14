@@ -1613,4 +1613,35 @@ object CaisseIcons {
             verticalLineTo(7.2f)
             close()
         }.also { _rupeeCoin = it }
+
+    private var _openInNew: ImageVector? = null
+    val OpenInNew: ImageVector
+        get() = _openInNew ?: materialIcon("OpenInNew", autoMirror = true) {
+            moveTo(19f, 19f)
+            horizontalLineTo(5f)
+            verticalLineTo(5f)
+            horizontalLineTo(12f)
+            verticalLineTo(3f)
+            horizontalLineTo(5f)
+            curveTo(3.89f, 3f, 3f, 3.9f, 3f, 5f)
+            verticalLineTo(19f)
+            curveTo(3f, 20.1f, 3.89f, 21f, 5f, 21f)
+            horizontalLineTo(19f)
+            curveTo(20.1f, 21f, 21f, 20.1f, 21f, 19f)
+            verticalLineTo(12f)
+            horizontalLineTo(19f)
+            verticalLineTo(19f)
+            close()
+            moveTo(14f, 3f)
+            verticalLineTo(5f)
+            horizontalLineTo(17.59f)
+            lineTo(7.76f, 14.83f)
+            lineTo(9.17f, 16.24f)
+            lineTo(19f, 6.41f)
+            verticalLineTo(10f)
+            horizontalLineTo(21f)
+            verticalLineTo(3f)
+            horizontalLineTo(14f)
+            close()
+        }.also { _openInNew = it }
 }

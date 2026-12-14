@@ -1,5 +1,10 @@
 package com.cashcounter.ledger.feature.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,6 +24,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,12 +37,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,6 +73,8 @@ private val WipeDialogShape = RoundedCornerShape(22.dp)
 private val WipeIconShape = RoundedCornerShape(14.dp)
 private val WipeTipShape = RoundedCornerShape(14.dp)
 private val WipeActionShape = RoundedCornerShape(14.dp)
+private val AboutEntryCardShape = RoundedCornerShape(16.dp)
+private val AboutEntryIconShape = RoundedCornerShape(12.dp)
 
 @Composable
 fun SettingsScreen(
@@ -110,8 +123,14 @@ fun SettingsScreen(
     val hapticsEnabled = LocalHapticsEnabled.current
 
     var activeChangelog by remember { mutableStateOf<Pair<ChangelogRelease, ReleaseInfo?>?>(null) }
+    var showAboutAndSupport by rememberSaveable { mutableStateOf(false) }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (showAboutAndSupport) Modifier.clearAndSetSemantics {} else Modifier),
+        ) {
         Text(
             text = stringResource(R.string.tab_settings),
             style = ExpressiveTheme.typography.screenHeader,
@@ -202,6 +221,31 @@ fun SettingsScreen(
                         .widthIn(max = 720.dp),
                 )
             }
+
+            item(key = "settings_about_support", contentType = "settings_action") {
+                AboutAndSupportEntryCard(
+                    onClick = {
+                        CaisseHaptics.click(view, hapticsEnabled)
+                        showAboutAndSupport = true
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 720.dp),
+                )
+            }
+        }
+        }
+
+        AnimatedVisibility(
+            visible = showAboutAndSupport,
+            enter = slideInHorizontally(initialOffsetX = { it / 4 }) + fadeIn(),
+            exit = slideOutHorizontally(targetOffsetX = { it / 4 }) + fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            AboutAndSupportScreen(
+                onBack = { showAboutAndSupport = false },
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 
@@ -521,6 +565,72 @@ private fun ClearAllDataConfirmDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AboutAndSupportEntryCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val palette = ExpressiveTheme.palette
+    Surface(
+        onClick = onClick,
+        shape = AboutEntryCardShape,
+        color = cs.surface,
+        contentColor = cs.onSurface,
+        border = BorderStroke(1.dp, palette.strongBorder),
+        modifier = modifier.testTag("settings_about_support_button"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                shape = AboutEntryIconShape,
+                color = cs.surfaceContainerHigh,
+                border = BorderStroke(1.dp, palette.border),
+                modifier = Modifier.size(40.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = cs.onSurface,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.settings_about_and_support),
+                    style = ExpressiveTheme.typography.titleMediumEmphasized.copy(
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = cs.onSurface,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Version ${BuildConfig.VERSION_NAME}, policies & help",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = "Open About and support",
+                tint = cs.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
         }
     }
 }
