@@ -7,15 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,7 +27,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -45,11 +41,8 @@ import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.CurrencyConfig
 import com.cashcounter.ledger.core.model.WordsLanguage
-import com.cashcounter.ledger.core.ui.AutoSizeAmountText
 import com.cashcounter.ledger.core.ui.EmptyStateBox
-import com.cashcounter.ledger.core.ui.denominationAccentColor
 import com.cashcounter.ledger.domain.history.AnalyticsTrendBucket
-import com.cashcounter.ledger.domain.history.DenominationShare
 import com.cashcounter.ledger.domain.history.HistoryAnalyticsSnapshot
 import com.cashcounter.ledger.feature.history.DailyFlowPoint
 import com.cashcounter.ledger.feature.history.SummaryWindow
@@ -60,9 +53,7 @@ private val BarChipShape = RoundedCornerShape(8.dp)
 
 /**
  * Native Compose Canvas Analytics dashboard for Caisse History:
- * 1. 7-Day / 30-Day Flow Trend dual-bar chart (and interactive Trend Bars for other windows).
- * 2. Cash vs Digital Channel Mix (Cash / UPI / Card / Bank) stacked proportion bar.
- * 3. Top 5 Denominations value share.
+ * Displays the Cash Flow Trend dual-bar graph across dates and days.
  */
 @Composable
 fun HistoryAnalyticsPanel(
@@ -96,29 +87,13 @@ fun HistoryAnalyticsPanel(
             EmptyStateBox(
                 icon = CaisseIcons.BarChart,
                 title = "No Slips in ${window.label}",
-                subtitle = "Save cash slips during this period to populate bar totals, channel mix, and top denomination share.",
+                subtitle = "Save cash slips during this period to see totals by date and day.",
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 12.dp)
                     .testTag("history_analytics_empty"),
             )
             return
-        }
-
-        // 2. Payment Channel Mix (Cash / UPI / Card / Bank)
-        ChannelMixCard(
-            snapshot = snapshot,
-            currency = currency,
-            useIndianGrouping = useIndianGrouping,
-        )
-
-        // 3. Top 5 Denominations Share
-        if (snapshot.topDenominations.isNotEmpty()) {
-            TopDenominationsCard(
-                shares = snapshot.topDenominations,
-                currency = currency,
-                useIndianGrouping = useIndianGrouping,
-            )
         }
 
         // Calm summary footnote
@@ -369,245 +344,6 @@ private fun TrendBarChartCard(
 }
 
 @Composable
-private fun ChannelMixCard(
-    snapshot: HistoryAnalyticsSnapshot,
-    currency: CurrencyConfig,
-    useIndianGrouping: Boolean,
-) {
-    val cs = MaterialTheme.colorScheme
-    val palette = ExpressiveTheme.palette
-
-    val cashColor = if (palette.isDark) Color(0xFF0E0E11) else Color(0xFF141414)
-    val upiColor = Color(0xFF2E7CE6)
-    val cardColor = Color(0xFFD9822B)
-    val bankColor = Color(0xFF7C4DFF)
-
-    val channels = remember(snapshot, cashColor) {
-        listOf(
-            ChannelSegment("Physical Cash", snapshot.totalCashIn, cashColor),
-            ChannelSegment("UPI", snapshot.totalUpi, upiColor),
-            ChannelSegment("Card", snapshot.totalCard, cardColor),
-            ChannelSegment("Bank", snapshot.totalBank, bankColor),
-        )
-    }
-    val totalAll = snapshot.totalAllChannels.toDouble()
-
-    Surface(
-        shape = CardShape,
-        color = cs.surface,
-        border = BorderStroke(1.dp, palette.strongBorder),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "PAYMENT CHANNEL MIX",
-                    style = ExpressiveTheme.typography.labelSmallEmphasized,
-                    color = cs.onSurfaceVariant,
-                )
-                Text(
-                    text = CurrencyFormatter.formatWhole(snapshot.totalAllChannels, currency, useIndianGrouping),
-                    style = ExpressiveTheme.typography.numericLabel,
-                    color = cs.onSurface,
-                )
-            }
-
-            // Stacked horizontal bar (pre-filtered outside draw pass)
-            val activeSegments = remember(channels) { channels.filter { it.amount.signum() > 0 } }
-            val trackBg = if (palette.isDark) Color(0xFF2C2C34) else cs.surfaceContainerHigh
-            val darkOutline = if (palette.isDark) Color(0xFF565664) else Color.Transparent
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(12.dp),
-            ) {
-                val radius = CornerRadius(size.height / 2f, size.height / 2f)
-                drawRoundRect(color = trackBg, cornerRadius = radius)
-                if (totalAll > 0.0 && activeSegments.isNotEmpty()) {
-                    var cursorX = 0f
-                    for (idx in activeSegments.indices) {
-                        val seg = activeSegments[idx]
-                        val frac = (seg.amount.toDouble() / totalAll).toFloat().coerceIn(0f, 1f)
-                        val w = if (idx == activeSegments.lastIndex) {
-                            (size.width - cursorX).coerceAtLeast(0f)
-                        } else {
-                            (size.width * frac).coerceAtLeast(3.dp.toPx())
-                        }
-                        if (w > 0f) {
-                            drawRoundRect(
-                                color = seg.color,
-                                topLeft = Offset(cursorX, 0f),
-                                size = Size(w, size.height),
-                                cornerRadius = radius,
-                            )
-                            cursorX += w
-                        }
-                    }
-                }
-                if (palette.isDark) {
-                    drawRoundRect(
-                        color = darkOutline,
-                        cornerRadius = radius,
-                        style = Stroke(width = 1.dp.toPx()),
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                channels.forEach { seg ->
-                    val pct = if (totalAll > 0.0) ((seg.amount.toDouble() / totalAll) * 100.0).toInt() else 0
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = seg.color,
-                                border = if (palette.isDark && seg.color == cashColor) {
-                                    BorderStroke(1.dp, darkOutline)
-                                } else {
-                                    null
-                                },
-                                modifier = Modifier.size(9.dp),
-                            ) {}
-                            Text(
-                                text = seg.label,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = cs.onSurface,
-                            )
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "$pct%",
-                                style = ExpressiveTheme.typography.numericLabel.copy(fontSize = 11.sp),
-                                color = cs.onSurfaceVariant,
-                            )
-                            Text(
-                                text = CurrencyFormatter.formatWhole(seg.amount, currency, useIndianGrouping),
-                                style = ExpressiveTheme.typography.numericLabel,
-                                color = cs.onSurface,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TopDenominationsCard(
-    shares: List<DenominationShare>,
-    currency: CurrencyConfig,
-    useIndianGrouping: Boolean,
-) {
-    val cs = MaterialTheme.colorScheme
-    val palette = ExpressiveTheme.palette
-    val currencySymbol = currency.symbol
-
-    Surface(
-        shape = CardShape,
-        color = cs.surface,
-        border = BorderStroke(1.dp, palette.strongBorder),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = "TOP DENOMINATIONS BY VALUE",
-                style = ExpressiveTheme.typography.labelSmallEmphasized,
-                color = cs.onSurfaceVariant,
-            )
-
-            shares.forEachIndexed { idx, share ->
-                val accent = denominationAccentColor(share.spec.value, share.spec.isCoin)
-                val pct = ((share.sharePermille / 10000f) * 100f).toInt().coerceIn(0, 100)
-                if (idx > 0) {
-                    HorizontalDivider(color = palette.border.copy(alpha = 0.55f))
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Surface(
-                            shape = BarChipShape,
-                            color = accent,
-                            modifier = Modifier.defaultMinSize(minWidth = 56.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = "$currencySymbol${share.spec.label}",
-                                    style = ExpressiveTheme.typography.numericLabel.copy(fontSize = 11.sp),
-                                    color = Color.White,
-                                )
-                            }
-                        }
-                        Text(
-                            text = styledNumericText("${CurrencyFormatter.formatDigits(share.totalPieces, useIndianGrouping)} pcs • $pct%"),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = cs.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        AutoSizeAmountText(
-                            text = CurrencyFormatter.formatWhole(share.totalValue, currency, useIndianGrouping),
-                            color = cs.onSurface,
-                            maxFontSize = 14.sp,
-                            minFontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            textAlign = TextAlign.End,
-                        )
-                    }
-                    val trackBg = cs.surfaceContainerHigh
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp),
-                    ) {
-                        val radius = CornerRadius(size.height / 2f, size.height / 2f)
-                        drawRoundRect(color = trackBg, cornerRadius = radius)
-                        val fillW = (size.width * (share.sharePermille / 10000f)).coerceIn(0f, size.width)
-                        if (fillW > 0f) {
-                            drawRoundRect(
-                                color = accent,
-                                size = Size(fillW, size.height),
-                                cornerRadius = radius,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun LegendDot(label: String, color: Color) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -625,9 +361,3 @@ private fun LegendDot(label: String, color: Color) {
         )
     }
 }
-
-private data class ChannelSegment(
-    val label: String,
-    val amount: BigInteger,
-    val color: Color,
-)

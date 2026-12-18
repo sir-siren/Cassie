@@ -188,8 +188,8 @@ fun SlipCompareSheet(
                         ) {
                             DeltaMetricBox(
                                 label = "CASH DELTA",
-                                value = formatSignedCurrency(diff.cashDelta, currency, useIndianGrouping),
-                                sign = diff.cashDelta.signum(),
+                                value = formatSignedMinorCurrency(diff.cashDeltaMinor, currency, useIndianGrouping),
+                                sign = diff.cashDeltaMinor.signum(),
                                 modifier = Modifier.weight(1f),
                             )
                             DeltaMetricBox(
@@ -206,14 +206,14 @@ fun SlipCompareSheet(
                             ) {
                                 DeltaMetricBox(
                                     label = "DIGITAL DELTA",
-                                    value = formatSignedCurrency(diff.digitalDelta, currency, useIndianGrouping),
+                                    value = formatSignedMinorCurrency(diff.digitalDelta.multiply(BIG_HUNDRED), currency, useIndianGrouping),
                                     sign = diff.digitalDelta.signum(),
                                     modifier = Modifier.weight(1f),
                                 )
                                 DeltaMetricBox(
                                     label = "SHIFT TOTAL Δ",
-                                    value = formatSignedCurrency(diff.grandDelta, currency, useIndianGrouping),
-                                    sign = diff.grandDelta.signum(),
+                                    value = formatSignedMinorCurrency(diff.grandDeltaMinor, currency, useIndianGrouping),
+                                    sign = diff.grandDeltaMinor.signum(),
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -242,7 +242,11 @@ fun SlipCompareSheet(
                             color = cs.onSurfaceVariant,
                         )
                         diff.denominationDiffs.forEachIndexed { idx, row ->
-                            val accent = denominationAccentColor(row.spec.value, row.spec.isCoin)
+                            val accent = denominationAccentColor(
+                                value = if (row.spec.isSubUnit) row.spec.minorUnitValue else row.spec.value,
+                                isCoin = row.spec.isCoin,
+                                isSubUnit = row.spec.isSubUnit,
+                            )
                             val deltaColor = if (row.countDelta.signum() > 0) palette.credit else palette.debit
                             if (idx > 0) {
                                 HorizontalDivider(color = palette.border.copy(alpha = 0.55f))
@@ -262,7 +266,7 @@ fun SlipCompareSheet(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
-                                            text = "${currency.symbol}${row.spec.label}",
+                                            text = row.spec.formattedBadgeLabel(currency.symbol),
                                             style = ExpressiveTheme.typography.numericLabel.copy(fontSize = 11.sp),
                                             color = Color.White,
                                         )
@@ -281,7 +285,7 @@ fun SlipCompareSheet(
                                     )
                                 }
                                 AutoSizeAmountText(
-                                    text = formatSignedCurrency(row.valueDelta, currency, useIndianGrouping),
+                                    text = formatSignedMinorCurrency(row.valueDeltaMinor, currency, useIndianGrouping),
                                     color = deltaColor,
                                     maxFontSize = 14.sp,
                                     minFontSize = 10.sp,
@@ -354,7 +358,7 @@ private fun CompareSlipHeaderCard(
                 overflow = TextOverflow.Ellipsis,
             )
             AutoSizeAmountText(
-                text = CurrencyFormatter.formatWhole(record.grandTotal, currency, useIndianGrouping),
+                text = CurrencyFormatter.formatMinorUnits(record.exactGrandTotalMinor(), currency, useIndianGrouping),
                 color = cs.onSurface,
                 maxFontSize = 15.sp,
                 minFontSize = 11.sp,
@@ -408,15 +412,17 @@ private fun DeltaMetricBox(
     }
 }
 
-private fun formatSignedCurrency(
-    amount: BigInteger,
+private val BIG_HUNDRED: BigInteger = BigInteger.valueOf(100L)
+
+private fun formatSignedMinorCurrency(
+    amountMinor: BigInteger,
     currency: CurrencyConfig,
     useIndianGrouping: Boolean,
 ): String {
-    val absStr = CurrencyFormatter.formatWhole(amount.abs(), currency, useIndianGrouping)
+    val absStr = CurrencyFormatter.formatMinorUnits(amountMinor.abs(), currency, useIndianGrouping)
     return when {
-        amount.signum() > 0 -> "+$absStr"
-        amount.signum() < 0 -> "−$absStr"
+        amountMinor.signum() > 0 -> "+$absStr"
+        amountMinor.signum() < 0 -> "−$absStr"
         else -> absStr
     }
 }

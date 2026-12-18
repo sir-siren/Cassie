@@ -673,6 +673,42 @@ internal fun SettingsCounterAndCalcSection(
             selectedContentColor = palette.heroCardFg,
             itemTestTag = { "settings_currency_${it.lowercase()}" },
         )
+        val notesSummary = remember(state.currency) {
+            state.currency.notes
+                .sortedBy { it.minorUnitValue }
+                .joinToString(", ") { it.formattedBadgeLabel(state.currency.symbol) }
+        }
+        val coinsSummary = remember(state.currency) {
+            state.currency.coins
+                .sortedBy { it.minorUnitValue }
+                .joinToString(", ") { it.formattedBadgeLabel(state.currency.symbol) }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp)
+                .testTag("settings_currency_denominations_summary"),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = "Notes: $notesSummary",
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant,
+            )
+            Text(
+                text = "Coins: $coinsSummary",
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant,
+            )
+            if (state.currency.rareNoteFootnote.isNotBlank()) {
+                Text(
+                    text = state.currency.rareNoteFootnote,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant.copy(alpha = 0.85f),
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(14.dp))
         Text(
@@ -752,7 +788,7 @@ internal fun SettingsCounterAndCalcSection(
                         color = palette.heroCardFg,
                     )
                     Text(
-                        text = "Million / Billion grouping for ${state.currency.displayName} (${state.currency.symbol}). Rupee words are for Indian Rupee only.",
+                        text = "Million / Billion grouping for ${state.currency.displayName} (${state.currency.symbol}).",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.heroCardFg.copy(alpha = 0.85f),
                     )
@@ -1085,7 +1121,7 @@ internal fun SettingsPrivacyAndDataSection(
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = "Includes saved slips, calculator tape, drawer templates, portable preferences, and active draft. Supports passphrase-protected and standard .caisse backups.",
+            text = "Includes saved slips, calculator history, drawer templates, portable preferences, and active draft. Supports passphrase-protected and standard .caisse backups.",
             style = MaterialTheme.typography.bodySmall.copy(
                 fontSize = 13.sp,
                 lineHeight = 18.sp,

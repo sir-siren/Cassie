@@ -1,6 +1,6 @@
 # Cassie architecture
 
-Status: updated 2026-12-18 for **Caisse v3.1.1** (`versionCode = 30101`). Single `:app` Gradle module
+Status: updated 2026-12-18 for **Caisse v3.2.1** (`versionCode = 30201`). Single `:app` Gradle module
 (package `com.cashcounter.ledger`), Kotlin + Jetpack Compose + Room/SQLCipher + DataStore.
 No wholesale package moves are planned in-session; moves happen one package per PR on a
 clean branch when the trigger in §4 fires (rules.md §2/§5).

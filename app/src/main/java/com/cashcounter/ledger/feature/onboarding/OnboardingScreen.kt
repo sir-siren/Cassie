@@ -524,7 +524,7 @@ private fun OnboardingPersonalizePage(
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                         Text(
-                            text = "Million & Billion scale for ${activeCurrency.displayName} (${activeCurrency.symbol}). Rupee words apply to Indian Rupee only.",
+                            text = "Million & Billion scale for ${activeCurrency.displayName} (${activeCurrency.symbol}).",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                         )

@@ -2,6 +2,26 @@
 
 All notable changes to **Caisse** are documented in this file.
 
+## [3.2.1] - 2026-12-18
+
+### New Features
+
+- **Complete Currency Denominations (INR, USD, EUR, GBP)**: Updated banknotes and coins across Counter and Settings to match exact circulation — including US cents (`1¢`, `5¢`, `10¢`, `25¢`, `50¢*`, `$1*`) and `$2*` note, Euro cents (`1c`–`50c`) and coins (`€1`, `€2`), and British pence (`1p`–`50p`) and coins (`£1`, `£2`) with exact minor-unit math, formatting, and amount-in-words.
+- **Rare Legal Tender Footnote**: Added `*Valid legal tender, but rarely seen in everyday circulation.` in Counter and Settings whenever rare denominations are active (USD).
+- **Removed Discontinued `€500` Note**: Removed the discontinued `€500` banknote from Eurozone registers.
+
+### Visual Upgrades
+
+- **Smooth Backdrop Blur Exit**: Moved root modal blur onto a single GPU `graphicsLayer` `RenderEffect` pass and disabled competing OS `FLAG_BLUR_BEHIND` so sheets and dialogs fade out smoothly with no snap or lag.
+- **Clean Analytics View**: Removed the duplicate Net Flow hero card from History → Analytics so the tab cleanly displays the period selector, dates/days, and trend bar graph.
+- **Consistent Calculator History Labels**: Renamed Calculator popup headings, empty states, clear dialogs, PDF labels, and backup copy from "Tape" to "History".
+
+### Fixes & Security
+
+- **Complete Clear Data (Backups Preserved)**: Settings → Clear All Saved Data now wipes all slips, templates, calculator history, counter drafts, undo/previous tally stacks, expected cash target, filters, and pending restore prompts while keeping exported `.caisse` backup files safe.
+- **Exact Minor-Unit Exports & Diffs**: Updated `ReceiptFormatter`, `CashSlipPdfExporter`, `CashSlipImageExporter`, `HistoryCsvExporter`, `HistoryViewModel`, `HistoryDetailSheet`, `SlipCompareSheet`, `NoteSplitterSheet`, `SlipDiffEngine`, and `CaisseWidgetUpdater` to compute and format cents/pence cleanly (and fixed `SlipDiffEngine` shift grand delta consistency when digital settlements exist).
+- **Removed Redundant Currency Copy**: Removed `"Rupee words are for Indian Rupee only"` wording from Settings and Onboarding.
+
 ## [3.1.1] - 2026-12-18
 
 ### New Features

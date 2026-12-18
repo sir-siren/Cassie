@@ -185,7 +185,7 @@ class HistoryViewModel(
             grouped.getOrPut(dayKey) { ArrayList(8) }.add(
                 HistoryItemDisplay(
                     record = rec,
-                    formattedAmount = CurrencyFormatter.formatWhole(rec.grandTotal, recCurrency, recIndianGrouping),
+                    formattedAmount = CurrencyFormatter.formatMinorUnits(rec.exactGrandTotalMinor(), recCurrency, recIndianGrouping),
                     formattedPieces = "$piecesFormatted pcs",
                     formattedTime = DateFormatter.formatTime(rec.timestamp),
                     displayTitle = title,
@@ -279,6 +279,11 @@ class HistoryViewModel(
         filterFlow.update {
             it.copy(compareBaseRecordId = null, compareTargetRecordId = null)
         }
+    }
+
+    fun wipeAllState() {
+        filterFlow.value = HistoryFilterState()
+        pageLimitFlow.value = PAGE_SIZE
     }
 
     fun deleteRecord(id: Long) {

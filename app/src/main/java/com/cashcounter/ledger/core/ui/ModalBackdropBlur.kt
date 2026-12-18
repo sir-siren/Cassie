@@ -52,12 +52,13 @@ fun RegisterBackdropBlurEffect() {
 }
 
 /**
- * Applies native Android 12+ (API 31+) window behind-blur and subtle dim scrim
- * to any Dialog or ModalBottomSheet window safely (no-op on older APIs).
+ * Applies a subtle dim scrim to any Dialog or ModalBottomSheet window safely.
+ * Backdrop blur is driven solely by the root GPU RenderEffect layer so enter/exit
+ * curves never fight an independent OS window-blur dismissal animation.
  */
 @Composable
 fun ApplyWindowBlurBehind(
-    radiusPx: Int = 36,
+    @Suppress("UNUSED_PARAMETER") radiusPx: Int = 36,
     dimAmount: Float = 0.40f,
 ) {
     val view = LocalView.current
@@ -66,10 +67,7 @@ fun ApplyWindowBlurBehind(
             val dialogWindow = (view.parent as? DialogWindowProvider)?.window ?: return@runCatching
             dialogWindow.setDimAmount(dimAmount.coerceIn(0f, 1f))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                dialogWindow.attributes = dialogWindow.attributes.apply {
-                    blurBehindRadius = radiusPx.coerceAtLeast(0)
-                }
+                dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             }
         }
     }

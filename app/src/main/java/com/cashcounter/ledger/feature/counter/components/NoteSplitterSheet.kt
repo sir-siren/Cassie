@@ -238,7 +238,13 @@ fun NoteSplitterSheet(
                                 .testTag("splitter_exclude_${spec.id}"),
                         ) {
                             Text(
-                                text = styledNumericText(if (isExcluded) "✕ ${currency.symbol}${spec.label}" else "${currency.symbol}${spec.label}"),
+                                text = styledNumericText(
+                                    if (isExcluded) {
+                                        "✕ ${spec.formattedBadgeLabel(currency.symbol)}"
+                                    } else {
+                                        spec.formattedBadgeLabel(currency.symbol)
+                                    },
+                                ),
                                 style = ExpressiveTheme.typography.labelMediumEmphasized,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                             )
@@ -269,18 +275,18 @@ fun NoteSplitterSheet(
                         ) {
                             exactPlan.breakdown.forEach { (id, qty) ->
                                 val spec = currency.denominations.firstOrNull { it.id == id } ?: return@forEach
-                                val sub = BigInteger.valueOf(spec.value).multiply(qty)
+                                val subMinor = spec.subtotalMinor(qty)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Text(
-                                        text = styledNumericText("${currency.symbol}${spec.label} ${spec.displayKind} × $qty"),
+                                        text = styledNumericText("${spec.formattedBadgeLabel(currency.symbol)} ${spec.displayKind} × $qty"),
                                         style = ExpressiveTheme.typography.bodyMediumEmphasized,
                                         color = cs.onSurface,
                                     )
                                     Text(
-                                        text = CurrencyFormatter.formatWhole(sub, currency, useIndianGrouping),
+                                        text = CurrencyFormatter.formatMinorUnits(subMinor, currency, useIndianGrouping),
                                         style = ExpressiveTheme.typography.numericBody.copy(fontWeight = FontWeight.Bold),
                                         color = cs.primary,
                                     )
@@ -338,8 +344,8 @@ fun NoteSplitterSheet(
                                     appendLine("EXACT CHANGE SPLIT — ${CurrencyFormatter.formatWhole(exactPlan.targetAmount, currency, useIndianGrouping)}")
                                     exactPlan.breakdown.forEach { (id, qty) ->
                                         val spec = currency.denominations.firstOrNull { it.id == id } ?: return@forEach
-                                        val sub = BigInteger.valueOf(spec.value).multiply(qty)
-                                        appendLine("${currency.symbol}${spec.label} ${spec.displayKind} × $qty = ${CurrencyFormatter.formatWhole(sub, currency, useIndianGrouping)}")
+                                        val subMinor = spec.subtotalMinor(qty)
+                                        appendLine("${spec.formattedBadgeLabel(currency.symbol)} ${spec.displayKind} × $qty = ${CurrencyFormatter.formatMinorUnits(subMinor, currency, useIndianGrouping)}")
                                     }
                                     if (!exactPlan.isExact) {
                                         appendLine("Remainder: ${CurrencyFormatter.formatWhole(exactPlan.remainder, currency, useIndianGrouping)}")
@@ -446,12 +452,12 @@ fun NoteSplitterSheet(
                                 appendLine("--- BANK DEPOSIT: ${CurrencyFormatter.formatWhole(depositPlan.depositTotal, currency, useIndianGrouping)} ---")
                                 depositPlan.depositCounts.forEach { (id, qty) ->
                                     val spec = currency.denominations.firstOrNull { it.id == id } ?: return@forEach
-                                    appendLine("${currency.symbol}${spec.label} ${spec.displayKind} × $qty")
+                                    appendLine("${spec.formattedBadgeLabel(currency.symbol)} ${spec.displayKind} × $qty")
                                 }
                                 appendLine("--- KEEP IN TILL: ${CurrencyFormatter.formatWhole(depositPlan.keepTotal, currency, useIndianGrouping)} ---")
                                 depositPlan.keepCounts.forEach { (id, qty) ->
                                     val spec = currency.denominations.firstOrNull { it.id == id } ?: return@forEach
-                                    appendLine("${currency.symbol}${spec.label} ${spec.displayKind} × $qty")
+                                    appendLine("${spec.formattedBadgeLabel(currency.symbol)} ${spec.displayKind} × $qty")
                                 }
                             }
                             onCopyText(text.trimEnd())
@@ -523,18 +529,18 @@ private fun PartitionSummaryCard(
             } else {
                 counts.forEach { (id, qty) ->
                     val spec = currency.denominations.firstOrNull { it.id == id } ?: return@forEach
-                    val sub = BigInteger.valueOf(spec.value).multiply(qty)
+                    val subMinor = spec.subtotalMinor(qty)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = styledNumericText("${currency.symbol}${spec.label} ${spec.displayKind} × $qty"),
+                            text = styledNumericText("${spec.formattedBadgeLabel(currency.symbol)} ${spec.displayKind} × $qty"),
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurface,
                         )
                         Text(
-                            text = CurrencyFormatter.formatWhole(sub, currency, useIndianGrouping),
+                            text = CurrencyFormatter.formatMinorUnits(subMinor, currency, useIndianGrouping),
                             style = ExpressiveTheme.typography.numericBody,
                             color = cs.onSurfaceVariant,
                         )

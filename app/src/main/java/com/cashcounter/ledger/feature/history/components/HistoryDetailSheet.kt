@@ -214,7 +214,7 @@ fun HistoryDetailContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     AutoSizeAmountText(
-                        text = CurrencyFormatter.formatWhole(record.grandTotal, currency, useIndianGrouping),
+                        text = CurrencyFormatter.formatMinorUnits(record.exactCashTotalMinor(), currency, useIndianGrouping),
                         color = palette.heroAmountColor,
                         maxFontSize = 28.sp,
                         minFontSize = 15.sp,
@@ -238,7 +238,7 @@ fun HistoryDetailContent(
                     }
                 }
                 Text(
-                    text = NumberToWordsConverter.convert(record.grandTotal, currency, wordsLanguage),
+                    text = NumberToWordsConverter.convertMinorUnits(record.exactCashTotalMinor(), currency, wordsLanguage),
                     style = ExpressiveTheme.typography.editorialSubtitleItalic.copy(fontSize = 12.5.sp),
                     color = palette.heroCardFg.copy(alpha = 0.85f),
                 )
@@ -283,7 +283,7 @@ fun HistoryDetailContent(
                             color = cs.onSurface,
                         )
                         Text(
-                            text = CurrencyFormatter.formatWhole(record.shiftGrandTotal, currency, useIndianGrouping),
+                            text = CurrencyFormatter.formatMinorUnits(record.exactGrandTotalMinor(), currency, useIndianGrouping),
                             style = ExpressiveTheme.typography.numericBody,
                             color = if (palette.isDark) cs.primary else palette.accent,
                         )
@@ -309,8 +309,12 @@ fun HistoryDetailContent(
                     color = cs.onSurfaceVariant,
                 )
                 activeDenoms.forEachIndexed { idx, (spec, qty) ->
-                    val subtotal = BigInteger.valueOf(spec.value).multiply(qty)
-                    val accent = denominationAccentColor(spec.value, spec.isCoin)
+                    val subtotalMinor = spec.subtotalMinor(qty)
+                    val accent = denominationAccentColor(
+                        value = if (spec.isSubUnit) spec.minorUnitValue else spec.value,
+                        isCoin = spec.isCoin,
+                        isSubUnit = spec.isSubUnit,
+                    )
                     if (idx > 0) {
                         HorizontalDivider(color = palette.border.copy(alpha = 0.45f))
                     }
@@ -329,7 +333,7 @@ fun HistoryDetailContent(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = "${currency.symbol}${spec.label}",
+                                    text = spec.formattedBadgeLabel(currency.symbol),
                                     style = ExpressiveTheme.typography.numericLabel,
                                     color = Color.White,
                                 )
@@ -342,7 +346,7 @@ fun HistoryDetailContent(
                             modifier = Modifier.weight(1f),
                         )
                         AutoSizeAmountText(
-                            text = CurrencyFormatter.formatWhole(subtotal, currency, useIndianGrouping),
+                            text = CurrencyFormatter.formatMinorUnits(subtotalMinor, currency, useIndianGrouping),
                             color = cs.onSurface,
                             maxFontSize = 15.sp,
                             minFontSize = 11.sp,

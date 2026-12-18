@@ -320,8 +320,13 @@ fun DenominationRow(
     val hapticsEnabled = LocalHapticsEnabled.current
     val palette = ExpressiveTheme.palette
     val compact = ExpressiveTheme.compactDensity
-    val badgeColors = remember(spec.value, spec.isCoin, palette.isDark) {
-        denominationBadgeColors(spec.value, spec.isCoin, isDark = palette.isDark)
+    val badgeColors = remember(spec.minorUnitValue, spec.isCoin, palette.isDark) {
+        denominationBadgeColors(
+            value = if (spec.isSubUnit) spec.minorUnitValue else spec.value,
+            isCoin = spec.isCoin,
+            isDark = palette.isDark,
+            isSubUnit = spec.isSubUnit,
+        )
     }
 
     val handleCountChange: (String) -> Unit = remember(spec.id, onCountChange) {
@@ -408,8 +413,9 @@ fun DenominationRow(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
+                            val badgeLabel = spec.formattedBadgeLabel(currencySymbol)
                             Text(
-                                text = "$currencySymbol${spec.label}",
+                                text = badgeLabel,
                                 style = ExpressiveTheme.typography.numericTitle.copy(
                                     fontSize = if (compact) 12.sp else 14.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
@@ -445,7 +451,7 @@ fun DenominationRow(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Filled.Close,
-                                        contentDescription = "Clear $currencySymbol${spec.label} ${spec.displayKind} count",
+                                        contentDescription = "Clear ${spec.formattedBadgeLabel(currencySymbol)} ${spec.displayKind} count",
                                         modifier = Modifier.size(12.dp),
                                     )
                                 }
@@ -480,7 +486,7 @@ fun DenominationRow(
                 ) {
                 ExpressiveRepeatStepperButton(
                     icon = CaisseIcons.Remove,
-                    contentDescription = "Decrease $currencySymbol${spec.label} ${spec.displayKind} count",
+                    contentDescription = "Decrease ${spec.formattedBadgeLabel(currencySymbol)} ${spec.displayKind} count",
                     enabled = isActive,
                     stepSign = -1,
                     stepMagnitude = stepMagnitude,
@@ -563,7 +569,7 @@ fun DenominationRow(
 
                 ExpressiveRepeatStepperButton(
                     icon = Icons.Filled.Add,
-                    contentDescription = "Increase $currencySymbol${spec.label} ${spec.displayKind} count",
+                    contentDescription = "Increase ${spec.formattedBadgeLabel(currencySymbol)} ${spec.displayKind} count",
                     enabled = true,
                     stepSign = 1,
                     stepMagnitude = stepMagnitude,

@@ -297,6 +297,10 @@ class CalculatorViewModel(
         draftFlow.value = CalculatorDraft()
     }
 
+    fun wipeAllState() {
+        draftFlow.value = CalculatorDraft()
+    }
+
     fun onEquals() {
         val current = draftFlow.value
         val raw = current.expression.trim()
@@ -364,7 +368,7 @@ class CalculatorViewModel(
         viewModelScope.launch(safeHandler) {
             runSuspendCatching { historyRepository.clearAll() }
                 .onFailure { err ->
-                    FailsafeEventBus.reportThrowable("Could not clear calculator tape", err)
+                    FailsafeEventBus.reportThrowable("Could not clear calculator history", err)
                 }
         }
     }

@@ -45,11 +45,11 @@ object ReceiptFormatter {
         if (activeNotes.isNotEmpty()) {
             sb.appendLine("NOTES")
             for ((spec, qty) in activeNotes) {
-                val lineTotal = BigInteger.valueOf(spec.value).multiply(qty)
+                val lineTotalMinor = spec.subtotalMinor(qty)
                 val bundle = BankBundleFormatter.formatCompactBadge(qty, isCoin = false)
                 val bundleNote = if (bundle != null) " ($bundle)" else ""
                 sb.appendLine(
-                    "${currency.symbol}${spec.label} Note x $qty$bundleNote = ${CurrencyFormatter.formatWhole(lineTotal, currency, useIndianGrouping)}",
+                    "${spec.formattedBadgeLabel(currency.symbol)} Note x $qty$bundleNote = ${CurrencyFormatter.formatMinorUnits(lineTotalMinor, currency, useIndianGrouping)}",
                 )
             }
         }
@@ -57,17 +57,19 @@ object ReceiptFormatter {
             if (activeNotes.isNotEmpty()) sb.appendLine()
             sb.appendLine("COINS")
             for ((spec, qty) in activeCoins) {
-                val lineTotal = BigInteger.valueOf(spec.value).multiply(qty)
+                val lineTotalMinor = spec.subtotalMinor(qty)
                 sb.appendLine(
-                    "${currency.symbol}${spec.label} Coin x $qty = ${CurrencyFormatter.formatWhole(lineTotal, currency, useIndianGrouping)}",
+                    "${spec.formattedBadgeLabel(currency.symbol)} Coin x $qty = ${CurrencyFormatter.formatMinorUnits(lineTotalMinor, currency, useIndianGrouping)}",
                 )
             }
         }
 
+        val cashTotalMinor = record.exactCashTotalMinor()
+        val grandTotalMinor = record.exactGrandTotalMinor()
         sb.appendLine("-----------------------------")
         sb.appendLine("Total Pieces: ${CurrencyFormatter.formatDigits(record.totalPieces, indianGrouping = useIndianGrouping)}")
         if (record.hasDigitalSettlement) {
-            sb.appendLine("Physical Cash: ${CurrencyFormatter.formatWhole(record.cashTotal, currency, useIndianGrouping)}")
+            sb.appendLine("Physical Cash: ${CurrencyFormatter.formatMinorUnits(cashTotalMinor, currency, useIndianGrouping)}")
             if (record.upiAmount.signum() > 0) {
                 sb.appendLine("UPI: ${CurrencyFormatter.formatWhole(record.upiAmount, currency, useIndianGrouping)}")
             }
@@ -77,11 +79,11 @@ object ReceiptFormatter {
             if (record.bankAmount.signum() > 0) {
                 sb.appendLine("Bank Transfer: ${CurrencyFormatter.formatWhole(record.bankAmount, currency, useIndianGrouping)}")
             }
-            sb.appendLine("SHIFT GRAND TOTAL: ${CurrencyFormatter.formatWhole(record.shiftGrandTotal, currency, useIndianGrouping)}")
-            sb.appendLine("In Words: ${NumberToWordsConverter.convert(record.shiftGrandTotal, currency, wordsLanguage)}")
+            sb.appendLine("SHIFT GRAND TOTAL: ${CurrencyFormatter.formatMinorUnits(grandTotalMinor, currency, useIndianGrouping)}")
+            sb.appendLine("In Words: ${NumberToWordsConverter.convertMinorUnits(grandTotalMinor, currency, wordsLanguage)}")
         } else {
-            sb.appendLine("GRAND TOTAL: ${CurrencyFormatter.formatWhole(record.cashTotal, currency, useIndianGrouping)}")
-            sb.appendLine("In Words: ${NumberToWordsConverter.convert(record.cashTotal, currency, wordsLanguage)}")
+            sb.appendLine("GRAND TOTAL: ${CurrencyFormatter.formatMinorUnits(cashTotalMinor, currency, useIndianGrouping)}")
+            sb.appendLine("In Words: ${NumberToWordsConverter.convertMinorUnits(cashTotalMinor, currency, wordsLanguage)}")
         }
         return sb.toString().trim()
     }

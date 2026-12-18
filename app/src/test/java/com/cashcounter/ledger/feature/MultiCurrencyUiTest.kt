@@ -103,22 +103,29 @@ class MultiCurrencyUiTest {
         composeRule.onNodeWithTag("settings_list").performScrollToKey("settings_counter_calc")
         composeRule.waitForIdle()
 
-        // All 4 currencies are visible.
-        composeRule.onNodeWithText("₹20 down to ₹1").assertIsDisplayed()
+        // All 4 currencies are visible with updated coin subtitles and denomination summary.
+        composeRule.onNodeWithText("₹1 to ₹20").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_currency_inr").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_currency_usd").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_currency_gbp").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_currency_eur").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_currency_denominations_summary").performScrollTo().assertIsDisplayed()
 
         // Switch to US Dollar ($ USD).
-        composeRule.onNodeWithTag("settings_currency_usd").performClick()
+        composeRule.onNodeWithTag("settings_currency_usd").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals("USD", settings.currencyCode)
         assertEquals(WordsLanguage.EN_INTL, settings.wordsLanguage)
         composeRule.onNodeWithTag("settings_words_intl_currency_note").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("English (International) · Dollars").assertIsDisplayed()
+        composeRule.onNodeWithText("*Valid legal tender, but rarely seen in everyday circulation.").performScrollTo().assertIsDisplayed()
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithText("indian rupee only", substring = true, ignoreCase = true)
+                .fetchSemanticsNodes().size,
+        )
         composeRule.onNodeWithTag("settings_show_coins_switch").performScrollTo()
-        composeRule.onNodeWithText("$1 coin").assertIsDisplayed()
+        composeRule.onNodeWithText("1¢ to $1*").assertIsDisplayed()
 
         // Switch to British Pound (£ GBP).
         composeRule.onNodeWithTag("settings_currency_gbp").performScrollTo().performClick()
@@ -127,7 +134,7 @@ class MultiCurrencyUiTest {
         composeRule.onNodeWithTag("settings_words_intl_currency_note").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("English (International) · Pounds").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_show_coins_switch").performScrollTo()
-        composeRule.onNodeWithText("£2 & £1 coins").assertIsDisplayed()
+        composeRule.onNodeWithText("1p to £2").assertIsDisplayed()
 
         // Switch to Euro (€ EUR).
         composeRule.onNodeWithTag("settings_currency_eur").performScrollTo().performClick()
@@ -135,8 +142,13 @@ class MultiCurrencyUiTest {
         assertEquals("EUR", settings.currencyCode)
         composeRule.onNodeWithTag("settings_words_intl_currency_note").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("English (International) · Euros").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_currency_denominations_summary").performScrollTo().assertIsDisplayed()
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithText("€500", substring = true).fetchSemanticsNodes().size,
+        )
         composeRule.onNodeWithTag("settings_show_coins_switch").performScrollTo()
-        composeRule.onNodeWithText("€2 & €1 coins").assertIsDisplayed()
+        composeRule.onNodeWithText("1c to €2").assertIsDisplayed()
 
         // Switch back to Indian Rupee (₹ INR) -> restores English (Indian) and hides the non-INR note.
         composeRule.onNodeWithTag("settings_currency_inr").performScrollTo().performClick()
@@ -145,7 +157,7 @@ class MultiCurrencyUiTest {
         assertEquals(WordsLanguage.EN_IN, settings.wordsLanguage)
         assertEquals(0, composeRule.onAllNodesWithTag("settings_words_intl_currency_note").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("settings_show_coins_switch").performScrollTo()
-        composeRule.onNodeWithText("₹20 down to ₹1").assertIsDisplayed()
+        composeRule.onNodeWithText("₹1 to ₹20").assertIsDisplayed()
 
         // Zero technical storage jargon displayed.
         for (term in listOf("SQLite", "SQLCipher", "AES-256", "Keystore", "Encrypted")) {

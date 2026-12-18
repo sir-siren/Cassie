@@ -76,7 +76,7 @@ mise run package
 
 ### 5. Automated GitHub Releases
 
-Push a semantic version tag (for example `v3.1.1`) after adding `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's GitHub Actions secrets. See **[docs/action_release.md](docs/action_release.md)** for the full step-by-step GitHub Actions release & in-app update setup guide, and **[DEVELOPMENT.md](DEVELOPMENT.md)** for local Android CLI development.
+Push a semantic version tag (for example `v3.2.1`) after adding `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's GitHub Actions secrets. See **[docs/action_release.md](docs/action_release.md)** for the full step-by-step GitHub Actions release & in-app update setup guide, and **[DEVELOPMENT.md](DEVELOPMENT.md)** for local Android CLI development.
 
 ## 📱 Navigation & Quick Controls
 
@@ -84,16 +84,16 @@ Push a semantic version tag (for example `v3.1.1`) after adding `KEYSTORE_BASE64
 | :---------------- | :--------------------------------------------------------- | :---------------------------------------------------------------------------- |
 | **Counter**       | Tap `+` / `−`, hold to accelerate, or pick `+10/+50/+100`  | Counts INR/USD/GBP/EUR notes & coins with rolling odometer & amount in words  |
 | **Expected Cash** | Tap **Expected Cash** or minimize `−` to keep `Target` pill | Compares counted cash against a target and collapses cleanly when set         |
-| **Calculator**    | Tap `+X% GST`, `Round`, **Set Target**, or keypad `AC`     | Exact decimal math, persistent tape, and push target to Counter               |
-| **History**       | Browse **Ledger** slips or switch to **Analytics** windows | Compare slips, inspect all-range real charts & Period Audit PDFs              |
+| **Calculator**    | Tap `+X% GST`, `Round`, **Set Target**, or keypad `AC`     | Exact decimal math, persistent history, and push target to Counter            |
+| **History**       | Browse **Ledger** slips or switch to **Analytics** windows | Compare slips, inspect date/day trend graphs & Period Audit PDFs              |
 | **Settings**      | Configure currency, theme, density, GST, backups & updates | Multi-currency switcher, Cash/Calc PDF & CSV exports, and GitHub updates      |
 
 ## 📊 Technical Specs & Constants
 
 | Category             | Constant / Setting                        | Default Value                      | Location                                                                            |
 | :------------------- | :---------------------------------------- | :--------------------------------- | :---------------------------------------------------------------------------------- |
-| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `3.1.1` (`30101`) / API `24`–`36`  | `app/build.gradle.kts`                                                              |
-| **Denominations**    | Notes (`₹500`–`₹10`) & Coins (`₹20`–`₹1`) | `6` notes, `5` coins               | `app/src/main/java/com/cashcounter/ledger/core/model/DomainModels.kt`               |
+| **Version & SDK**    | `versionName` / `minSdk`–`targetSdk`      | `3.2.1` (`30201`) / API `24`–`36`  | `app/build.gradle.kts`                                                              |
+| **Denominations**    | INR, USD (¢), EUR (c, no €500), GBP (p)   | Full notes & coins + minor units   | `app/src/main/java/com/cashcounter/ledger/core/model/DomainModels.kt`               |
 | **Precision Engine** | Counter / Calculator math types           | `BigInteger` / `BigDecimal`        | `app/src/main/java/com/cashcounter/ledger/domain/`                                  |
 | **Haptics Engine**   | Hardware-native tactile waveforms         | API 24–36+ calibrated Medium       | `app/src/main/java/com/cashcounter/ledger/core/ui/CaisseHaptics.kt`                 |
 | **Typography**       | Bundled variable font family              | `Google Sans Flex` only            | `app/src/main/java/com/cashcounter/ledger/core/designsystem/Type.kt`                |

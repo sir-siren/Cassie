@@ -1,9 +1,11 @@
 package com.cashcounter.ledger
 
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -45,7 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -360,19 +362,22 @@ private fun CashLedgerAppContentLazy(
 
     val backdropBlurState = remember { BackdropBlurState() }
     val failsafeNotice by FailsafeEventBus.notice.collectAsStateWithLifecycle()
-    val supportsRootBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !powerSaveMode
-    val safeBlurRadius = if (supportsRootBlur) {
-        val animatedBlur by animateDpAsState(
-            targetValue = if (backdropBlurState.isBlurred) 10.dp else 0.dp,
-            animationSpec = ExpressiveTheme.motion.fastEffectsSpec(),
-            label = "root_modal_backdrop_blur",
-        )
-        animatedBlur.coerceAtLeast(0.dp)
-    } else {
-        0.dp
-    }
-
     val density = LocalDensity.current
+    val supportsRootBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !powerSaveMode
+    val targetBlurPx = if (supportsRootBlur && backdropBlurState.isBlurred) {
+        with(density) { 10.dp.toPx() }
+    } else {
+        0f
+    }
+    val blurRadiusPxState = animateFloatAsState(
+        targetValue = targetBlurPx,
+        animationSpec = tween(
+            durationMillis = if (backdropBlurState.isBlurred) 190 else 260,
+            easing = ExpressiveEasing.EmphasizedDecelerate,
+        ),
+        label = "root_modal_backdrop_blur_px",
+    )
+
     val initialContainerPx = LocalWindowInfo.current.containerSize
     var rootSizePx by remember { mutableStateOf(initialContainerPx) }
     val (rootWidthDp, rootHeightDp) = with(density) {
@@ -391,7 +396,19 @@ private fun CashLedgerAppContentLazy(
                             rootSizePx = newSize
                         }
                     }
-                    .then(if (safeBlurRadius >= 0.5.dp) Modifier.blur(safeBlurRadius) else Modifier)
+                    .graphicsLayer {
+                        if (supportsRootBlur) {
+                            val r = blurRadiusPxState.value
+                            renderEffect = if (r > 0.25f) {
+                                RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP)
+                                    .asComposeRenderEffect()
+                            } else {
+                                null
+                            }
+                        } else {
+                            renderEffect = null
+                        }
+                    }
                     .then(keyboardShortcutModifier),
             ) {
                 val windowTier = WindowSizeTier.fromWidth(rootWidthDp)
@@ -497,8 +514,12 @@ private fun CashLedgerAppContentLazy(
                                         viewModel = remember(settingsViewModelProvider) { settingsViewModelProvider() },
                                         windowTier = windowTier,
                                         onDataWiped = {
-                                            counterViewModelProvider().clearAll()
-                                            calculatorViewModelProvider().onClearAll()
+                                            counterViewModelProvider().wipeAllState()
+                                            calculatorViewModelProvider().wipeAllState()
+                                            historyViewModelProvider().wipeAllState()
+                                            val settingsVm = settingsViewModelProvider()
+                                            settingsVm.dismissPendingEncryptedRestore()
+                                            settingsVm.dismissPendingRestore()
                                         },
                                         modifier = Modifier.fillMaxSize(),
                                         listState = settingsListState,

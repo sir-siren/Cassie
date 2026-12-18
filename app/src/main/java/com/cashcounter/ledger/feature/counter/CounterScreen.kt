@@ -150,6 +150,7 @@ fun CounterScreen(
                     onCountChange = onCountChange,
                     onStepCount = onStepCount,
                     onClearDenomination = onClearDenomination,
+                    rareNoteFootnote = state.currency.rareNoteFootnote,
                     footerContent = null,
                     modifier = Modifier
                         .weight(1.15f)
@@ -220,6 +221,7 @@ fun CounterScreen(
                     onCountChange = onCountChange,
                     onStepCount = onStepCount,
                     onClearDenomination = onClearDenomination,
+                    rareNoteFootnote = state.currency.rareNoteFootnote,
                     footerContent = {
                         Spacer(modifier = Modifier.height(4.dp))
                         RegisterEntryCard(
@@ -362,6 +364,7 @@ private fun DenominationList(
     onCountChange: (String, String) -> Unit,
     onStepCount: (String, Int) -> Unit,
     onClearDenomination: (String) -> Unit,
+    rareNoteFootnote: String,
     footerContent: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -425,6 +428,19 @@ private fun DenominationList(
                     onClearDenomination = onClearDenomination,
                     currencySymbol = currencySymbol,
                     modifier = Modifier.testTag("counter_coins_container"),
+                )
+            }
+        }
+
+        if (rareNoteFootnote.isNotBlank()) {
+            item(key = "rare_note_footnote", contentType = "footnote") {
+                Text(
+                    text = rareNoteFootnote,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(horizontal = 6.dp)
+                        .testTag("counter_rare_note_footnote"),
                 )
             }
         }

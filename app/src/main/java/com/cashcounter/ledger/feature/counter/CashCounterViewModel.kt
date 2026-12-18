@@ -102,10 +102,10 @@ class CashCounterViewModel(
             rowCacheCurrencyCode = currency.code
         }
 
-        var notesTotalLong = 0L
+        var notesTotalMinorLong = 0L
         var notesPiecesLong = 0L
         var notesOverflow = false
-        var notesTotalBig = BigInteger.ZERO
+        var notesTotalMinorBig = BigInteger.ZERO
         var notesPiecesBig = BigInteger.ZERO
 
         val noteRows = ArrayList<DenominationRowState>(currency.notes.size)
@@ -113,36 +113,38 @@ class CashCounterViewModel(
             val qty = draft.counts[spec.id] ?: BigInteger.ZERO
             val row = buildOrReuseRow(spec, qty, currency, useIndianGrouping)
             if (qty.signum() > 0) {
-                if (!notesOverflow && qty.bitLength() <= 45 && row.subtotal.bitLength() <= 55) {
-                    val subLong = row.subtotal.toLong()
+                val subMinor = row.subtotalMinor
+                if (!notesOverflow && qty.bitLength() <= 40 && subMinor.bitLength() <= 55) {
+                    val subLong = subMinor.toLong()
                     val qtyLong = qty.toLong()
-                    if (notesTotalLong <= Long.MAX_VALUE - subLong && notesPiecesLong <= Long.MAX_VALUE - qtyLong) {
-                        notesTotalLong += subLong
+                    if (notesTotalMinorLong <= Long.MAX_VALUE - subLong && notesPiecesLong <= Long.MAX_VALUE - qtyLong) {
+                        notesTotalMinorLong += subLong
                         notesPiecesLong += qtyLong
                     } else {
                         notesOverflow = true
-                        notesTotalBig = BigInteger.valueOf(notesTotalLong).add(row.subtotal)
+                        notesTotalMinorBig = BigInteger.valueOf(notesTotalMinorLong).add(subMinor)
                         notesPiecesBig = BigInteger.valueOf(notesPiecesLong).add(qty)
                     }
                 } else {
                     if (!notesOverflow) {
                         notesOverflow = true
-                        notesTotalBig = BigInteger.valueOf(notesTotalLong)
+                        notesTotalMinorBig = BigInteger.valueOf(notesTotalMinorLong)
                         notesPiecesBig = BigInteger.valueOf(notesPiecesLong)
                     }
-                    notesTotalBig = notesTotalBig.add(row.subtotal)
+                    notesTotalMinorBig = notesTotalMinorBig.add(subMinor)
                     notesPiecesBig = notesPiecesBig.add(qty)
                 }
             }
             noteRows.add(row)
         }
-        val notesTotal = if (notesOverflow) notesTotalBig else BigInteger.valueOf(notesTotalLong)
+        val notesTotalMinor = if (notesOverflow) notesTotalMinorBig else BigInteger.valueOf(notesTotalMinorLong)
+        val notesTotal = notesTotalMinor.divide(BIG_HUNDRED)
         val notesPieces = if (notesOverflow) notesPiecesBig else BigInteger.valueOf(notesPiecesLong)
 
-        var coinsTotalLong = 0L
+        var coinsTotalMinorLong = 0L
         var coinsPiecesLong = 0L
         var coinsOverflow = false
-        var coinsTotalBig = BigInteger.ZERO
+        var coinsTotalMinorBig = BigInteger.ZERO
         var coinsPiecesBig = BigInteger.ZERO
 
         val coinRows = if (settings.showCoins) {
@@ -151,24 +153,25 @@ class CashCounterViewModel(
                     val qty = draft.counts[spec.id] ?: BigInteger.ZERO
                     val row = buildOrReuseRow(spec, qty, currency, useIndianGrouping)
                     if (qty.signum() > 0) {
-                        if (!coinsOverflow && qty.bitLength() <= 45 && row.subtotal.bitLength() <= 55) {
-                            val subLong = row.subtotal.toLong()
+                        val subMinor = row.subtotalMinor
+                        if (!coinsOverflow && qty.bitLength() <= 40 && subMinor.bitLength() <= 55) {
+                            val subLong = subMinor.toLong()
                             val qtyLong = qty.toLong()
-                            if (coinsTotalLong <= Long.MAX_VALUE - subLong && coinsPiecesLong <= Long.MAX_VALUE - qtyLong) {
-                                coinsTotalLong += subLong
+                            if (coinsTotalMinorLong <= Long.MAX_VALUE - subLong && coinsPiecesLong <= Long.MAX_VALUE - qtyLong) {
+                                coinsTotalMinorLong += subLong
                                 coinsPiecesLong += qtyLong
                             } else {
                                 coinsOverflow = true
-                                coinsTotalBig = BigInteger.valueOf(coinsTotalLong).add(row.subtotal)
+                                coinsTotalMinorBig = BigInteger.valueOf(coinsTotalMinorLong).add(subMinor)
                                 coinsPiecesBig = BigInteger.valueOf(coinsPiecesLong).add(qty)
                             }
                         } else {
                             if (!coinsOverflow) {
                                 coinsOverflow = true
-                                coinsTotalBig = BigInteger.valueOf(coinsTotalLong)
+                                coinsTotalMinorBig = BigInteger.valueOf(coinsTotalMinorLong)
                                 coinsPiecesBig = BigInteger.valueOf(coinsPiecesLong)
                             }
-                            coinsTotalBig = coinsTotalBig.add(row.subtotal)
+                            coinsTotalMinorBig = coinsTotalMinorBig.add(subMinor)
                             coinsPiecesBig = coinsPiecesBig.add(qty)
                         }
                     }
@@ -178,10 +181,12 @@ class CashCounterViewModel(
         } else {
             emptyList()
         }
-        val coinsTotal = if (coinsOverflow) coinsTotalBig else BigInteger.valueOf(coinsTotalLong)
+        val coinsTotalMinor = if (coinsOverflow) coinsTotalMinorBig else BigInteger.valueOf(coinsTotalMinorLong)
+        val coinsTotal = coinsTotalMinor.divide(BIG_HUNDRED)
         val coinsPieces = if (coinsOverflow) coinsPiecesBig else BigInteger.valueOf(coinsPiecesLong)
 
-        val grandTotal = notesTotal.add(coinsTotal)
+        val grandTotalMinor = notesTotalMinor.add(coinsTotalMinor)
+        val grandTotal = grandTotalMinor.divide(BIG_HUNDRED)
         val totalPieces = notesPieces.add(coinsPieces)
         val totalBundles = BankBundleFormatter.countTotalBundles(draft.counts, currency)
 
@@ -189,7 +194,8 @@ class CashCounterViewModel(
         val cardAmount = parsePositiveBigInt(draft.cardAmountText)
         val bankAmount = parsePositiveBigInt(draft.bankAmountText)
         val digitalTotal = upiAmount.add(cardAmount).add(bankAmount)
-        val shiftGrandTotal = grandTotal.add(digitalTotal)
+        val shiftGrandTotalMinor = grandTotalMinor.add(digitalTotal.multiply(BIG_HUNDRED))
+        val shiftGrandTotal = shiftGrandTotalMinor.divide(BIG_HUNDRED)
 
         val effectiveShiftTag = if (
             settings.autoDetectShift &&
@@ -203,18 +209,19 @@ class CashCounterViewModel(
         }
 
         val expected = draft.expectedAmount
-        val variance = expected?.let { shiftGrandTotal.subtract(it) }
+        val varianceMinor = expected?.let { shiftGrandTotalMinor.subtract(it.multiply(BIG_HUNDRED)) }
+        val variance = varianceMinor?.divide(BIG_HUNDRED)
         val varianceStatus = when {
-            variance == null -> TillVarianceStatus.NONE
-            variance.signum() == 0 -> TillVarianceStatus.EXACT_MATCH
-            variance.signum() > 0 -> TillVarianceStatus.EXCESS
+            varianceMinor == null -> TillVarianceStatus.NONE
+            varianceMinor.signum() == 0 -> TillVarianceStatus.EXACT_MATCH
+            varianceMinor.signum() > 0 -> TillVarianceStatus.EXCESS
             else -> TillVarianceStatus.SHORTAGE
         }
         val formattedVariance = when (varianceStatus) {
             TillVarianceStatus.NONE -> ""
             TillVarianceStatus.EXACT_MATCH -> "${currency.symbol}0"
-            TillVarianceStatus.EXCESS -> "+${CurrencyFormatter.formatWhole(variance ?: BigInteger.ZERO, currency, useIndianGrouping)}"
-            TillVarianceStatus.SHORTAGE -> "−${CurrencyFormatter.formatWhole((variance ?: BigInteger.ZERO).abs(), currency, useIndianGrouping)}"
+            TillVarianceStatus.EXCESS -> "+${CurrencyFormatter.formatMinorUnits(varianceMinor ?: BigInteger.ZERO, currency, useIndianGrouping)}"
+            TillVarianceStatus.SHORTAGE -> "−${CurrencyFormatter.formatMinorUnits((varianceMinor ?: BigInteger.ZERO).abs(), currency, useIndianGrouping)}"
         }
 
         CashCounterUiState(
@@ -236,7 +243,7 @@ class CashCounterViewModel(
             digitalTotal = digitalTotal,
             formattedDigitalTotal = CurrencyFormatter.formatWhole(digitalTotal, currency, useIndianGrouping),
             shiftGrandTotal = shiftGrandTotal,
-            formattedShiftGrandTotal = CurrencyFormatter.formatWhole(shiftGrandTotal, currency, useIndianGrouping),
+            formattedShiftGrandTotal = CurrencyFormatter.formatMinorUnits(shiftGrandTotalMinor, currency, useIndianGrouping),
             expectedAmountText = draft.expectedAmountText,
             expectedAmount = expected,
             expectedRevealToken = draft.expectedRevealToken,
@@ -248,17 +255,18 @@ class CashCounterViewModel(
             coinStepSize = draft.coinStepSize,
             editingRecordId = draft.editingRecordId,
             notesTotal = notesTotal,
-            formattedNotesTotal = CurrencyFormatter.formatWhole(notesTotal, currency, useIndianGrouping),
+            formattedNotesTotal = CurrencyFormatter.formatMinorUnits(notesTotalMinor, currency, useIndianGrouping),
             notesPieces = notesPieces,
             coinsTotal = coinsTotal,
-            formattedCoinsTotal = CurrencyFormatter.formatWhole(coinsTotal, currency, useIndianGrouping),
+            formattedCoinsTotal = CurrencyFormatter.formatMinorUnits(coinsTotalMinor, currency, useIndianGrouping),
             coinsPieces = coinsPieces,
             grandTotal = grandTotal,
-            formattedGrandTotal = CurrencyFormatter.formatWhole(grandTotal, currency, useIndianGrouping),
+            grandTotalMinor = grandTotalMinor,
+            formattedGrandTotal = CurrencyFormatter.formatMinorUnits(grandTotalMinor, currency, useIndianGrouping),
             totalPieces = totalPieces,
             formattedTotalPieces = CurrencyFormatter.formatDigits(totalPieces, indianGrouping = useIndianGrouping),
             totalBankBundles = totalBundles,
-            amountInWords = NumberToWordsConverter.convert(grandTotal, currency, settings.wordsLanguage),
+            amountInWords = NumberToWordsConverter.convertMinorUnits(grandTotalMinor, currency, settings.wordsLanguage),
             canUndo = undoRedo.first,
             canRedo = undoRedo.second,
             drawerTemplates = templates,
@@ -298,22 +306,24 @@ class CashCounterViewModel(
         if (cached != null && cached.count == qty) {
             return cached
         }
-        val subtotal = if (qty.signum() > 0) {
-            if (qty.bitLength() <= 50) {
-                BigInteger.valueOf(spec.value * qty.toLong())
+        val subtotalMinor = if (qty.signum() > 0) {
+            if (qty.bitLength() <= 45) {
+                BigInteger.valueOf(spec.minorUnitValue * qty.toLong())
             } else {
-                BigInteger.valueOf(spec.value).multiply(qty)
+                spec.subtotalMinor(qty)
             }
         } else {
             BigInteger.ZERO
         }
+        val subtotal = subtotalMinor.divide(BIG_HUNDRED)
         val fresh = DenominationRowState(
             spec = spec,
             count = qty,
             countText = if (qty.signum() <= 0) "" else qty.toString(),
             subtotal = subtotal,
-            formattedSubtotal = CurrencyFormatter.formatWhole(subtotal, currency, useIndianGrouping),
+            formattedSubtotal = CurrencyFormatter.formatMinorUnits(subtotalMinor, currency, useIndianGrouping),
             bankBundleBadge = BankBundleFormatter.formatCompactBadge(qty, spec.isCoin),
+            subtotalMinor = subtotalMinor,
         )
         rowCache[spec.id] = fresh
         return fresh
@@ -531,6 +541,15 @@ class CashCounterViewModel(
         )
     }
 
+    /** Completely wipes all counter state including undo/redo stacks, previous counts, target, and metadata. */
+    fun wipeAllState() {
+        undoStack.clear()
+        redoStack.clear()
+        undoRedoFlags.value = false to false
+        rowCache.clear()
+        draftFlow.value = CashCounterDraft()
+    }
+
     fun resetCountsOnly() {
         val current = draftFlow.value
         if (current.counts.isNotEmpty()) {
@@ -734,5 +753,6 @@ class CashCounterViewModel(
 
     companion object {
         const val MAX_UNDO_STEPS = 20
+        private val BIG_HUNDRED: BigInteger = BigInteger.valueOf(100L)
     }
 }

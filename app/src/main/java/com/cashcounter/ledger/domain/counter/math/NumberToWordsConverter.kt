@@ -148,6 +148,34 @@ object NumberToWordsConverter {
     }
 
     /**
+     * Converts an exact minor-unit amount (cents/pence/paise) to words.
+     * When the fractional remainder is 0, output matches [convert] identically.
+     */
+    fun convertMinorUnits(
+        amountMinor: BigInteger,
+        currency: CurrencyConfig = Currencies.INR,
+        language: WordsLanguage = WordsLanguage.EN_IN,
+    ): String {
+        val effectiveLang = effectiveLanguageFor(currency, language)
+        if (amountMinor.signum() == 0) return zeroPhrase(currency, effectiveLang)
+        val isNegative = amountMinor.signum() < 0
+        val (whole, rem) = amountMinor.abs().divideAndRemainder(BigInteger.valueOf(100L))
+        val minor = rem.toInt()
+        if (minor == 0) {
+            return convert(if (isNegative) whole.negate() else whole, currency, effectiveLang)
+        }
+        val prefix = if (isNegative) "Minus " else ""
+        val minorUnit = if (minor == 1) currency.subUnitSingularName else currency.subUnitPluralName
+        val minorWords = twoDigitsEnglish(minor)
+        if (whole.signum() == 0) {
+            return "$prefix$minorWords $minorUnit Only"
+        }
+        val wholeWords = toBigInternational(whole)
+        val wholeUnit = if (whole == BIG_ONE) currency.singularUnitName else currency.unitName
+        return "$prefix$wholeWords $wholeUnit and $minorWords $minorUnit Only"
+    }
+
+    /**
      * Non-INR currencies (USD, GBP, EUR) always use international short-scale English words
      * with their own currency unit (Dollar/Pound/Euro), never Indian Lakh/Crore or Rupee wording.
      */

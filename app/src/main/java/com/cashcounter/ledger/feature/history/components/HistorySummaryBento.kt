@@ -56,8 +56,7 @@ private val WindowChipShape = RoundedCornerShape(10.dp)
 
 /**
  * Caisse History Summary:
- * - In Analytics mode: displays the centered 5-window period selector (Today | 7 Days | 30 Days | Month | All Time)
- *   and the selected period's Net Flow Hero Card.
+ * - In Analytics mode: displays only the 5-window date/day period selector (Today | 7 Days | 30 Days | Month | All Time).
  * - In Ledger mode: omits the period switcher and flow chart to keep the ledger clean, showing Today's Net Flow Hero Card.
  */
 @Composable
@@ -164,11 +163,12 @@ fun HistorySummaryBento(
             }
         }
 
-        // Compact Cash Flow Hero Card
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = horizontalInset),
+        if (!isAnalytics) {
+            // Compact Cash Flow Hero Card (Ledger mode only)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = horizontalInset),
             shape = HeroCardShape,
             color = palette.heroCardBg,
             border = BorderStroke(
@@ -318,6 +318,7 @@ fun HistorySummaryBento(
                     )
                 }
             }
+        }
         }
     }
 }

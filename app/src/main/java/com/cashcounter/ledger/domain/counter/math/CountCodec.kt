@@ -54,8 +54,14 @@ object CountCodec {
         return result
     }
 
-    /** Primitive Long fast-path summation with transparent BigInteger overflow promotion. */
+    /** Primitive Long fast-path summation with transparent BigInteger overflow promotion (whole units). */
     fun computeTotals(counts: Map<String, BigInteger>): Pair<BigInteger, BigInteger> {
+        val (minorSum, pieces) = computeTotalsMinor(counts)
+        return minorSum.divide(BIG_HUNDRED) to pieces
+    }
+
+    /** Exact summation in minor units (cents/pence/paise) with transparent BigInteger overflow promotion. */
+    fun computeTotalsMinor(counts: Map<String, BigInteger>): Pair<BigInteger, BigInteger> {
         if (counts.isEmpty()) return BigInteger.ZERO to BigInteger.ZERO
         var longSum = 0L
         var longPieces = 0L
@@ -63,12 +69,12 @@ object CountCodec {
         for ((id, qty) in counts) {
             if (qty.signum() <= 0) continue
             val spec = Currencies.specByIdAny(id) ?: continue
-            if (qty.bitLength() > 45) {
+            if (qty.bitLength() > 40) {
                 overflowed = true
                 break
             }
             val q = qty.toLong()
-            val sub = spec.value * q
+            val sub = spec.minorUnitValue * q
             if (longSum > Long.MAX_VALUE - sub || longPieces > Long.MAX_VALUE - q) {
                 overflowed = true
                 break
@@ -84,11 +90,13 @@ object CountCodec {
         for ((id, qty) in counts) {
             if (qty.signum() <= 0) continue
             val spec = Currencies.specByIdAny(id) ?: continue
-            sum = sum.add(BigInteger.valueOf(spec.value).multiply(qty))
+            sum = sum.add(spec.subtotalMinor(qty))
             pcs = pcs.add(qty)
         }
         return sum to pcs
     }
+
+    private val BIG_HUNDRED: BigInteger = BigInteger.valueOf(100L)
 
     fun parseNonNegativeBigInt(raw: String?): BigInteger {
         if (raw.isNullOrBlank()) return BigInteger.ZERO

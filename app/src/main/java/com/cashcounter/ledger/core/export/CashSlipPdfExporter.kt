@@ -99,19 +99,19 @@ object CashSlipPdfExporter {
         val activeRows = currency.denominations.mapNotNull { spec ->
             val qty = record.counts[spec.id] ?: BigInteger.ZERO
             if (qty.signum() > 0) {
-                val sub = BigInteger.valueOf(spec.value).multiply(qty)
+                val subMinor = spec.subtotalMinor(qty)
                 SlipLine(
                     spec = spec,
-                    denomLabel = "${currency.symbol}${spec.label}",
+                    denomLabel = spec.formattedBadgeLabel(currency.symbol),
                     kindLabel = spec.displayKind,
                     qtyLabel = CurrencyFormatter.formatDigits(qty, useIndianGrouping),
-                    subtotalLabel = CurrencyFormatter.formatWhole(sub, currency, useIndianGrouping),
+                    subtotalLabel = CurrencyFormatter.formatMinorUnits(subMinor, currency, useIndianGrouping),
                 )
             } else {
                 null
             }
         }
-        val words = NumberToWordsConverter.convert(record.grandTotal, currency, wordsLanguage)
+        val words = NumberToWordsConverter.convertMinorUnits(record.exactGrandTotalMinor(), currency, wordsLanguage)
         val generatedLabel = DateFormatter.formatDateTime(generatedAtMillis)
         val recordDateLabel = DateFormatter.formatDateTime(record.timestamp)
 
@@ -161,21 +161,22 @@ object CashSlipPdfExporter {
         val currency = records.firstOrNull()?.let { Currencies.byCode(it.currencyCode) } ?: Currencies.INR
         val useIndian = currency.useIndianGrouping
         val generatedLabel = DateFormatter.formatDateTime(generatedAtMillis)
-        var totalIn = BigInteger.ZERO
-        var totalOut = BigInteger.ZERO
+        var totalInMinor = BigInteger.ZERO
+        var totalOutMinor = BigInteger.ZERO
         var totalDigital = BigInteger.ZERO
         for (rec in records) {
+            val recGrandMinor = rec.exactGrandTotalMinor()
             when (rec.flowType) {
-                CashFlowType.CASH_IN -> totalIn = totalIn.add(rec.grandTotal)
-                CashFlowType.CASH_OUT -> totalOut = totalOut.add(rec.grandTotal)
+                CashFlowType.CASH_IN -> totalInMinor = totalInMinor.add(recGrandMinor)
+                CashFlowType.CASH_OUT -> totalOutMinor = totalOutMinor.add(recGrandMinor)
                 CashFlowType.COUNT_ONLY -> Unit
             }
             totalDigital = totalDigital.add(rec.digitalTotal)
         }
         val summaryLine = buildString {
-            append("Cash In: ${CurrencyFormatter.formatWhole(totalIn, currency, useIndian)}")
-            append("  •  Cash Out: ${CurrencyFormatter.formatWhole(totalOut, currency, useIndian)}")
-            append("  •  Net: ${CurrencyFormatter.formatWhole(totalIn.subtract(totalOut), currency, useIndian)}")
+            append("Cash In: ${CurrencyFormatter.formatMinorUnits(totalInMinor, currency, useIndian)}")
+            append("  •  Cash Out: ${CurrencyFormatter.formatMinorUnits(totalOutMinor, currency, useIndian)}")
+            append("  •  Net: ${CurrencyFormatter.formatMinorUnits(totalInMinor.subtract(totalOutMinor), currency, useIndian)}")
             if (totalDigital.signum() > 0) {
                 append("  •  Digital: ${CurrencyFormatter.formatWhole(totalDigital, currency, useIndian)}")
             }
@@ -359,7 +360,7 @@ object CashSlipPdfExporter {
             )
 
             // Auto-scale right-aligned grand total to prevent clipping on arbitrarily large BigInteger totals
-            val totalStr = CurrencyFormatter.formatWhole(record.grandTotal, currency, useIndianGrouping)
+            val totalStr = CurrencyFormatter.formatMinorUnits(record.exactCashTotalMinor(), currency, useIndianGrouping)
             val scaledTotalPaint = Paint(paints.grandTotalRight)
             while (scaledTotalPaint.textSize > 11f && scaledTotalPaint.measureText(totalStr) > 280f) {
                 scaledTotalPaint.textSize -= 0.75f
@@ -380,7 +381,7 @@ object CashSlipPdfExporter {
                     if (record.bankAmount.signum() > 0) add("Bank ${CurrencyFormatter.formatWhole(record.bankAmount, currency, useIndianGrouping)}")
                 }.joinToString("  •  ")
                 canvas.drawText(
-                    "Digital: $digitalSummary  •  Shift Total: ${CurrencyFormatter.formatWhole(record.shiftGrandTotal, currency, useIndianGrouping)}",
+                    "Digital: $digitalSummary  •  Shift Total: ${CurrencyFormatter.formatMinorUnits(record.exactGrandTotalMinor(), currency, useIndianGrouping)}",
                     MARGIN_X + 18f,
                     y + boxHeight - 14f,
                     paints.boldBody,
@@ -469,7 +470,7 @@ object CashSlipPdfExporter {
                         canvas.drawText(desc, MARGIN_X + 235f, y + 17f, paints.body)
                         val recCurrency = Currencies.byCode(rec.currencyCode)
                         canvas.drawText(
-                            CurrencyFormatter.formatWhole(rec.grandTotal, recCurrency, recCurrency.useIndianGrouping),
+                            CurrencyFormatter.formatMinorUnits(rec.exactGrandTotalMinor(), recCurrency, recCurrency.useIndianGrouping),
                             MARGIN_X + CONTENT_WIDTH - 12f,
                             y + 17f,
                             paints.amountRight,
@@ -560,12 +561,12 @@ object CashSlipPdfExporter {
         val boxHeight = if (record.hasDigitalSettlement) 82f else 62f
         // Signature Lime Summary Card (#CAED6F) with ink border
         appendFallbackRect(sb, MARGIN_X, y, CONTENT_WIDTH, boxHeight, 0.792f, 0.929f, 0.435f, strokeInk = true)
-        appendFallbackText(sb, "GRAND TOTAL: ${CurrencyFormatter.formatWhole(record.grandTotal, currency, useIndianGrouping)}", MARGIN_X + 16f, y + 26f, "F2", 13.5f, 0.078f, 0.078f, 0.078f)
+        appendFallbackText(sb, "GRAND TOTAL: ${CurrencyFormatter.formatMinorUnits(record.exactCashTotalMinor(), currency, useIndianGrouping)}", MARGIN_X + 16f, y + 26f, "F2", 13.5f, 0.078f, 0.078f, 0.078f)
         appendFallbackText(sb, words.take(92), MARGIN_X + 16f, y + 46f, "F1", 9.5f, 0.243f, 0.314f, 0.016f)
         if (record.hasDigitalSettlement) {
             appendFallbackText(
                 sb,
-                "Digital: ${CurrencyFormatter.formatWhole(record.digitalTotal, currency, useIndianGrouping)} | Shift Total: ${CurrencyFormatter.formatWhole(record.shiftGrandTotal, currency, useIndianGrouping)}",
+                "Digital: ${CurrencyFormatter.formatWhole(record.digitalTotal, currency, useIndianGrouping)} | Shift Total: ${CurrencyFormatter.formatMinorUnits(record.exactGrandTotalMinor(), currency, useIndianGrouping)}",
                 MARGIN_X + 16f,
                 y + 66f,
                 "F2",
@@ -629,7 +630,7 @@ object CashSlipPdfExporter {
                     val desc = rec.partyName.ifBlank { rec.remark.ifBlank { "${rec.totalPieces} pcs" } }.take(26)
                     appendFallbackText(sb, desc, MARGIN_X + 235f, y + 16f, "F1", 9.5f, 0.078f, 0.078f, 0.078f)
                     val recCurrency = Currencies.byCode(rec.currencyCode)
-                    appendFallbackText(sb, CurrencyFormatter.formatWhole(rec.grandTotal, recCurrency, recCurrency.useIndianGrouping), MARGIN_X + 410f, y + 16f, "F2", 10.5f, 0.078f, 0.078f, 0.078f)
+                    appendFallbackText(sb, CurrencyFormatter.formatMinorUnits(rec.exactGrandTotalMinor(), recCurrency, recCurrency.useIndianGrouping), MARGIN_X + 410f, y + 16f, "F2", 10.5f, 0.078f, 0.078f, 0.078f)
                     y += 25f
                 }
             }
@@ -761,6 +762,7 @@ object CashSlipPdfExporter {
             .replace("₹", "Rs.")
             .replace("£", "GBP ")
             .replace("€", "EUR ")
+            .replace("¢", "c")
             .replace("×", "x")
             .replace("÷", "/")
             .replace("−", "-")
@@ -822,6 +824,17 @@ object CashSlipPdfExporter {
 
     private fun denominationPill(spec: DenominationSpec): PillPalette {
         if (spec.isCoin) {
+            if (spec.isSubUnit) {
+                return when (spec.minorUnitValue) {
+                    50L -> PillPalette(Color.rgb(219, 234, 254), Color.rgb(30, 64, 175), Color.rgb(30, 64, 175))
+                    25L -> PillPalette(Color.rgb(204, 251, 241), Color.rgb(17, 94, 89), Color.rgb(17, 94, 89))
+                    20L -> PillPalette(Color.rgb(237, 233, 254), Color.rgb(91, 33, 182), Color.rgb(91, 33, 182))
+                    10L -> PillPalette(Color.rgb(226, 232, 240), Color.rgb(51, 65, 85), Color.rgb(51, 65, 85))
+                    5L -> PillPalette(Color.rgb(254, 243, 199), Color.rgb(146, 64, 14), Color.rgb(146, 64, 14))
+                    2L -> PillPalette(Color.rgb(255, 237, 213), Color.rgb(154, 52, 18), Color.rgb(154, 52, 18))
+                    else -> PillPalette(Color.rgb(254, 226, 226), Color.rgb(153, 27, 27), Color.rgb(153, 27, 27))
+                }
+            }
             return when (spec.value) {
                 20L -> PillPalette(Color.rgb(255, 240, 212), Color.rgb(133, 80, 0), Color.rgb(133, 80, 0))
                 10L -> PillPalette(Color.rgb(252, 231, 217), Color.rgb(168, 91, 50), Color.rgb(168, 91, 50))
@@ -836,7 +849,10 @@ object CashSlipPdfExporter {
             100L -> PillPalette(Color.rgb(230, 224, 255), Color.rgb(75, 46, 214), Color.rgb(75, 46, 214))
             50L -> PillPalette(Color.rgb(217, 243, 248), Color.rgb(8, 103, 121), Color.rgb(8, 103, 121))
             20L -> PillPalette(Color.rgb(237, 244, 207), Color.rgb(72, 102, 0), Color.rgb(72, 102, 0))
-            else -> PillPalette(Color.rgb(255, 226, 224), Color.rgb(180, 35, 24), Color.rgb(180, 35, 24))
+            10L -> PillPalette(Color.rgb(255, 226, 224), Color.rgb(180, 35, 24), Color.rgb(180, 35, 24))
+            5L -> PillPalette(Color.rgb(224, 231, 255), Color.rgb(55, 48, 163), Color.rgb(55, 48, 163))
+            2L -> PillPalette(Color.rgb(220, 252, 231), Color.rgb(22, 101, 52), Color.rgb(22, 101, 52))
+            else -> PillPalette(Color.rgb(229, 231, 235), Color.rgb(31, 41, 55), Color.rgb(31, 41, 55))
         }
     }
 

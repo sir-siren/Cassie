@@ -11,6 +11,7 @@ data class DenominationDiffRow(
     val targetCount: BigInteger,
     val countDelta: BigInteger,
     val valueDelta: BigInteger,
+    val valueDeltaMinor: BigInteger = valueDelta.multiply(BigInteger.valueOf(100L)),
 )
 
 data class SlipDiffResult(
@@ -21,9 +22,11 @@ data class SlipDiffResult(
     val grandDelta: BigInteger,
     val pieceDelta: BigInteger,
     val denominationDiffs: List<DenominationDiffRow>,
+    val cashDeltaMinor: BigInteger = cashDelta.multiply(BigInteger.valueOf(100L)),
+    val grandDeltaMinor: BigInteger = grandDelta.multiply(BigInteger.valueOf(100L)),
 ) {
     val isIdentical: Boolean
-        get() = cashDelta.signum() == 0 &&
+        get() = cashDeltaMinor.signum() == 0 &&
             digitalDelta.signum() == 0 &&
             denominationDiffs.isEmpty()
 }
@@ -34,15 +37,17 @@ data class SlipDiffResult(
  */
 object SlipDiffEngine {
 
+    private val BIG_HUNDRED: BigInteger = BigInteger.valueOf(100L)
+
     fun compare(
         base: CashCountRecord,
         target: CashCountRecord,
     ): SlipDiffResult {
         val specById = LinkedHashMap<String, DenominationSpec>()
-        for (spec in Currencies.byCode(base.currencyCode).denominations) {
+        for (spec in Currencies.byCode(target.currencyCode).denominations) {
             specById.putIfAbsent(spec.id, spec)
         }
-        for (spec in Currencies.byCode(target.currencyCode).denominations) {
+        for (spec in Currencies.byCode(base.currencyCode).denominations) {
             specById.putIfAbsent(spec.id, spec)
         }
         for (id in base.counts.keys + target.counts.keys) {
@@ -51,7 +56,7 @@ object SlipDiffEngine {
             }
         }
         val orderedSpecs = specById.values.sortedWith(
-            compareBy<DenominationSpec> { it.isCoin }.thenByDescending { it.value },
+            compareBy<DenominationSpec> { it.isCoin }.thenByDescending { it.minorUnitValue },
         )
         val diffs = ArrayList<DenominationDiffRow>(orderedSpecs.size)
         for (spec in orderedSpecs) {
@@ -59,7 +64,8 @@ object SlipDiffEngine {
             val targetQty = target.counts[spec.id] ?: BigInteger.ZERO
             val countDelta = targetQty.subtract(baseQty)
             if (countDelta.signum() != 0) {
-                val valueDelta = countDelta.multiply(BigInteger.valueOf(spec.value))
+                val valueDeltaMinor = countDelta.multiply(BigInteger.valueOf(spec.minorUnitValue))
+                val valueDelta = valueDeltaMinor.divide(BIG_HUNDRED)
                 diffs.add(
                     DenominationDiffRow(
                         spec = spec,
@@ -67,14 +73,17 @@ object SlipDiffEngine {
                         targetCount = targetQty,
                         countDelta = countDelta,
                         valueDelta = valueDelta,
+                        valueDeltaMinor = valueDeltaMinor,
                     ),
                 )
             }
         }
 
-        val cashDelta = target.cashTotal.subtract(base.cashTotal)
+        val cashDeltaMinor = target.exactCashTotalMinor().subtract(base.exactCashTotalMinor())
         val digitalDelta = target.digitalTotal.subtract(base.digitalTotal)
-        val grandDelta = target.shiftGrandTotal.subtract(base.shiftGrandTotal)
+        val grandDeltaMinor = cashDeltaMinor.add(digitalDelta.multiply(BIG_HUNDRED))
+        val cashDelta = cashDeltaMinor.divide(BIG_HUNDRED)
+        val grandDelta = grandDeltaMinor.divide(BIG_HUNDRED)
         val pieceDelta = target.totalPieces.subtract(base.totalPieces)
 
         return SlipDiffResult(
@@ -85,6 +94,8 @@ object SlipDiffEngine {
             grandDelta = grandDelta,
             pieceDelta = pieceDelta,
             denominationDiffs = diffs,
+            cashDeltaMinor = cashDeltaMinor,
+            grandDeltaMinor = grandDeltaMinor,
         )
     }
 }

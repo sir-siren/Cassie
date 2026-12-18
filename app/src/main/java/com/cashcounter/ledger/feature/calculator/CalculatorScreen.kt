@@ -168,7 +168,7 @@ fun CalculatorScreen(
                         ) {
                             Icon(
                                 imageVector = CaisseIcons.History,
-                                contentDescription = "Open calculation tape",
+                                contentDescription = "Open calculation history",
                                 modifier = Modifier.size(18.dp),
                             )
                             Text(
@@ -902,7 +902,7 @@ private fun CalculationTapeContent(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Calculation Tape",
+                    text = "Calculation History",
                     style = ExpressiveTheme.typography.editorialHeadlineItalic,
                     color = calc.inkPrimary,
                 )
@@ -937,8 +937,8 @@ private fun CalculationTapeContent(
         if (records.isEmpty()) {
             EmptyStateBox(
                 icon = CaisseIcons.CalculateFilled,
-                title = "Tape is Empty",
-                subtitle = "Press = on any calculation to save it to your calculation tape.",
+                title = "History is Empty",
+                subtitle = "Press = on any calculation to save it to your calculation history.",
                 modifier = Modifier.weight(1f),
             )
         } else {
@@ -1039,9 +1039,9 @@ private fun CalculationTapeContent(
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f).testTag("calc_clear_tape_button"),
                 ) {
-                    Icon(CaisseIcons.DeleteSweep, contentDescription = "Clear calculation tape", modifier = Modifier.size(17.dp))
+                    Icon(CaisseIcons.DeleteSweep, contentDescription = "Clear calculation history", modifier = Modifier.size(17.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Clear Tape", style = ExpressiveTheme.typography.labelLargeEmphasized)
+                    Text("Clear History", style = ExpressiveTheme.typography.labelLargeEmphasized)
                 }
             }
         }

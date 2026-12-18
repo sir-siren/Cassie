@@ -11,6 +11,7 @@ object CurrencyFormatter {
     // Bounded LRU cache for repeated digit grouping during live typing and list scrolling.
     // Inputs <= 3 digits skip caching because formatting is a no-op.
     private const val MAX_CACHE_ENTRIES = 128
+    private val BIG_HUNDRED: BigInteger = BigInteger.valueOf(100L)
     private val cacheLock = Any()
     private val digitsCache = object : LinkedHashMap<String, String>(MAX_CACHE_ENTRIES, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean =
@@ -43,6 +44,25 @@ object CurrencyFormatter {
         val sign = if (amount.signum() < 0) "-" else ""
         val formatted = formatDigits(amount.abs().toString(), useIndianGrouping)
         return "$sign${currency.symbol}$formatted"
+    }
+
+    /** Formats an exact minor-unit amount (cents/pence/paise), omitting `.00` when the remainder is zero. */
+    fun formatMinorUnits(
+        amountMinor: BigInteger,
+        currency: CurrencyConfig = Currencies.INR,
+        useIndianGrouping: Boolean = currency.useIndianGrouping,
+        forceDecimals: Boolean = false,
+    ): String {
+        val sign = if (amountMinor.signum() < 0) "-" else ""
+        val (whole, rem) = amountMinor.abs().divideAndRemainder(BIG_HUNDRED)
+        val wholeStr = formatDigits(whole.toString(), useIndianGrouping)
+        val frac = rem.toInt()
+        return if (frac == 0 && !forceDecimals) {
+            "$sign${currency.symbol}$wholeStr"
+        } else {
+            val fracStr = if (frac < 10) "0$frac" else "$frac"
+            "$sign${currency.symbol}$wholeStr.$fracStr"
+        }
     }
 
     fun formatDecimal(

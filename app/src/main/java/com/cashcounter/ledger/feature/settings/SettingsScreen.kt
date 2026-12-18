@@ -467,7 +467,7 @@ private fun ClearAllDataConfirmDialog(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "This permanently deletes all saved cash slips, drawer templates, active counter drafts, and calculation tape history from this device.",
+                    text = "This permanently deletes all saved cash slips, drawer templates, active counter drafts, undo and previous tally history, and calculation history from this device. Your exported backup files stay safe.",
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = 14.sp,
                         lineHeight = 20.sp,

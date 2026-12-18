@@ -75,11 +75,11 @@ object CashSlipImageExporter {
             if (qty.signum() > 0) {
                 ExportRow(
                     spec = spec,
-                    denomText = "${currency.symbol}${spec.label}",
+                    denomText = spec.formattedBadgeLabel(currency.symbol),
                     kindText = spec.displayKind,
                     qtyText = "× ${CurrencyFormatter.formatDigits(qty, useIndianGrouping)}",
-                    subtotalText = CurrencyFormatter.formatWhole(
-                        BigInteger.valueOf(spec.value).multiply(qty),
+                    subtotalText = CurrencyFormatter.formatMinorUnits(
+                        spec.subtotalMinor(qty),
                         currency,
                         useIndianGrouping,
                     ),
@@ -89,7 +89,7 @@ object CashSlipImageExporter {
             }
         }
 
-        val words = NumberToWordsConverter.convert(record.grandTotal, currency, wordsLanguage)
+        val words = NumberToWordsConverter.convertMinorUnits(record.exactCashTotalMinor(), currency, wordsLanguage)
         val metaPrimary = buildList {
             if (record.drawerName.isNotBlank() && record.drawerName != CashCountRecord.DEFAULT_DRAWER_NAME) {
                 add(record.drawerName)
@@ -318,7 +318,7 @@ object CashSlipImageExporter {
         canvas.drawText(piecesLabel, pcsPillRect.centerX(), pcsPillRect.centerY() + 8f, inkPillTextPaint)
 
         // Auto-scaled bold grand total so arbitrarily large BigInteger totals never clip
-        val grandTotalText = CurrencyFormatter.formatWhole(record.grandTotal, currency, useIndianGrouping)
+        val grandTotalText = CurrencyFormatter.formatMinorUnits(record.exactCashTotalMinor(), currency, useIndianGrouping)
         val heroTotalPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_INK
             textSize = 66f
@@ -363,7 +363,7 @@ object CashSlipImageExporter {
             }.joinToString("  •  ")
             canvas.drawText("Digital: ${digitalParts.take(56)}", left + 26f, y + 40f, mutedBodyPaint)
             canvas.drawText(
-                "Shift Total: ${CurrencyFormatter.formatWhole(record.shiftGrandTotal, currency, useIndianGrouping)}",
+                "Shift Total: ${CurrencyFormatter.formatMinorUnits(record.exactGrandTotalMinor(), currency, useIndianGrouping)}",
                 left + 26f,
                 y + 80f,
                 bodyBoldPaint,
@@ -459,6 +459,17 @@ object CashSlipImageExporter {
 
     private fun denominationBadgeStyle(spec: DenominationSpec): BadgeStyle {
         if (spec.isCoin) {
+            if (spec.isSubUnit) {
+                return when (spec.minorUnitValue) {
+                    50L -> BadgeStyle(Color.rgb(219, 234, 254), Color.rgb(30, 64, 175), Color.rgb(30, 64, 175))
+                    25L -> BadgeStyle(Color.rgb(204, 251, 241), Color.rgb(17, 94, 89), Color.rgb(17, 94, 89))
+                    20L -> BadgeStyle(Color.rgb(237, 233, 254), Color.rgb(91, 33, 182), Color.rgb(91, 33, 182))
+                    10L -> BadgeStyle(Color.rgb(226, 232, 240), Color.rgb(51, 65, 85), Color.rgb(51, 65, 85))
+                    5L -> BadgeStyle(Color.rgb(254, 243, 199), Color.rgb(146, 64, 14), Color.rgb(146, 64, 14))
+                    2L -> BadgeStyle(Color.rgb(255, 237, 213), Color.rgb(154, 52, 18), Color.rgb(154, 52, 18))
+                    else -> BadgeStyle(Color.rgb(254, 226, 226), Color.rgb(153, 27, 27), Color.rgb(153, 27, 27))
+                }
+            }
             return when (spec.value) {
                 20L -> BadgeStyle(Color.rgb(255, 240, 212), Color.rgb(133, 80, 0), Color.rgb(133, 80, 0))
                 10L -> BadgeStyle(Color.rgb(252, 231, 217), Color.rgb(168, 91, 50), Color.rgb(168, 91, 50))
@@ -473,7 +484,10 @@ object CashSlipImageExporter {
             100L -> BadgeStyle(Color.rgb(230, 224, 255), Color.rgb(75, 46, 214), Color.rgb(75, 46, 214))
             50L -> BadgeStyle(Color.rgb(217, 243, 248), Color.rgb(8, 103, 121), Color.rgb(8, 103, 121))
             20L -> BadgeStyle(Color.rgb(237, 244, 207), Color.rgb(72, 102, 0), Color.rgb(72, 102, 0))
-            else -> BadgeStyle(Color.rgb(255, 226, 224), Color.rgb(180, 35, 24), Color.rgb(180, 35, 24))
+            10L -> BadgeStyle(Color.rgb(255, 226, 224), Color.rgb(180, 35, 24), Color.rgb(180, 35, 24))
+            5L -> BadgeStyle(Color.rgb(224, 231, 255), Color.rgb(55, 48, 163), Color.rgb(55, 48, 163))
+            2L -> BadgeStyle(Color.rgb(220, 252, 231), Color.rgb(22, 101, 52), Color.rgb(22, 101, 52))
+            else -> BadgeStyle(Color.rgb(229, 231, 235), Color.rgb(31, 41, 55), Color.rgb(31, 41, 55))
         }
     }
 

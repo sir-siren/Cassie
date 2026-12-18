@@ -47,11 +47,24 @@ class DomainCalculatorsTest {
         assertEquals(listOf(20L, 10L, 5L, 2L, 1L), coinValues)
 
         assertEquals(listOf(100L, 50L, 20L, 10L, 5L, 2L, 1L), Currencies.USD.notes.map { it.value })
-        assertEquals(listOf(1L), Currencies.USD.coins.map { it.value })
+        assertEquals(listOf(100L, 50L, 25L, 10L, 5L, 1L), Currencies.USD.coins.map { it.minorUnitValue })
+        assertEquals(listOf("N2", "C1", "P50"), Currencies.USD.denominations.filter { it.isRare }.map { it.id })
+        assertTrue(Currencies.USD.rareNoteFootnote.contains("rarely seen"))
+
         assertEquals(listOf(50L, 20L, 10L, 5L), Currencies.GBP.notes.map { it.value })
-        assertEquals(listOf(2L, 1L), Currencies.GBP.coins.map { it.value })
-        assertEquals(listOf(500L, 200L, 100L, 50L, 20L, 10L, 5L), Currencies.EUR.notes.map { it.value })
-        assertEquals(listOf(2L, 1L), Currencies.EUR.coins.map { it.value })
+        assertEquals(listOf(200L, 100L, 50L, 20L, 10L, 5L, 2L, 1L), Currencies.GBP.coins.map { it.minorUnitValue })
+
+        assertFalse("Discontinued €500 note must be removed", Currencies.EUR.notes.any { it.value == 500L })
+        assertEquals(listOf(200L, 100L, 50L, 20L, 10L, 5L), Currencies.EUR.notes.map { it.value })
+        assertEquals(listOf(200L, 100L, 50L, 20L, 10L, 5L, 2L, 1L), Currencies.EUR.coins.map { it.minorUnitValue })
+
+        // Minor-unit formatting & words checks
+        assertEquals("$0.75", com.cashcounter.ledger.core.common.CurrencyFormatter.formatMinorUnits(BigInteger.valueOf(75L), Currencies.USD, false))
+        assertEquals("£2.01", com.cashcounter.ledger.core.common.CurrencyFormatter.formatMinorUnits(BigInteger.valueOf(201L), Currencies.GBP, false))
+        assertEquals("€5", com.cashcounter.ledger.core.common.CurrencyFormatter.formatMinorUnits(BigInteger.valueOf(500L), Currencies.EUR, false))
+        assertEquals("Seventy Five Cents Only", NumberToWordsConverter.convertMinorUnits(BigInteger.valueOf(75L), Currencies.USD, WordsLanguage.EN_INTL))
+        assertEquals("Two Pounds and One Penny Only", NumberToWordsConverter.convertMinorUnits(BigInteger.valueOf(201L), Currencies.GBP, WordsLanguage.EN_INTL))
+        assertEquals("One Euro and Fifty Cents Only", NumberToWordsConverter.convertMinorUnits(BigInteger.valueOf(150L), Currencies.EUR, WordsLanguage.EN_INTL))
     }
 
     @Test

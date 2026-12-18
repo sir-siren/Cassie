@@ -10,8 +10,18 @@ data class DenominationSpec(
     val value: Long,
     val isCoin: Boolean = false,
     val label: String = value.toString(),
+    val minorUnitValue: Long = value * 100L,
+    val isRare: Boolean = false,
+    val displayText: String = "",
 ) {
     val displayKind: String get() = if (isCoin) "Coin" else "Note"
+    val isSubUnit: Boolean get() = minorUnitValue % 100L != 0L
+
+    fun formattedBadgeLabel(currencySymbol: String): String =
+        if (displayText.isNotEmpty()) displayText else "$currencySymbol$label${if (isRare) "*" else ""}"
+
+    fun subtotalMinor(qty: BigInteger): BigInteger =
+        if (qty.signum() <= 0) BigInteger.ZERO else BigInteger.valueOf(minorUnitValue).multiply(qty)
 }
 
 data class CurrencyConfig(
@@ -22,20 +32,26 @@ data class CurrencyConfig(
     val denominations: List<DenominationSpec>,
     val displayName: String = unitName,
     val singularUnitName: String = unitName.removeSuffix("s"),
+    val subUnitSingularName: String = "Cent",
+    val subUnitPluralName: String = "Cents",
     val coinsSubtitle: String = "",
+    val rareNoteFootnote: String = "",
 ) {
     val notes: List<DenominationSpec> = denominations.filterNot { it.isCoin }
     val coins: List<DenominationSpec> = denominations.filter { it.isCoin }
+    val hasRareDenominations: Boolean = denominations.any { it.isRare }
     private val byId: Map<String, DenominationSpec> = denominations.associateBy { it.id }
 
     fun specById(id: String): DenominationSpec? = byId[id]
 }
 
 object Currencies {
+    private const val RARE_TENDER_NOTE = "*Valid legal tender, but rarely seen in everyday circulation."
+
     /**
-     * Active Indian Rupee (₹ INR) circulation banknotes and coins.
-     * ₹20 and ₹10 exist in both note and coin form, so distinct stable IDs ("N20" vs "C20")
-     * keep counts unambiguous across persistence, receipts, and backups.
+     * India — Indian Rupee (₹ INR) banknotes and coins.
+     * Banknotes: ₹10, ₹20, ₹50, ₹100, ₹200, ₹500
+     * Coins: ₹1, ₹2, ₹5, ₹10, ₹20
      */
     val INR = CurrencyConfig(
         code = "INR",
@@ -43,8 +59,10 @@ object Currencies {
         displayName = "Indian Rupee",
         singularUnitName = "Rupee",
         unitName = "Rupees",
+        subUnitSingularName = "Paisa",
+        subUnitPluralName = "Paise",
         useIndianGrouping = true,
-        coinsSubtitle = "₹20 down to ₹1",
+        coinsSubtitle = "₹1 to ₹20",
         denominations = listOf(
             DenominationSpec(id = "N500", value = 500L, isCoin = false),
             DenominationSpec(id = "N200", value = 200L, isCoin = false),
@@ -60,36 +78,54 @@ object Currencies {
         ),
     )
 
-    /** Active United States Dollar ($ USD) banknotes and $1 coin. */
+    /**
+     * United States — US Dollar ($ USD) banknotes and coins.
+     * Banknotes: $1, $2*, $5, $10, $20, $50, $100
+     * Coins: 1¢, 5¢, 10¢, 25¢, 50¢*, $1*
+     */
     val USD = CurrencyConfig(
         code = "USD",
         symbol = "$",
         displayName = "US Dollar",
         singularUnitName = "Dollar",
         unitName = "Dollars",
+        subUnitSingularName = "Cent",
+        subUnitPluralName = "Cents",
         useIndianGrouping = false,
-        coinsSubtitle = "$1 coin",
+        coinsSubtitle = "1¢ to $1*",
+        rareNoteFootnote = RARE_TENDER_NOTE,
         denominations = listOf(
             DenominationSpec(id = "N100", value = 100L, isCoin = false),
             DenominationSpec(id = "N50", value = 50L, isCoin = false),
             DenominationSpec(id = "N20", value = 20L, isCoin = false),
             DenominationSpec(id = "N10", value = 10L, isCoin = false),
             DenominationSpec(id = "N5", value = 5L, isCoin = false),
-            DenominationSpec(id = "N2", value = 2L, isCoin = false),
+            DenominationSpec(id = "N2", value = 2L, isCoin = false, isRare = true),
             DenominationSpec(id = "N1", value = 1L, isCoin = false),
-            DenominationSpec(id = "C1", value = 1L, isCoin = true),
+            DenominationSpec(id = "C1", value = 1L, isCoin = true, isRare = true),
+            DenominationSpec(id = "P50", value = 0L, isCoin = true, label = "50¢", minorUnitValue = 50L, isRare = true, displayText = "50¢*"),
+            DenominationSpec(id = "P25", value = 0L, isCoin = true, label = "25¢", minorUnitValue = 25L, displayText = "25¢"),
+            DenominationSpec(id = "P10", value = 0L, isCoin = true, label = "10¢", minorUnitValue = 10L, displayText = "10¢"),
+            DenominationSpec(id = "P5", value = 0L, isCoin = true, label = "5¢", minorUnitValue = 5L, displayText = "5¢"),
+            DenominationSpec(id = "P1", value = 0L, isCoin = true, label = "1¢", minorUnitValue = 1L, displayText = "1¢"),
         ),
     )
 
-    /** Active British Pound Sterling (£ GBP) banknotes and whole-pound coins. */
+    /**
+     * United Kingdom — British Pound (£ GBP) banknotes and coins.
+     * Banknotes: £5, £10, £20, £50
+     * Coins: 1p, 2p, 5p, 10p, 20p, 50p, £1, £2
+     */
     val GBP = CurrencyConfig(
         code = "GBP",
         symbol = "£",
         displayName = "British Pound",
         singularUnitName = "Pound",
         unitName = "Pounds",
+        subUnitSingularName = "Penny",
+        subUnitPluralName = "Pence",
         useIndianGrouping = false,
-        coinsSubtitle = "£2 & £1 coins",
+        coinsSubtitle = "1p to £2",
         denominations = listOf(
             DenominationSpec(id = "N50", value = 50L, isCoin = false),
             DenominationSpec(id = "N20", value = 20L, isCoin = false),
@@ -97,20 +133,31 @@ object Currencies {
             DenominationSpec(id = "N5", value = 5L, isCoin = false),
             DenominationSpec(id = "C2", value = 2L, isCoin = true),
             DenominationSpec(id = "C1", value = 1L, isCoin = true),
+            DenominationSpec(id = "P50", value = 0L, isCoin = true, label = "50p", minorUnitValue = 50L, displayText = "50p"),
+            DenominationSpec(id = "P20", value = 0L, isCoin = true, label = "20p", minorUnitValue = 20L, displayText = "20p"),
+            DenominationSpec(id = "P10", value = 0L, isCoin = true, label = "10p", minorUnitValue = 10L, displayText = "10p"),
+            DenominationSpec(id = "P5", value = 0L, isCoin = true, label = "5p", minorUnitValue = 5L, displayText = "5p"),
+            DenominationSpec(id = "P2", value = 0L, isCoin = true, label = "2p", minorUnitValue = 2L, displayText = "2p"),
+            DenominationSpec(id = "P1", value = 0L, isCoin = true, label = "1p", minorUnitValue = 1L, displayText = "1p"),
         ),
     )
 
-    /** Active Euro (€ EUR) banknotes and whole-euro coins. */
+    /**
+     * Eurozone — Euro (€ EUR) banknotes and coins.
+     * Banknotes: €5, €10, €20, €50, €100, €200 (€500 discontinued)
+     * Coins: 1c, 2c, 5c, 10c, 20c, 50c, €1, €2
+     */
     val EUR = CurrencyConfig(
         code = "EUR",
         symbol = "€",
         displayName = "Euro",
         singularUnitName = "Euro",
         unitName = "Euros",
+        subUnitSingularName = "Cent",
+        subUnitPluralName = "Cents",
         useIndianGrouping = false,
-        coinsSubtitle = "€2 & €1 coins",
+        coinsSubtitle = "1c to €2",
         denominations = listOf(
-            DenominationSpec(id = "N500", value = 500L, isCoin = false),
             DenominationSpec(id = "N200", value = 200L, isCoin = false),
             DenominationSpec(id = "N100", value = 100L, isCoin = false),
             DenominationSpec(id = "N50", value = 50L, isCoin = false),
@@ -119,6 +166,12 @@ object Currencies {
             DenominationSpec(id = "N5", value = 5L, isCoin = false),
             DenominationSpec(id = "C2", value = 2L, isCoin = true),
             DenominationSpec(id = "C1", value = 1L, isCoin = true),
+            DenominationSpec(id = "P50", value = 0L, isCoin = true, label = "50c", minorUnitValue = 50L, displayText = "50c"),
+            DenominationSpec(id = "P20", value = 0L, isCoin = true, label = "20c", minorUnitValue = 20L, displayText = "20c"),
+            DenominationSpec(id = "P10", value = 0L, isCoin = true, label = "10c", minorUnitValue = 10L, displayText = "10c"),
+            DenominationSpec(id = "P5", value = 0L, isCoin = true, label = "5c", minorUnitValue = 5L, displayText = "5c"),
+            DenominationSpec(id = "P2", value = 0L, isCoin = true, label = "2c", minorUnitValue = 2L, displayText = "2c"),
+            DenominationSpec(id = "P1", value = 0L, isCoin = true, label = "1c", minorUnitValue = 1L, displayText = "1c"),
         ),
     )
 
@@ -140,13 +193,13 @@ object Currencies {
     /** Resolves any supported note/coin ID across INR, USD, GBP, and EUR. */
     fun specByIdAny(id: String): DenominationSpec? = allSpecsById[id]
 
-    /** Maps legacy numeric denomination keys ("500", "20", "5") or modern IDs ("N500", "N5", "C1") to stable IDs. */
+    /** Maps legacy numeric denomination keys ("500", "20", "5") or modern IDs ("N500", "N5", "C1", "P25") to stable IDs. */
     fun resolveDenominationId(rawKey: String, currency: CurrencyConfig? = null): String? {
         if (currency?.specById(rawKey) != null) return rawKey
         if (allSpecsById.containsKey(rawKey)) return rawKey
         val legacyValue = rawKey.toLongOrNull() ?: return null
         if (currency != null) {
-            currency.denominations.firstOrNull { it.value == legacyValue }?.let { return it.id }
+            currency.denominations.firstOrNull { !it.isSubUnit && it.value == legacyValue }?.let { return it.id }
         }
         return when (legacyValue) {
             500L -> "N500"
@@ -231,8 +284,33 @@ data class CashCountRecord(
     val hasDigitalSettlement: Boolean
         get() = digitalTotal.signum() > 0
 
+    val hasSubUnitCounts: Boolean
+        get() = counts.entries.any { (id, qty) -> qty.signum() > 0 && id.startsWith("P") }
+
+    /** Exact physical cash total in minor units (cents/pence/paise), preserving existing whole DB rows cleanly. */
+    fun exactCashTotalMinor(): BigInteger {
+        if (!hasSubUnitCounts) return cashTotal.multiply(BIG_HUNDRED)
+        var sum = BigInteger.ZERO
+        val cur = Currencies.byCode(currencyCode)
+        for ((id, qty) in counts) {
+            if (qty.signum() <= 0) continue
+            val spec = cur.specById(id) ?: Currencies.specByIdAny(id) ?: continue
+            sum = sum.add(spec.subtotalMinor(qty))
+        }
+        return sum
+    }
+
+    /** Exact shift grand total (physical cash + digital settlements) in minor units. */
+    fun exactGrandTotalMinor(): BigInteger =
+        if (!hasSubUnitCounts) {
+            grandTotal.multiply(BIG_HUNDRED)
+        } else {
+            exactCashTotalMinor().add(digitalTotal.multiply(BIG_HUNDRED))
+        }
+
     companion object {
         const val DEFAULT_DRAWER_NAME = "Main Counter"
+        private val BIG_HUNDRED: BigInteger = BigInteger.valueOf(100L)
     }
 }
 

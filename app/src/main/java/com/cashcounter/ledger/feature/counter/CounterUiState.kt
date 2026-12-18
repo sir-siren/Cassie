@@ -20,8 +20,13 @@ data class DenominationRowState(
     val subtotal: BigInteger,
     val formattedSubtotal: String,
     val bankBundleBadge: String? = null,
+    val subtotalMinor: BigInteger = subtotal.multiply(BIG_HUNDRED),
 ) {
     val isActive: Boolean get() = count.signum() > 0
+
+    companion object {
+        private val BIG_HUNDRED: BigInteger = BigInteger.valueOf(100L)
+    }
 }
 
 @Immutable
@@ -82,6 +87,7 @@ data class CashCounterUiState(
     val formattedCoinsTotal: String = "₹0",
     val coinsPieces: BigInteger = BigInteger.ZERO,
     val grandTotal: BigInteger = BigInteger.ZERO,
+    val grandTotalMinor: BigInteger = BigInteger.ZERO,
     val formattedGrandTotal: String = "₹0",
     val totalPieces: BigInteger = BigInteger.ZERO,
     val formattedTotalPieces: String = "0",
@@ -94,7 +100,7 @@ data class CashCounterUiState(
 ) {
     val rows: List<DenominationRowState> get() = noteRows + coinRows
     val hasDigitalSettlement: Boolean get() = digitalTotal.signum() > 0
-    val hasData: Boolean get() = grandTotal.signum() != 0 || totalPieces.signum() > 0 || digitalTotal.signum() > 0
+    val hasData: Boolean get() = grandTotalMinor.signum() != 0 || grandTotal.signum() != 0 || totalPieces.signum() > 0 || digitalTotal.signum() > 0
 
     companion object {
         val BUNDLE_STEP_OPTIONS: List<Int> = listOf(1, 10, 50, 100)

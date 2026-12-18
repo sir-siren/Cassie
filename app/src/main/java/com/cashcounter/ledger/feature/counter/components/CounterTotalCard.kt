@@ -110,7 +110,7 @@ fun CounterTotalCard(
                 Column(modifier = Modifier.weight(1f)) {
                     RollingAmountText(
                         text = state.formattedGrandTotal,
-                        numericValue = state.grandTotal,
+                        numericValue = state.grandTotalMinor,
                         color = palette.heroAmountColor,
                         maxFontSize = 20.sp,
                         minFontSize = 13.sp,
@@ -294,7 +294,7 @@ fun CounterTotalCard(
             ) {
                 RollingAmountText(
                     text = state.formattedGrandTotal,
-                    numericValue = state.grandTotal,
+                    numericValue = state.grandTotalMinor,
                     color = palette.heroAmountColor,
                     maxFontSize = when {
                         compact -> 31.sp

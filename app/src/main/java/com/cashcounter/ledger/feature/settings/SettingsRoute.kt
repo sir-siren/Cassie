@@ -534,7 +534,7 @@ fun SettingsRoute(
                                 fileName = fileName,
                                 mimeType = "application/pdf",
                                 bytes = bytes,
-                                chooserTitle = "Export Calculator Tape PDF",
+                                chooserTitle = "Export Calculator History PDF",
                                 onBeforeLaunch = pickerGuard,
                             )
                             if (shared) {

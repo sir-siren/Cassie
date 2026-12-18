@@ -46,7 +46,7 @@ object HistoryCsvExporter {
             }
             specMap.values.sortedWith(
                 compareBy<com.cashcounter.ledger.core.model.DenominationSpec> { it.isCoin }
-                    .thenByDescending { it.value },
+                    .thenByDescending { it.minorUnitValue },
             )
         }
 
@@ -57,13 +57,15 @@ object HistoryCsvExporter {
             sb.append("ID,Date,Time,Type,Drawer,Shift,Party,Remark,Total_Pieces,Cash_Total_${code},UPI_${code},Card_${code},Bank_${code},Grand_Total_${code}")
             for (spec in activeDenominations) {
                 val suffix = if (spec.isCoin) "Coin" else "Note"
-                sb.append(',').append(code).append('_').append(spec.value).append('_').append(suffix)
+                val key = if (spec.isSubUnit) spec.id else spec.value.toString()
+                sb.append(',').append(code).append('_').append(key).append('_').append(suffix)
             }
         } else {
             sb.append("ID,Date,Time,Type,Currency,Drawer,Shift,Party,Remark,Total_Pieces,Cash_Total,UPI,Card,Bank,Grand_Total")
             for (spec in activeDenominations) {
                 val suffix = if (spec.isCoin) "Coin" else "Note"
-                sb.append(',').append(spec.value).append('_').append(suffix)
+                val key = if (spec.isSubUnit) spec.id else spec.value.toString()
+                sb.append(',').append(key).append('_').append(suffix)
             }
         }
         sb.append("\r\n")
@@ -81,11 +83,11 @@ object HistoryCsvExporter {
             sb.append(escapeCsvField(sanitizeSpreadsheetCell(record.partyName))).append(',')
             sb.append(escapeCsvField(sanitizeSpreadsheetCell(record.remark))).append(',')
             sb.append(record.totalPieces.toString()).append(',')
-            sb.append(record.cashTotal.toString()).append(',')
+            sb.append(formatMinorPlain(record.exactCashTotalMinor())).append(',')
             sb.append(record.upiAmount.toString()).append(',')
             sb.append(record.cardAmount.toString()).append(',')
             sb.append(record.bankAmount.toString()).append(',')
-            sb.append(record.shiftGrandTotal.toString())
+            sb.append(formatMinorPlain(record.exactGrandTotalMinor()))
             for (spec in activeDenominations) {
                 val qty = record.counts[spec.id] ?: BigInteger.ZERO
                 sb.append(',').append(qty.toString())
@@ -93,6 +95,14 @@ object HistoryCsvExporter {
             sb.append("\r\n")
         }
         return sb.toString()
+    }
+
+    private fun formatMinorPlain(amountMinor: BigInteger): String {
+        val hundred = BigInteger.valueOf(100L)
+        val (whole, rem) = amountMinor.divideAndRemainder(hundred)
+        if (rem.signum() == 0) return whole.toString()
+        val frac = rem.abs().toString().padStart(2, '0')
+        return "$whole.$frac"
     }
 
     internal fun sanitizeSpreadsheetCell(value: String): String {

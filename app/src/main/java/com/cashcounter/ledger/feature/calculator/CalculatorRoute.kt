@@ -115,7 +115,7 @@ fun CalculatorRoute(
             } else {
                 FailsafeEventBus.report(
                     title = "PDF export couldn't complete",
-                    detail = "Unable to save the calculator tape PDF to the selected location.",
+                    detail = "Unable to save the calculator history PDF to the selected location.",
                 )
             }
         }
@@ -157,7 +157,7 @@ fun CalculatorRoute(
                             fileName = fileName,
                             mimeType = "application/pdf",
                             bytes = bytes,
-                            chooserTitle = "Export Calculator Tape PDF",
+                            chooserTitle = "Export Calculator History PDF",
                             onBeforeLaunch = pickerGuard,
                         )
                         if (shared) {
@@ -357,7 +357,7 @@ private fun ClearCalcHistoryConfirmDialog(
                         border = BorderStroke(1.dp, cs.onErrorContainer),
                     ) {
                         Text(
-                            text = "CLEAR TAPE",
+                            text = "CLEAR HISTORY",
                             style = ExpressiveTheme.typography.labelSmallEmphasized.copy(
                                 fontSize = 10.5.sp,
                                 letterSpacing = 0.7.sp,
@@ -382,7 +382,7 @@ private fun ClearCalcHistoryConfirmDialog(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "This permanently removes all $count saved ${if (count == 1) "calculation" else "calculations"} from your calculator tape.",
+                    text = "This permanently removes all $count saved ${if (count == 1) "calculation" else "calculations"} from your calculator history.",
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
@@ -415,7 +415,7 @@ private fun ClearCalcHistoryConfirmDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Clear Tape",
+                            text = "Clear History",
                             style = ExpressiveTheme.typography.labelLargeEmphasized.copy(
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,

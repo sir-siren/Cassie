@@ -394,8 +394,19 @@ fun EmptyStateBox(
     }
 }
 
-fun denominationAccentColor(value: Long, isCoin: Boolean): Color {
+fun denominationAccentColor(value: Long, isCoin: Boolean, isSubUnit: Boolean = false): Color {
     if (isCoin) {
+        if (isSubUnit) {
+            return when (value) {
+                50L -> Color(0xFF1E40AF)
+                25L -> Color(0xFF115E59)
+                20L -> Color(0xFF5B21B6)
+                10L -> Color(0xFF334155)
+                5L -> Color(0xFF92400E)
+                2L -> Color(0xFF9A3412)
+                else -> Color(0xFF991B1B)
+            }
+        }
         return when (value) {
             20L -> Coin20Swatch
             10L -> Coin10Swatch
@@ -412,6 +423,9 @@ fun denominationAccentColor(value: Long, isCoin: Boolean): Color {
         50L -> Note50Swatch
         20L -> Note20Swatch
         10L -> Note10Swatch
+        5L -> Color(0xFF3730A3)
+        2L -> Color(0xFF166534)
+        1L -> Color(0xFF374151)
         else -> Note500Swatch
     }
 }
@@ -422,9 +436,21 @@ fun denominationBadgeColors(
     value: Long,
     isCoin: Boolean,
     isDark: Boolean = false,
+    isSubUnit: Boolean = false,
 ): DenominationBadgeColors {
     if (isDark) {
         if (isCoin) {
+            if (isSubUnit) {
+                return when (value) {
+                    50L -> DenominationBadgeColors(Color(0xFF1A2533), Color(0xFF93C5FD), Color(0xFF3B82F6))
+                    25L -> DenominationBadgeColors(Color(0xFF132928), Color(0xFF5EEAD4), Color(0xFF14B8A6))
+                    20L -> DenominationBadgeColors(Color(0xFF211C35), Color(0xFFC4B5FD), Color(0xFF7C3AED))
+                    10L -> DenominationBadgeColors(Color(0xFF1D2430), Color(0xFFCBD5E1), Color(0xFF64748B))
+                    5L -> DenominationBadgeColors(Color(0xFF2A2416), Color(0xFFFDE68A), Color(0xFFD97706))
+                    2L -> DenominationBadgeColors(Color(0xFF2D1B14), Color(0xFFFDBA74), Color(0xFFC2410C))
+                    else -> DenominationBadgeColors(Color(0xFF2C1814), Color(0xFFFCA5A5), Color(0xFFB45309))
+                }
+            }
             return when (value) {
                 20L -> DenominationBadgeColors(Color(0xFF2C200C), Color(0xFFF6C667), Color(0xFF9E7022))
                 10L -> DenominationBadgeColors(Color(0xFF2D1910), Color(0xFFFFB28A), Color(0xFFA85B32))
@@ -441,10 +467,24 @@ fun denominationBadgeColors(
             50L -> DenominationBadgeColors(Color(0xFF0C242B), Color(0xFF67E8F9), Color(0xFF147D91))
             20L -> DenominationBadgeColors(Color(0xFF1E280A), Color(0xFFC6E86B), Color(0xFF6B910C))
             10L -> DenominationBadgeColors(Color(0xFF2D1111), Color(0xFFFCA5A5), Color(0xFFC9362B))
+            5L -> DenominationBadgeColors(Color(0xFF1E2233), Color(0xFFA5B4FC), Color(0xFF6366F1))
+            2L -> DenominationBadgeColors(Color(0xFF102820), Color(0xFF86EFAC), Color(0xFF16A34A))
+            1L -> DenominationBadgeColors(Color(0xFF262626), Color(0xFFE5E5E5), Color(0xFF737373))
             else -> DenominationBadgeColors(Color(0xFF0E2920), Color(0xFF6EE7B7), Color(0xFF158764))
         }
     }
     if (isCoin) {
+        if (isSubUnit) {
+            return when (value) {
+                50L -> DenominationBadgeColors(Color(0xFFDBEAFE), Color(0xFF1E40AF), Color(0xFF1E40AF))
+                25L -> DenominationBadgeColors(Color(0xFFCCFBF1), Color(0xFF115E59), Color(0xFF115E59))
+                20L -> DenominationBadgeColors(Color(0xFFEDE9FE), Color(0xFF5B21B6), Color(0xFF5B21B6))
+                10L -> DenominationBadgeColors(Color(0xFFE2E8F0), Color(0xFF334155), Color(0xFF334155))
+                5L -> DenominationBadgeColors(Color(0xFFFEF3C7), Color(0xFF92400E), Color(0xFF92400E))
+                2L -> DenominationBadgeColors(Color(0xFFFFEDD5), Color(0xFF9A3412), Color(0xFF9A3412))
+                else -> DenominationBadgeColors(Color(0xFFFEE2E2), Color(0xFF991B1B), Color(0xFF991B1B))
+            }
+        }
         return when (value) {
             20L -> DenominationBadgeColors(Color(0xFFFFE8BA), Color(0xFF855000), Color(0xFF855000))
             10L -> DenominationBadgeColors(Color(0xFFA85B32), Color(0xFFFFFFFF), Color(0xFFA85B32))
@@ -461,6 +501,9 @@ fun denominationBadgeColors(
         50L -> DenominationBadgeColors(Color(0xFFD5F1F6), Color(0xFF086779), Color(0xFF086779))
         20L -> DenominationBadgeColors(Color(0xFFEDF4CF), Color(0xFF486600), Color(0xFF486600))
         10L -> DenominationBadgeColors(Color(0xFFFFE0DA), Color(0xFFB42318), Color(0xFFB42318))
+        5L -> DenominationBadgeColors(Color(0xFFE0E7FF), Color(0xFF3730A3), Color(0xFF3730A3))
+        2L -> DenominationBadgeColors(Color(0xFFDCFCE7), Color(0xFF166534), Color(0xFF166534))
+        1L -> DenominationBadgeColors(Color(0xFFE5E7EB), Color(0xFF1F2937), Color(0xFF1F2937))
         else -> DenominationBadgeColors(Color(0xFFD3F2E4), Color(0xFF067A5B), Color(0xFF067A5B))
     }
 }

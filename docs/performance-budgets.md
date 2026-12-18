@@ -1,6 +1,6 @@
 # Caisse Performance Budgets
 
-This document defines the target hardware tiers, measurable performance budgets, engineering guardrails, and verification workflow for **Caisse** (`v3.1.1`, `minSdk = 24`, `targetSdk = 36`).
+This document defines the target hardware tiers, measurable performance budgets, engineering guardrails, and verification workflow for **Caisse** (`v3.2.1`, `minSdk = 24`, `targetSdk = 36`).
 
 ---
 
@@ -50,7 +50,7 @@ This document defines the target hardware tiers, measurable performance budgets,
 - Bounded 128-entry synchronized LRU cache in `CurrencyFormatter` to avoid repeated `BigInteger` digit-grouping allocations while bounding heap usage.
 - Zero-recomposition GPU draw-phase paths: `CaisseToggle` and Settings privacy indicators render via `Canvas`; `ExpressiveMorphButton` paints background fills in `drawBehind`; button/key/chip press scaling and rotation read `State<Float>` inside `graphicsLayer {}`; static `Shape` constants eliminate per-frame `RoundedCornerShape(...)` allocations.
 - Root shell (`CaisseApp`) and `RollingAmountText` use `Box` + `LocalWindowInfo` / `Modifier.onSizeChanged` rather than `BoxWithConstraints` subcomposition.
-- Modal backdrop `RenderEffect` blur (`animateDpAsState` + `Modifier.blur`) is bypassed cleanly on API < 31 (Tier 1/2 pre-S devices) and Battery Saver (`LocalPowerSaveMode`), falling back to fast scrims with zero frame overhead.
+- Modal backdrop `RenderEffect` blur (`animateFloatAsState` read strictly inside `Modifier.graphicsLayer { renderEffect = ... }`, with OS `FLAG_BLUR_BEHIND` disabled to avoid competing double-blur exit flicker) is bypassed cleanly on API < 31 (Tier 1/2 pre-S devices) and Battery Saver (`LocalPowerSaveMode`), falling back to fast scrims with zero frame overhead.
 - Zero `shadowElevation` on scrolling `ExpressiveSegmentedListSurface` items to avoid shadow-pass GPU overdraw.
 - All Room/SQLCipher I/O, CSV/PDF generation, and heavy formatting run off `Dispatchers.Main` via injected `CoroutineDispatcher`s.
 
@@ -84,8 +84,8 @@ The cloud build container has no physical Android device or ADB emulator attache
 android profiler
 
 # Inspect APK/AAB binary size and DEX metrics
-android analyze release/caisse-v3.1.1-release.apk
-android analyze release/caisse-v3.1.1-release.aab
+android analyze release/caisse-v3.2.1-release.apk
+android analyze release/caisse-v3.2.1-release.aab
 
 # Inspect real-device cold startup timing via adb (on local workstation)
 adb shell am start-activity -W -n com.cashcounter.ledger/.MainActivity

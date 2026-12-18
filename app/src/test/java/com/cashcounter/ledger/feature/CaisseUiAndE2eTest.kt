@@ -259,11 +259,17 @@ class CaisseUiAndE2eTest {
         composeRule.onNodeWithTag("calc_key_0").performClick()
         waitForCondition { calcVm.uiState.value.expression == "1000" }
 
-        // Open Calculation Tape sheet -> verify PDF export button & Confirm Clear dialog when enabled
+        // Open Calculation History sheet -> verify History wording (no "Tape"), PDF export button & Confirm Clear dialog
         composeRule.onNodeWithTag("calc_tape_button").performClick()
         waitForCondition {
             composeRule.onAllNodesWithTag("calc_export_pdf_button").fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithText("Calculation History").assertIsDisplayed()
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithText("Tape", substring = true, ignoreCase = true)
+                .fetchSemanticsNodes().size,
+        )
         composeRule.onNodeWithTag("calc_export_pdf_button").assertIsDisplayed()
         composeRule.onNodeWithTag("calc_clear_tape_button").assertIsDisplayed().performClick()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -440,13 +446,19 @@ class CaisseUiAndE2eTest {
         assertEquals(0, composeRule.onAllNodesWithTag("history_flow_chart").fetchSemanticsNodes().size)
         composeRule.onNodeWithText("Morning Shift").assertIsDisplayed()
 
-        // Switch to Analytics -> verify Today / 7 Days / 30 Days / Month / All Time ALL display the real bar chart
+        // Switch to Analytics -> verify Net Flow hero card is HIDDEN and only period selector + trend graph show
         composeRule.onNodeWithTag("history_mode_analytics").assertIsDisplayed().performClick()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("history_window_selector").assertIsDisplayed()
         composeRule.onNodeWithTag("history_window_today").assertIsDisplayed()
         composeRule.onNodeWithTag("history_flow_chart").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("history_audit_pdf_button").fetchSemanticsNodes().size)
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithText("Net Flow", substring = true, ignoreCase = true)
+                .fetchSemanticsNodes().size,
+        )
         composeRule.onNodeWithTag("history_window_seven_days").assertIsDisplayed().performClick()
         waitForCondition {
             historyVm.uiState.value.filterState.summaryWindow == SummaryWindow.SEVEN_DAYS
@@ -671,5 +683,35 @@ class CaisseUiAndE2eTest {
         composeRule.waitForIdle()
         assertEquals(0, composeRule.onAllNodesWithTag("counter_expected_input").fetchSemanticsNodes().size)
         assertEquals(BigInteger.valueOf(2_000L), counterVm.uiState.value.expectedAmount)
+    }
+
+    @Test
+    fun wipeAllState_clearsCounterUndoRedoExpectedAndDraftMetadata() {
+        mountApp(UserSettings(themeMode = "LIGHT", onboardingCompleted = true))
+        composeRule.onNodeWithTag("denom_inc_N500").performScrollTo().performClick()
+        composeRule.onNodeWithTag("denom_inc_N500").performScrollTo().performClick()
+        waitForCondition {
+            counterVm.uiState.value.grandTotal == BigInteger.valueOf(1_000L) &&
+                counterVm.uiState.value.canUndo
+        }
+        counterVm.setExpectedAmount("1500")
+        counterVm.setPartyName("Test Party")
+        waitForCondition {
+            counterVm.uiState.value.expectedAmount == BigInteger.valueOf(1_500L) &&
+                counterVm.uiState.value.partyName == "Test Party"
+        }
+
+        // Undo once so redo stack is also populated
+        counterVm.undo()
+        waitForCondition { counterVm.uiState.value.canRedo }
+
+        counterVm.wipeAllState()
+        waitForCondition {
+            counterVm.uiState.value.grandTotal == BigInteger.ZERO &&
+                counterVm.uiState.value.expectedAmount == null &&
+                counterVm.uiState.value.partyName.isEmpty() &&
+                !counterVm.uiState.value.canUndo &&
+                !counterVm.uiState.value.canRedo
+        }
     }
 }

@@ -9,7 +9,7 @@ import com.cashcounter.ledger.domain.update.model.UpdateState
 enum class SettingsOperation(val label: String) {
     EXPORT_CASH_PDF("Exporting Cash Register PDF…"),
     EXPORT_CSV("Exporting Cash Ledger CSV…"),
-    EXPORT_CALC_PDF("Exporting Calculator Tape PDF…"),
+    EXPORT_CALC_PDF("Exporting Calculator History PDF…"),
     EXPORT_BACKUP("Creating Caisse Backup…"),
     RESTORE_BACKUP("Restoring Caisse Backup…"),
 }

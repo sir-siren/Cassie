@@ -85,7 +85,7 @@ object NoteSplitterEngine {
 
         val candidates: List<DenominationSpec> = currency.denominations
             .filter { spec ->
-                (!notesOnly || !spec.isCoin) && spec.id !in excludedDenomIds
+                spec.value > 0L && (!notesOnly || !spec.isCoin) && spec.id !in excludedDenomIds
             }
             .sortedWith(compareByDescending<DenominationSpec> { it.value }.thenBy { it.isCoin })
 
@@ -129,6 +129,7 @@ object NoteSplitterEngine {
         val sanitizedAvailable = LinkedHashMap<String, BigInteger>()
         var drawerTotal = BigInteger.ZERO
         for (spec in currency.denominations) {
+            if (spec.value <= 0L) continue
             val qty = availableCounts[spec.id] ?: continue
             if (qty.signum() > 0) {
                 sanitizedAvailable[spec.id] = qty
@@ -155,6 +156,7 @@ object NoteSplitterEngine {
         val depositTarget = drawerTotal.subtract(clampedKeepTarget)
         var remainingDeposit = depositTarget
         val descendingSpecs = currency.denominations
+            .filter { it.value > 0L }
             .sortedWith(compareByDescending<DenominationSpec> { it.value }.thenBy { it.isCoin })
 
         for (spec in descendingSpecs) {

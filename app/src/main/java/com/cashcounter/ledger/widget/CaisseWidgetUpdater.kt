@@ -68,8 +68,8 @@ object CaisseWidgetUpdater {
         }
         val recordCurrency = Currencies.byCode(latestRecord.currencyCode)
         val indianGrouping = recordCurrency.useIndianGrouping && settings.wordsLanguage.usesIndianGrouping
-        val formattedTotal = CurrencyFormatter.formatWhole(
-            amount = latestRecord.grandTotal,
+        val formattedTotal = CurrencyFormatter.formatMinorUnits(
+            amountMinor = latestRecord.exactGrandTotalMinor(),
             currency = recordCurrency,
             useIndianGrouping = indianGrouping,
         )
