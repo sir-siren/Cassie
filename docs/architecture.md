@@ -1,6 +1,6 @@
 # Cassie architecture
 
-Status: updated 2026-12-10 for **Caisse v3.0.4** (`versionCode = 30004`). Single `:app` Gradle module
+Status: updated 2026-12-18 for **Caisse v3.1.1** (`versionCode = 30101`). Single `:app` Gradle module
 (package `com.cashcounter.ledger`), Kotlin + Jetpack Compose + Room/SQLCipher + DataStore.
 No wholesale package moves are planned in-session; moves happen one package per PR on a
 clean branch when the trigger in §4 fires (rules.md §2/§5).
@@ -63,8 +63,7 @@ Dependency direction is already correct where it matters:
 7. Hand-written wildcard baseline profile; no Macrobenchmark module yet. Regenerate
    from measured journeys on a real device before claiming startup wins
    (`docs/performance-budgets.md` budgets are targets, not measurements).
-8. Log calls pass raw throwables (logcat can carry SAF URIs/paths). Log exception
-   class only, mirroring `CaisseCrashShield` sanitization.
+8. ~~Log calls pass raw throwables~~ **Resolved (v3.1.1):** All 18 Logcat calls in `SafePlatformActions`, `SettingsRoute`, and `SettingsViewModel` now route through `SafePlatformActions.logSafeWarning` / `logSafeError` (`formatSanitizedLogMessage`), logging only the exception simple class name — mirroring `CaisseCrashShield` sanitization.
 9. Dead/unused code: unused DAO queries (`search`, `observeByFlowType`), unused
    `foojay-resolver` settings plugin, dead google-services plugin configuration.
 

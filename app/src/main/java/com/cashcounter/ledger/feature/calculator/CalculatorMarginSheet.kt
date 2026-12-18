@@ -52,6 +52,7 @@ import java.math.BigDecimal
 fun CalculatorMarginSheet(
     initialSellValue: BigDecimal?,
     useIndianGrouping: Boolean,
+    currencySymbol: String = "₹",
     onApplyValue: (BigDecimal, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -126,7 +127,7 @@ fun CalculatorMarginSheet(
                 OutlinedTextField(
                     value = costText,
                     onValueChange = { costText = filterDecimal(it) },
-                    label = { Text("Cost Price ₹") },
+                    label = { Text("Cost Price $currencySymbol") },
                     singleLine = true,
                     textStyle = ExpressiveTheme.typography.numericBody,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -139,7 +140,7 @@ fun CalculatorMarginSheet(
                 OutlinedTextField(
                     value = sellText,
                     onValueChange = { sellText = filterDecimal(it) },
-                    label = { Text("Sell Price ₹") },
+                    label = { Text("Sell Price $currencySymbol") },
                     singleLine = true,
                     textStyle = ExpressiveTheme.typography.numericBody,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -173,7 +174,7 @@ fun CalculatorMarginSheet(
                         ) {
                             Text("Net Profit", style = ExpressiveTheme.typography.bodyMediumEmphasized, color = cs.onSurfaceVariant)
                             Text(
-                                text = "₹${CalculatorEngine.formatResult(marginResult.profit, useIndianGrouping)}",
+                                text = "$currencySymbol${CalculatorEngine.formatResult(marginResult.profit, useIndianGrouping)}",
                                 style = ExpressiveTheme.typography.numericTitle.copy(fontWeight = FontWeight.ExtraBold),
                                 color = profitColor,
                             )

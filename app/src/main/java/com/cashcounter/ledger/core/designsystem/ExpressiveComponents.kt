@@ -1,9 +1,9 @@
 package com.cashcounter.ledger.core.designsystem
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,26 +45,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import com.cashcounter.ledger.core.ui.CaisseHaptics
@@ -132,22 +132,12 @@ fun ExpressiveMorphButton(
         animationSpec = motion.fastSpatialSpec(),
         label = "btn_scale_spring",
     )
-    val morphCorner by animateDpAsState(
-        targetValue = if (isPressed && enabled) 12.dp else 8.dp,
-        animationSpec = motion.fastSpatialSpec(),
-        label = "btn_corner_morph",
-    )
-    val effectiveShape = if (shape === PrimaryRadius8Shape) RoundedCornerShape(morphCorner.coerceAtLeast(0.dp)) else shape
-    val animatedBg by animateColorAsState(
+    val animatedBgState = animateColorAsState(
         targetValue = if (enabled) containerColor else disabledContainerColor,
         animationSpec = motion.fastEffectsSpec(),
         label = "btn_bg_color",
     )
-    val animatedFg by animateColorAsState(
-        targetValue = if (enabled) contentColor else disabledContentColor,
-        animationSpec = motion.fastEffectsSpec(),
-        label = "btn_fg_color",
-    )
+    val effectiveFg = if (enabled) contentColor else disabledContentColor
     val effectiveBorder = when {
         isHovered && enabled -> BorderStroke(1.25.dp, palette.strongBorder)
         border != null -> border
@@ -177,14 +167,16 @@ fun ExpressiveMorphButton(
                 scaleX = s
                 scaleY = s
             },
-        shape = effectiveShape,
-        color = animatedBg,
-        contentColor = animatedFg,
+        shape = shape,
+        color = Color.Transparent,
+        contentColor = effectiveFg,
         border = effectiveBorder,
     ) {
-        CompositionLocalProvider(LocalContentColor provides animatedFg) {
+        CompositionLocalProvider(LocalContentColor provides effectiveFg) {
             Row(
-                modifier = Modifier.padding(contentPadding),
+                modifier = Modifier
+                    .drawBehind { drawRect(animatedBgState.value) }
+                    .padding(contentPadding),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
                 content = content,
@@ -225,7 +217,7 @@ fun CaisseToggle(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val trackColor by animateColorAsState(
+    val trackColorState = animateColorAsState(
         targetValue = when {
             !enabled -> cs.surfaceContainerHighest
             checked && onAccentContainer -> palette.heroCardFg
@@ -235,7 +227,7 @@ fun CaisseToggle(
         animationSpec = motion.fastEffectsSpec(),
         label = "caisse_toggle_track",
     )
-    val trackBorderColor by animateColorAsState(
+    val trackBorderColorState = animateColorAsState(
         targetValue = when {
             !enabled -> palette.border.copy(alpha = 0.4f)
             checked && onAccentContainer -> palette.heroCardFg
@@ -245,7 +237,7 @@ fun CaisseToggle(
         animationSpec = motion.fastEffectsSpec(),
         label = "caisse_toggle_border",
     )
-    val thumbColor by animateColorAsState(
+    val thumbColorState = animateColorAsState(
         targetValue = when {
             !enabled -> cs.onSurfaceVariant.copy(alpha = 0.45f)
             checked && onAccentContainer -> palette.calc.limeFill
@@ -255,33 +247,31 @@ fun CaisseToggle(
         animationSpec = motion.fastEffectsSpec(),
         label = "caisse_toggle_thumb",
     )
-    val baseThumbSize = 22.dp
-    val thumbWidth by animateDpAsState(
-        targetValue = if (isPressed && enabled) baseThumbSize + 4.dp else baseThumbSize,
+    val thumbProgressState = animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = motion.toggleSpringSpec(),
+        label = "caisse_toggle_progress",
+    )
+    val thumbExtraWidthPxState = animateFloatAsState(
+        targetValue = if (isPressed && enabled) 1f else 0f,
         animationSpec = motion.toggleSpringSpec(),
         label = "caisse_toggle_thumb_w",
     )
-    val thumbOffsetState = animateDpAsState(
-        targetValue = if (checked) (48.dp - thumbWidth) else 4.dp,
-        animationSpec = motion.toggleSpringSpec(),
-        label = "caisse_toggle_offset",
-    )
-    val trackScale by animateFloatAsState(
+    val trackScaleState = animateFloatAsState(
         targetValue = if (isPressed && enabled) 0.96f else 1f,
         animationSpec = motion.fastSpatialSpec(),
         label = "caisse_toggle_scale",
     )
 
-    val trackShape = if (pillTrack) RoundedCornerShape(15.dp) else PrimaryRadius8Shape
-    val thumbShape = if (pillTrack) LightTogglePillThumbShape else LightToggleThumbShape
-    Surface(
+    Canvas(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .width(52.dp)
             .height(30.dp)
             .graphicsLayer {
-                scaleX = trackScale
-                scaleY = trackScale
+                val s = trackScaleState.value
+                scaleX = s
+                scaleY = s
             }
             .toggleable(
                 value = checked,
@@ -294,19 +284,42 @@ fun CaisseToggle(
                     onCheckedChange(next)
                 },
             ),
-        shape = trackShape,
-        color = trackColor,
-        border = BorderStroke(1.dp, trackBorderColor),
     ) {
-        Box(contentAlignment = Alignment.CenterStart) {
-            Surface(
-                shape = thumbShape,
-                color = thumbColor,
-                modifier = Modifier
-                    .offset { IntOffset(thumbOffsetState.value.roundToPx(), 0) }
-                    .size(width = thumbWidth, height = 22.dp),
-            ) {}
-        }
+        val trackRadiusPx = (if (pillTrack) 15.dp else 8.dp).toPx()
+        val thumbRadiusPx = (if (pillTrack) 11.dp else 6.dp).toPx()
+        val borderStrokePx = 1.dp.toPx()
+        val halfStroke = borderStrokePx / 2f
+
+        drawRoundRect(
+            color = trackColorState.value,
+            cornerRadius = CornerRadius(trackRadiusPx, trackRadiusPx),
+        )
+        drawRoundRect(
+            color = trackBorderColorState.value,
+            topLeft = Offset(halfStroke, halfStroke),
+            size = Size(size.width - borderStrokePx, size.height - borderStrokePx),
+            cornerRadius = CornerRadius(
+                (trackRadiusPx - halfStroke).coerceAtLeast(0f),
+                (trackRadiusPx - halfStroke).coerceAtLeast(0f),
+            ),
+            style = Stroke(width = borderStrokePx),
+        )
+
+        val baseThumbSizePx = 22.dp.toPx()
+        val squishExtraPx = 4.dp.toPx() * thumbExtraWidthPxState.value.coerceIn(0f, 1.25f)
+        val thumbWidthPx = baseThumbSizePx + squishExtraPx
+        val minOffsetPx = 4.dp.toPx()
+        val maxOffsetPx = (size.width - 4.dp.toPx() - thumbWidthPx).coerceAtLeast(minOffsetPx)
+        val p = thumbProgressState.value.coerceIn(0f, 1f)
+        val thumbLeftPx = minOffsetPx + (maxOffsetPx - minOffsetPx) * p
+        val thumbTopPx = (size.height - baseThumbSizePx) / 2f
+
+        drawRoundRect(
+            color = thumbColorState.value,
+            topLeft = Offset(thumbLeftPx, thumbTopPx),
+            size = Size(thumbWidthPx, baseThumbSizePx),
+            cornerRadius = CornerRadius(thumbRadiusPx, thumbRadiusPx),
+        )
     }
 }
 
@@ -430,7 +443,7 @@ fun <T> ExpressiveConnectedButtonGroup(
                         animationSpec = motion.fastEffectsSpec(),
                         label = "seg_fg_$idx",
                     )
-                    val pressScale by animateFloatAsState(
+                    val pressScaleState = animateFloatAsState(
                         targetValue = if (isPressed) 0.95f else 1f,
                         animationSpec = motion.fastSpatialSpec(),
                         label = "seg_press_$idx",
@@ -451,8 +464,9 @@ fun <T> ExpressiveConnectedButtonGroup(
                             },
                         )
                         .graphicsLayer {
-                            scaleX = pressScale
-                            scaleY = pressScale
+                            val s = pressScaleState.value
+                            scaleX = s
+                            scaleY = s
                         }
 
                     Box(
@@ -559,15 +573,9 @@ fun ExpressiveRepeatStepperButton(
         animationSpec = ExpressiveTheme.motion.fastSpatialSpec(),
         label = "repeat_stepper_scale",
     )
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed && enabled) 12.dp else 8.dp,
-        animationSpec = ExpressiveTheme.motion.fastSpatialSpec(),
-        label = "repeat_stepper_corner",
-    )
 
     val effectiveBg = containerColor
     val effectiveFg = if (enabled) contentColor else contentColor.copy(alpha = 0.45f)
-    val buttonShape = RoundedCornerShape(cornerRadius.coerceAtLeast(0.dp))
 
     Surface(
         modifier = modifier
@@ -577,7 +585,7 @@ fun ExpressiveRepeatStepperButton(
                 scaleX = s
                 scaleY = s
             }
-            .clip(buttonShape)
+            .clip(StepperSquircleShape)
             .semantics(mergeDescendants = true) {
                 this.contentDescription = contentDescription
                 this.role = Role.Button
@@ -639,7 +647,7 @@ fun ExpressiveRepeatStepperButton(
                     }
                 }
             },
-        shape = buttonShape,
+        shape = StepperSquircleShape,
         color = effectiveBg,
         border = BorderStroke(
             width = 1.dp,
@@ -658,7 +666,7 @@ fun ExpressiveRepeatStepperButton(
 }
 
 /**
- * Tactile Material 3 Expressive Pill-Squircle Calculator Key (22dp radius) with zero-allocation
+ * Tactile Material 3 Expressive Pill-Squircle Calculator Key with zero-allocation
  * GPU scale compression and crisp native haptics.
  */
 @Composable
@@ -668,7 +676,7 @@ fun ExpressiveCalcKey(
     contentColor: Color,
     modifier: Modifier = Modifier,
     restingRadius: Dp = 8.dp,
-    pressedRadius: Dp = 12.dp,
+    @Suppress("UNUSED_PARAMETER") pressedRadius: Dp = 12.dp,
     hapticStyle: HapticStyle = HapticStyle.TICK,
     border: BorderStroke? = null,
     content: @Composable BoxScope.() -> Unit,
@@ -690,11 +698,9 @@ fun ExpressiveCalcKey(
         animationSpec = motion.fastSpatialSpec(),
         label = "calc_key_scale",
     )
-    val keyCorner by animateDpAsState(
-        targetValue = if (isPressed) pressedRadius else restingRadius,
-        animationSpec = motion.fastSpatialSpec(),
-        label = "calc_key_corner",
-    )
+    val keyShape = remember(restingRadius) {
+        if (restingRadius == 8.dp) PrimaryRadius8Shape else RoundedCornerShape(restingRadius.coerceAtLeast(0.dp))
+    }
     val effectiveBorder = when {
         isHovered -> BorderStroke(1.25.dp, palette.strongBorder)
         border != null -> border
@@ -723,7 +729,7 @@ fun ExpressiveCalcKey(
                 scaleX = s
                 scaleY = s
             },
-        shape = RoundedCornerShape(keyCorner.coerceAtLeast(0.dp)),
+        shape = keyShape,
         color = containerColor,
         contentColor = contentColor,
         border = effectiveBorder,
@@ -799,23 +805,7 @@ fun ExpressiveConnectedActionBar(
                 animationSpec = motion.fastSpatialSpec(),
                 label = "conn_action_scale_$idx",
             )
-            val actionCorner by animateDpAsState(
-                targetValue = if (isPressed && item.enabled) 8.dp else 12.dp,
-                animationSpec = motion.fastSpatialSpec(),
-                label = "conn_action_corner_$idx",
-            )
-            val bgColor by animateColorAsState(
-                targetValue = item.containerColor,
-                animationSpec = motion.fastEffectsSpec(),
-                label = "conn_action_bg_$idx",
-            )
-            val fgColor by animateColorAsState(
-                targetValue = if (item.enabled) item.contentColor else item.contentColor.copy(alpha = 0.55f),
-                animationSpec = motion.fastEffectsSpec(),
-                label = "conn_action_fg_$idx",
-            )
-
-            val itemShape = RoundedCornerShape(actionCorner.coerceAtLeast(0.dp))
+            val fgColor = if (item.enabled) item.contentColor else item.contentColor.copy(alpha = 0.55f)
 
             val baseMod = Modifier
                 .weight(1f)
@@ -833,8 +823,8 @@ fun ExpressiveConnectedActionBar(
                 },
                 enabled = item.enabled,
                 interactionSource = interactionSource,
-                shape = itemShape,
-                color = bgColor,
+                shape = LightRounded12Shape,
+                color = item.containerColor,
                 contentColor = fgColor,
                 border = BorderStroke(
                     width = 1.dp,

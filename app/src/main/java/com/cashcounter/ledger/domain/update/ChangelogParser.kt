@@ -33,31 +33,30 @@ object ChangelogParser {
     // BEGIN_BUNDLED_CHANGELOG
     const val BUNDLED_V3_CHANGELOG: String = """
 ### New Features
-- Home Screen Quick Register Widget: pin a resizable Caisse widget to your home screen to view your latest register total, piece count, and jump straight into Counter, Calculator, or History in one tap.
-- Privacy-Aware Widget Protection: when App Lock or Privacy Screen is enabled, your home screen widget automatically hides amounts and party names.
-- Predictive Back Gestures: swipe smoothly from the screen edge on Calculator, History, or Settings to glide back to Counter with real-time motion feedback.
+- Multi-Currency Register Support: count and save slips in Indian Rupee (INR ₹), US Dollar (USD $), British Pound (GBP £), and Euro (EUR €) with matching denomination sets, international comma grouping, and clear amount in words.
+- Minimizable Expected Cash Panel: collapse your active Expected Cash target down to a live summary pill on the register card and expand it back anytime without losing your target.
+- Home Screen Quick Register Widget: pin a resizable Caisse widget to view your latest register total and jump straight into Counter, Calculator, or History in one tap.
 
 ### Visual Upgrades
-- Silky Spring Tab Switching: rebuilt tab transitions with an interruptible directional cross-glide and zero-flash entry, paired with smoother bottom bar pill and icon animations.
-- Polished Edge-to-Edge & Keyboard Spacing: cleaner transparent system bars, safe notch padding on the lock screen, and bottom sheets that lift smoothly above the keyboard while typing.
-- Zero-Jump Live Register Card: locked the grand total and 2-line Amount in Words area so the register never shifts height as numbers grow.
+- Smooth Rolling Odometer Total: watch your live register amount roll cleanly digit-by-digit as notes and coins update.
+- Cleaner Calculator Header: removed the extra top Clear chip so +GST and Round sit balanced above the keypad while AC remains one tap below.
+- Predictive Back & Silky Tab Switching: interruptible GPU cross-glide tab transitions and live edge-swipe gestures across Counter, Calculator, History, and Settings.
 
 ### Performance & Security
-- Instant First-Visit Tabs: gently pre-warms tabs after startup and keeps hidden tabs ready without redrawing, so every tab switch feels immediate while keeping startup fast.
-- Smoother Background Maintenance: offloaded background memory cleanup away from the UI thread to prevent stalls when leaving the app.
-- Rotation State Preservation & Safe Shortcuts: open sheets, note splitter inputs, and calculator tools keep your place across screen rotations and foldables, with strictly verified widget shortcuts.
+- Faster Cold Startup: streamlined startup container locking, skipped empty draft disk reads on clean registers, trimmed unused font weights, and staggered background warm-up after the first frame.
+- Older Device & GPU Smoothness: moved switches, button backgrounds, and press effects into direct GPU canvas and layer passes while bypassing heavy blur on older Android versions and Battery Saver.
+- Privacy-Safe Diagnostics & Widget Masking: stripped file paths and document URIs from internal logs and automatically mask widget figures when App Lock or Privacy Screen is active.
 
 ### Fixes & Polish
-- Fixed a 1-frame flash at the start of tab switches and removed unnecessary redraws on bottom bar animations.
-- Fixed segmented control pill sizing jitter on first appearance.
-- Resolved layout spacing and rotation resets across Float Templates, Margin Calculator, and Note Splitter sheets.
+- Verified every UI flow, calculator action, multi-currency slip, backup restore, and update safeguard across all automated checks.
+- Eliminated subcomposition overhead in root blur overlays and rolling odometer text for steady frame pacing across older phones.
 """
     // END_BUNDLED_CHANGELOG
 
     fun bundledRelease(versionName: String): ChangelogRelease = parse(
         markdown = BUNDLED_V3_CHANGELOG,
         version = versionName,
-        subtitle = "Release v$versionName • Home Widget, Predictive Back & Silky Tabs",
+        subtitle = "Release v$versionName • Multi-Currency, Rolling Total & Native Speed",
     )
 
     fun parse(

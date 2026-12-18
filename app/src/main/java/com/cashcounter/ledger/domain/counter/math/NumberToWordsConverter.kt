@@ -116,11 +116,12 @@ object NumberToWordsConverter {
         currency: CurrencyConfig = Currencies.INR,
         language: WordsLanguage = WordsLanguage.EN_IN,
     ): String {
-        if (amount == 0L) return zeroPhrase(currency, language)
-        if (amount == Long.MIN_VALUE) return convert(BigInteger.valueOf(amount), currency, language)
+        val effectiveLang = effectiveLanguageFor(currency, language)
+        if (amount == 0L) return zeroPhrase(currency, effectiveLang)
+        if (amount == Long.MIN_VALUE) return convert(BigInteger.valueOf(amount), currency, effectiveLang)
         val isNegative = amount < 0L
         val n = abs(amount)
-        return formatPositiveLong(n, isNegative, currency, language)
+        return formatPositiveLong(n, isNegative, currency, effectiveLang)
     }
 
     fun convert(
@@ -128,28 +129,39 @@ object NumberToWordsConverter {
         currency: CurrencyConfig = Currencies.INR,
         language: WordsLanguage = WordsLanguage.EN_IN,
     ): String {
-        if (amount.signum() == 0) return zeroPhrase(currency, language)
+        val effectiveLang = effectiveLanguageFor(currency, language)
+        if (amount.signum() == 0) return zeroPhrase(currency, effectiveLang)
         val isNegative = amount.signum() < 0
         val absVal = amount.abs()
         if (absVal <= BIG_LONG_MAX) {
-            return formatPositiveLong(absVal.toLong(), isNegative, currency, language)
+            return formatPositiveLong(absVal.toLong(), isNegative, currency, effectiveLang)
         }
         // Arbitrary-precision path for huge numbers beyond 64-bit Long.MAX_VALUE
-        val body = when (language) {
+        val body = when (effectiveLang) {
             WordsLanguage.EN_IN -> toBigIndian(absVal, "Crore") { toIndianEnglish(it) }
             WordsLanguage.EN_INTL -> toBigInternational(absVal)
             WordsLanguage.HI -> toBigIndian(absVal, "करोड़") { toHindi(it) }
             WordsLanguage.ML -> toBigIndian(absVal, "കോടി") { toMalayalam(it) }
             WordsLanguage.TA -> toBigIndian(absVal, "கோடி") { toTamil(it) }
         }
-        return wrapWithCurrency(body, isNegative, isOne = absVal == BIG_ONE, currency = currency, language = language)
+        return wrapWithCurrency(body, isNegative, isOne = absVal == BIG_ONE, currency = currency, language = effectiveLang)
     }
 
-    private fun zeroPhrase(currency: CurrencyConfig, language: WordsLanguage): String = when (language) {
-        WordsLanguage.EN_IN, WordsLanguage.EN_INTL -> "Zero ${currency.unitName}"
-        WordsLanguage.HI -> "शून्य रुपये"
-        WordsLanguage.ML -> "പൂജ്യം രൂപ"
-        WordsLanguage.TA -> "பூஜ்ஜியம் ரூபாய்"
+    /**
+     * Non-INR currencies (USD, GBP, EUR) always use international short-scale English words
+     * with their own currency unit (Dollar/Pound/Euro), never Indian Lakh/Crore or Rupee wording.
+     */
+    private fun effectiveLanguageFor(currency: CurrencyConfig, requested: WordsLanguage): WordsLanguage =
+        if (currency.code == Currencies.INR.code) requested else WordsLanguage.EN_INTL
+
+    private fun zeroPhrase(currency: CurrencyConfig, language: WordsLanguage): String = when {
+        currency.code != Currencies.INR.code -> "Zero ${currency.unitName}"
+        language == WordsLanguage.EN_IN -> "Zero ${currency.unitName}"
+        language == WordsLanguage.EN_INTL -> "Zero"
+        language == WordsLanguage.HI -> "शून्य रुपये"
+        language == WordsLanguage.ML -> "പൂജ്യം രൂപ"
+        language == WordsLanguage.TA -> "பூஜ்ஜியம் ரூபாய்"
+        else -> "Zero"
     }
 
     private fun formatPositiveLong(
@@ -158,14 +170,15 @@ object NumberToWordsConverter {
         currency: CurrencyConfig,
         language: WordsLanguage,
     ): String {
-        val body = when (language) {
+        val effectiveLang = effectiveLanguageFor(currency, language)
+        val body = when (effectiveLang) {
             WordsLanguage.EN_IN -> toIndianEnglish(n)
             WordsLanguage.EN_INTL -> toInternationalEnglish(n)
             WordsLanguage.HI -> toHindi(n)
             WordsLanguage.ML -> if (n == 1L) "ഒരു" else toMalayalam(n)
             WordsLanguage.TA -> if (n == 1L) "ஒரு" else toTamil(n)
         }
-        return wrapWithCurrency(body, isNegative, isOne = n == 1L, currency = currency, language = language)
+        return wrapWithCurrency(body, isNegative, isOne = n == 1L, currency = currency, language = effectiveLang)
     }
 
     private fun wrapWithCurrency(
@@ -174,24 +187,39 @@ object NumberToWordsConverter {
         isOne: Boolean,
         currency: CurrencyConfig,
         language: WordsLanguage,
-    ): String = when (language) {
-        WordsLanguage.EN_IN, WordsLanguage.EN_INTL -> {
+    ): String = when {
+        currency.code != Currencies.INR.code -> {
             val prefix = if (isNegative) "Minus " else ""
-            val unit = if (isOne) "Rupee" else currency.unitName
+            val unit = if (isOne) currency.singularUnitName else currency.unitName
             "$prefix$body $unit Only"
         }
-        WordsLanguage.HI -> {
+        language == WordsLanguage.EN_IN -> {
+            val prefix = if (isNegative) "Minus " else ""
+            val unit = if (isOne) currency.singularUnitName else currency.unitName
+            "$prefix$body $unit Only"
+        }
+        language == WordsLanguage.EN_INTL -> {
+            // Rupee wording is reserved strictly for Indian English (and Indian regional scripts);
+            // International English on INR outputs clean short-scale words without "Rupee(s)".
+            val prefix = if (isNegative) "Minus " else ""
+            "$prefix$body Only"
+        }
+        language == WordsLanguage.HI -> {
             val prefix = if (isNegative) "माइनस " else ""
             val unit = if (isOne) "रुपया" else "रुपये"
             "$prefix$body $unit मात्र"
         }
-        WordsLanguage.ML -> {
+        language == WordsLanguage.ML -> {
             val prefix = if (isNegative) "മൈനസ് " else ""
             "$prefix$body രൂപ മാത്രം"
         }
-        WordsLanguage.TA -> {
+        language == WordsLanguage.TA -> {
             val prefix = if (isNegative) "மைனஸ் " else ""
             "$prefix$body ரூபாய் மட்டும்"
+        }
+        else -> {
+            val prefix = if (isNegative) "Minus " else ""
+            "$prefix$body Only"
         }
     }
 

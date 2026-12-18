@@ -233,15 +233,15 @@ class CaisseUiAndE2eTest {
         )
         assertNoTechnicalStorageJargonDisplayed()
 
-        // Verify Quick Actions Row contains ONLY Clear, +GST, Round and starts disabled (50% standby) until typed
+        // Verify Quick Actions Row contains ONLY +GST and Round (top Clear chip removed; AC lives on keypad)
         composeRule.onNodeWithTag("calc_quick_actions_row").assertIsDisplayed()
-        composeRule.onNodeWithTag("calc_quick_clear_all").assertIsDisplayed().assertIsNotEnabled()
+        assertEquals(0, composeRule.onAllNodesWithTag("calc_quick_clear_all").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("calc_quick_gst").assertIsDisplayed().assertIsNotEnabled()
         composeRule.onNodeWithTag("calc_quick_round").assertIsDisplayed().assertIsNotEnabled()
         assertEquals(0, composeRule.onAllNodesWithTag("calc_quick_reset_counts").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("calc_split_notes_button").fetchSemanticsNodes().size)
 
-        // Enter 1000 -> chips activate, tap +18% GST -> 1,180
+        // Enter 1000 -> chips activate, tap +18% GST -> 1,180, and keypad AC clears cleanly
         composeRule.onNodeWithTag("calc_key_1").performClick()
         composeRule.onNodeWithTag("calc_key_0").performClick()
         composeRule.onNodeWithTag("calc_key_0").performClick()
@@ -250,6 +250,14 @@ class CaisseUiAndE2eTest {
         composeRule.onNodeWithTag("calc_quick_gst").assertIsEnabled().performClick()
         waitForCondition { calcVm.uiState.value.expression == "1180" && calcVm.uiState.value.history.isNotEmpty() }
         composeRule.onNodeWithTag("calc_display_text").assertTextContains("1,180")
+        composeRule.onNodeWithTag("calc_key_ac").performClick()
+        waitForCondition { calcVm.uiState.value.expression.isEmpty() }
+        composeRule.onNodeWithTag("calc_display_text").assertTextContains("0")
+        composeRule.onNodeWithTag("calc_key_1").performClick()
+        composeRule.onNodeWithTag("calc_key_0").performClick()
+        composeRule.onNodeWithTag("calc_key_0").performClick()
+        composeRule.onNodeWithTag("calc_key_0").performClick()
+        waitForCondition { calcVm.uiState.value.expression == "1000" }
 
         // Open Calculation Tape sheet -> verify PDF export button & Confirm Clear dialog when enabled
         composeRule.onNodeWithTag("calc_tape_button").performClick()
@@ -595,5 +603,73 @@ class CaisseUiAndE2eTest {
         composeRule.onNodeWithTag("counter_grand_total_text")
             .assertIsDisplayed()
             .assertTextContains("₹1,49,68,000")
+    }
+
+    @Test
+    fun rollingOdometerAndExpectedCashMinimizeExpandFlow() {
+        mountApp(UserSettings(themeMode = "LIGHT", onboardingCompleted = true))
+
+        // 1. Odometer total updates smoothly upward and downward while exposing unified text semantics
+        composeRule.onNodeWithTag("counter_grand_total_text").assertTextContains("₹0")
+
+        composeRule.onNodeWithTag("denom_inc_N500").performScrollTo().performClick()
+        waitForCondition { counterVm.uiState.value.grandTotal == BigInteger.valueOf(500L) }
+        composeRule.onNodeWithTag("counter_grand_total_text").assertTextContains("₹500")
+
+        composeRule.onNodeWithTag("denom_inc_N500").performScrollTo().performClick()
+        waitForCondition { counterVm.uiState.value.grandTotal == BigInteger.valueOf(1_000L) }
+        composeRule.onNodeWithTag("counter_grand_total_text").assertTextContains("₹1,000")
+
+        composeRule.onNodeWithTag("denom_dec_N500").performScrollTo().performClick()
+        waitForCondition { counterVm.uiState.value.grandTotal == BigInteger.valueOf(500L) }
+        composeRule.onNodeWithTag("counter_grand_total_text").assertTextContains("₹500")
+
+        // 2. Open Expected Cash, set target ₹500 -> Exact Match banner visible
+        composeRule.onNodeWithTag("counter_reconcile_toggle").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("counter_expected_input").performTextInput("500")
+        waitForCondition {
+            counterVm.uiState.value.expectedAmount == BigInteger.valueOf(500L) &&
+                counterVm.uiState.value.varianceStatus == TillVarianceStatus.EXACT_MATCH
+        }
+        composeRule.onNodeWithTag("counter_expected_input").assertIsDisplayed()
+        composeRule.onNodeWithTag("counter_variance_banner").assertIsDisplayed()
+
+        // 3. Minimize using the inline minimize button -> panel hides while Target ₹500 remains active
+        composeRule.onNodeWithTag("counter_expected_minimize").assertIsDisplayed().performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithTag("counter_expected_input").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("counter_variance_banner").fetchSemanticsNodes().size)
+        assertEquals(BigInteger.valueOf(500L), counterVm.uiState.value.expectedAmount)
+        composeRule.onNodeWithTag("counter_reconcile_toggle").assertTextContains("Target ₹500", substring = true)
+
+        // 4. Tap Target pill to expand back, then tap Target pill again to minimize
+        composeRule.onNodeWithTag("counter_reconcile_toggle").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("counter_expected_input").assertIsDisplayed()
+        composeRule.onNodeWithTag("counter_variance_banner").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("counter_reconcile_toggle").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithTag("counter_expected_input").fetchSemanticsNodes().size)
+        assertEquals(BigInteger.valueOf(500L), counterVm.uiState.value.expectedAmount)
+
+        // 5. Applying a new target from Calculator auto-expands the panel and can still be minimized again
+        counterVm.applyExpectedFromCalculator(BigInteger.valueOf(2_000L))
+        waitForCondition { counterVm.uiState.value.expectedAmount == BigInteger.valueOf(2_000L) }
+        composeRule.onNodeWithTag("counter_expected_input").assertIsDisplayed()
+        composeRule.onNodeWithTag("counter_variance_banner")
+            .assertIsDisplayed()
+            .assertTextContains("Shortage", substring = true)
+
+        composeRule.onNodeWithTag("counter_reconcile_toggle").performClick()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithTag("counter_expected_input").fetchSemanticsNodes().size)
+        assertEquals(BigInteger.valueOf(2_000L), counterVm.uiState.value.expectedAmount)
     }
 }

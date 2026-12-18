@@ -30,7 +30,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -97,8 +99,16 @@ fun CounterRoute(
         }
     }
     var showTargetInput by rememberSaveable { mutableStateOf(false) }
+    var lastHandledRevealToken by rememberSaveable { mutableIntStateOf(0) }
     var showConfirmClearDialog by rememberSaveable { mutableStateOf(false) }
     var showShareDrawer by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(state.expectedRevealToken) {
+        if (state.expectedRevealToken > lastHandledRevealToken) {
+            lastHandledRevealToken = state.expectedRevealToken
+            showTargetInput = true
+        }
+    }
 
     // Keep Screen Awake strictly while the Counter screen is active and the setting is enabled.
     DisposableEffect(context, isActive, state.settings.keepScreenAwake) {
@@ -362,6 +372,7 @@ fun CounterRoute(
                 showConfirmClearDialog = true
             } else {
                 CaisseHaptics.heavyClear(view, hapticsEnabled)
+                showTargetInput = false
                 viewModel.clearAll()
             }
         }
@@ -383,7 +394,7 @@ fun CounterRoute(
     CounterScreen(
         state = state,
         windowTier = windowTier,
-        showTargetInput = showTargetInput || state.expectedAmount != null,
+        showTargetInput = showTargetInput,
         listState = listState,
         onUndo = onUndo,
         onRedo = onRedo,
@@ -420,6 +431,7 @@ fun CounterRoute(
         ClearCounterConfirmDialog(
             onConfirm = {
                 showConfirmClearDialog = false
+                showTargetInput = false
                 viewModel.clearAll()
             },
             onDismiss = { showConfirmClearDialog = false },

@@ -68,8 +68,8 @@ object CashSlipImageExporter {
         wordsLanguage: WordsLanguage,
         shopName: String = "",
     ): Bitmap {
-        val useIndianGrouping = wordsLanguage.usesIndianGrouping
-        val currency = Currencies.INR
+        val currency = Currencies.byCode(record.currencyCode)
+        val useIndianGrouping = currency.useIndianGrouping && wordsLanguage.usesIndianGrouping
         val activeRows = currency.denominations.mapNotNull { spec ->
             val qty = record.counts[spec.id] ?: BigInteger.ZERO
             if (qty.signum() > 0) {

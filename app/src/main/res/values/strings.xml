@@ -9,4 +9,7 @@
     <string name="settings_about_and_support">About &amp; Support</string>
     <string name="about_and_support_title">About and support</string>
     <string name="about_third_party_licenses">Third-party Licenses</string>
+    <string name="minimize_expected_cash">Minimize expected cash</string>
+    <string name="expand_expected_cash">Expand expected cash</string>
+    <string name="clear_expected_cash">Clear expected target</string>
 </resources>

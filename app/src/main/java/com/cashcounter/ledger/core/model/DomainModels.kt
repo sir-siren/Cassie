@@ -20,6 +20,9 @@ data class CurrencyConfig(
     val unitName: String,
     val useIndianGrouping: Boolean,
     val denominations: List<DenominationSpec>,
+    val displayName: String = unitName,
+    val singularUnitName: String = unitName.removeSuffix("s"),
+    val coinsSubtitle: String = "",
 ) {
     val notes: List<DenominationSpec> = denominations.filterNot { it.isCoin }
     val coins: List<DenominationSpec> = denominations.filter { it.isCoin }
@@ -37,8 +40,11 @@ object Currencies {
     val INR = CurrencyConfig(
         code = "INR",
         symbol = "₹",
+        displayName = "Indian Rupee",
+        singularUnitName = "Rupee",
         unitName = "Rupees",
         useIndianGrouping = true,
+        coinsSubtitle = "₹20 down to ₹1",
         denominations = listOf(
             DenominationSpec(id = "N500", value = 500L, isCoin = false),
             DenominationSpec(id = "N200", value = 200L, isCoin = false),
@@ -54,14 +60,94 @@ object Currencies {
         ),
     )
 
-    val all: List<CurrencyConfig> = listOf(INR)
+    /** Active United States Dollar ($ USD) banknotes and $1 coin. */
+    val USD = CurrencyConfig(
+        code = "USD",
+        symbol = "$",
+        displayName = "US Dollar",
+        singularUnitName = "Dollar",
+        unitName = "Dollars",
+        useIndianGrouping = false,
+        coinsSubtitle = "$1 coin",
+        denominations = listOf(
+            DenominationSpec(id = "N100", value = 100L, isCoin = false),
+            DenominationSpec(id = "N50", value = 50L, isCoin = false),
+            DenominationSpec(id = "N20", value = 20L, isCoin = false),
+            DenominationSpec(id = "N10", value = 10L, isCoin = false),
+            DenominationSpec(id = "N5", value = 5L, isCoin = false),
+            DenominationSpec(id = "N2", value = 2L, isCoin = false),
+            DenominationSpec(id = "N1", value = 1L, isCoin = false),
+            DenominationSpec(id = "C1", value = 1L, isCoin = true),
+        ),
+    )
 
-    fun byCode(@Suppress("UNUSED_PARAMETER") code: String = "INR"): CurrencyConfig = INR
+    /** Active British Pound Sterling (£ GBP) banknotes and whole-pound coins. */
+    val GBP = CurrencyConfig(
+        code = "GBP",
+        symbol = "£",
+        displayName = "British Pound",
+        singularUnitName = "Pound",
+        unitName = "Pounds",
+        useIndianGrouping = false,
+        coinsSubtitle = "£2 & £1 coins",
+        denominations = listOf(
+            DenominationSpec(id = "N50", value = 50L, isCoin = false),
+            DenominationSpec(id = "N20", value = 20L, isCoin = false),
+            DenominationSpec(id = "N10", value = 10L, isCoin = false),
+            DenominationSpec(id = "N5", value = 5L, isCoin = false),
+            DenominationSpec(id = "C2", value = 2L, isCoin = true),
+            DenominationSpec(id = "C1", value = 1L, isCoin = true),
+        ),
+    )
 
-    /** Maps legacy numeric denomination keys ("500", "20", "5") to stable IDs ("N500", "N20", "C5"). */
-    fun resolveDenominationId(rawKey: String): String? {
-        if (INR.specById(rawKey) != null) return rawKey
+    /** Active Euro (€ EUR) banknotes and whole-euro coins. */
+    val EUR = CurrencyConfig(
+        code = "EUR",
+        symbol = "€",
+        displayName = "Euro",
+        singularUnitName = "Euro",
+        unitName = "Euros",
+        useIndianGrouping = false,
+        coinsSubtitle = "€2 & €1 coins",
+        denominations = listOf(
+            DenominationSpec(id = "N500", value = 500L, isCoin = false),
+            DenominationSpec(id = "N200", value = 200L, isCoin = false),
+            DenominationSpec(id = "N100", value = 100L, isCoin = false),
+            DenominationSpec(id = "N50", value = 50L, isCoin = false),
+            DenominationSpec(id = "N20", value = 20L, isCoin = false),
+            DenominationSpec(id = "N10", value = 10L, isCoin = false),
+            DenominationSpec(id = "N5", value = 5L, isCoin = false),
+            DenominationSpec(id = "C2", value = 2L, isCoin = true),
+            DenominationSpec(id = "C1", value = 1L, isCoin = true),
+        ),
+    )
+
+    val all: List<CurrencyConfig> = listOf(INR, USD, GBP, EUR)
+
+    private val byCodeMap: Map<String, CurrencyConfig> = all.associateBy { it.code }
+
+    private val allSpecsById: Map<String, DenominationSpec> = LinkedHashMap<String, DenominationSpec>().apply {
+        for (currency in all) {
+            for (spec in currency.denominations) {
+                putIfAbsent(spec.id, spec)
+            }
+        }
+    }
+
+    fun byCode(code: String = "INR"): CurrencyConfig =
+        byCodeMap[code.trim().uppercase()] ?: INR
+
+    /** Resolves any supported note/coin ID across INR, USD, GBP, and EUR. */
+    fun specByIdAny(id: String): DenominationSpec? = allSpecsById[id]
+
+    /** Maps legacy numeric denomination keys ("500", "20", "5") or modern IDs ("N500", "N5", "C1") to stable IDs. */
+    fun resolveDenominationId(rawKey: String, currency: CurrencyConfig? = null): String? {
+        if (currency?.specById(rawKey) != null) return rawKey
+        if (allSpecsById.containsKey(rawKey)) return rawKey
         val legacyValue = rawKey.toLongOrNull() ?: return null
+        if (currency != null) {
+            currency.denominations.firstOrNull { it.value == legacyValue }?.let { return it.id }
+        }
         return when (legacyValue) {
             500L -> "N500"
             200L -> "N200"
@@ -79,12 +165,12 @@ object Currencies {
 
 enum class WordsLanguage(val displayName: String, val shortLabel: String) {
     EN_IN("English (Indian)", "English (IN)"),
-    EN_INTL("English (International · US)", "International"),
+    EN_INTL("English (International)", "International"),
     HI("हिन्दी (Hindi)", "हिन्दी"),
     ML("മലയാളം (Malayalam)", "മലയാളം"),
     TA("தமிழ் (Tamil)", "தமிழ்");
 
-    /** Indian languages use Lakh/Crore (2,2,3) grouping; International English uses American 3-digit Million/Billion grouping. */
+    /** Indian languages use Lakh/Crore (2,2,3) grouping; International English uses 3-digit Million/Billion grouping. */
     val usesIndianGrouping: Boolean get() = this != EN_INTL
 }
 
@@ -181,6 +267,7 @@ data class FlowPeriodSummary(
 }
 
 data class UserSettings(
+    val currencyCode: String = "INR",
     val showCoins: Boolean = true,
     val wordsLanguage: WordsLanguage = WordsLanguage.EN_IN,
     val themeMode: String = "SYSTEM",
@@ -197,6 +284,12 @@ data class UserSettings(
     val appLockEnabled: Boolean = false,
     val onboardingCompleted: Boolean = false,
 ) {
+    val currency: CurrencyConfig get() = Currencies.byCode(currencyCode)
+
+    /** Indian 2,2,3 digit grouping applies only when INR is active with an Indian numbering language. */
+    val effectiveUseIndianGrouping: Boolean
+        get() = currency.useIndianGrouping && wordsLanguage.usesIndianGrouping
+
     companion object {
         val SUPPORTED_GST_RATES: List<Int> = listOf(5, 12, 18, 28)
         val SUPPORTED_REMINDER_DAYS: List<Int> = listOf(0, 7, 30)

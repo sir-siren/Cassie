@@ -1,6 +1,6 @@
 # Caisse Performance Budgets
 
-This document defines the target hardware tiers, measurable performance budgets, engineering guardrails, and verification workflow for **Caisse** (`v3.0.4`, `minSdk = 24`, `targetSdk = 36`).
+This document defines the target hardware tiers, measurable performance budgets, engineering guardrails, and verification workflow for **Caisse** (`v3.1.1`, `minSdk = 24`, `targetSdk = 36`).
 
 ---
 
@@ -27,9 +27,11 @@ This document defines the target hardware tiers, measurable performance budgets,
 
 ### Startup Guardrails in Code
 
-- Bundled Baseline Profile (`app/src/main/baseline-prof.txt`) installed via `androidx.profileinstaller:profileinstaller:1.4.1`.
-- SQLCipher native library & Room DB initialization is lazy (`by lazy`) and executed off the main thread on `Dispatchers.IO`, never inside `Application.onCreate()` or `Activity.onCreate()`.
-- Instant zero-blank-frame cold start directly onto the Counter screen via synchronous startup snapshot + async DataStore pre-warming.
+- Bundled Baseline Profile (`app/src/main/baseline-prof.txt`) + Startup Profile (`app/src/main/startup-prof.txt`) covering `RollingAmountTextKt`, `ModalBackdropBlurKt`, `ExpressiveComponentsKt`, `TypeKt`, and `CounterTotalCardKt`, installed via `androidx.profileinstaller`.
+- `CaisseApplication.appContainer` uses `LazyThreadSafetyMode.SYNCHRONIZED` so background pre-warm never races `MainActivity` inflation.
+- Tri-state `StartupSnapshotCache.hasSavedDraftHint()` lets `CashCounterViewModel` skip initial DataStore draft disk reads on clean registers while always restoring non-empty or un-migrated registers safely.
+- SQLCipher native library & Room DB warm-up runs off the main thread on `Dispatchers.IO` and is staggered (`180 ms` after `withFrameNanos { }; yield()`) so Frame 1 and initial touch input stay contention-free.
+- `Type.kt` loads only used weights (`Normal`, `Medium`, `SemiBold`, `Bold`) for `Google Sans Flex`, avoiding unused variable-axis parsing at launch.
 
 ---
 
@@ -46,7 +48,9 @@ This document defines the target hardware tiers, measurable performance budgets,
 
 - Per-row `DenominationRowState` referential reuse in `CashCounterViewModel` (verified by unit test `assertSame`).
 - Bounded 128-entry synchronized LRU cache in `CurrencyFormatter` to avoid repeated `BigInteger` digit-grouping allocations while bounding heap usage.
-- Press-scale animations read `State<Float>` inside the `graphicsLayer {}` draw phase to skip recomposition and relayout.
+- Zero-recomposition GPU draw-phase paths: `CaisseToggle` and Settings privacy indicators render via `Canvas`; `ExpressiveMorphButton` paints background fills in `drawBehind`; button/key/chip press scaling and rotation read `State<Float>` inside `graphicsLayer {}`; static `Shape` constants eliminate per-frame `RoundedCornerShape(...)` allocations.
+- Root shell (`CaisseApp`) and `RollingAmountText` use `Box` + `LocalWindowInfo` / `Modifier.onSizeChanged` rather than `BoxWithConstraints` subcomposition.
+- Modal backdrop `RenderEffect` blur (`animateDpAsState` + `Modifier.blur`) is bypassed cleanly on API < 31 (Tier 1/2 pre-S devices) and Battery Saver (`LocalPowerSaveMode`), falling back to fast scrims with zero frame overhead.
 - Zero `shadowElevation` on scrolling `ExpressiveSegmentedListSurface` items to avoid shadow-pass GPU overdraw.
 - All Room/SQLCipher I/O, CSV/PDF generation, and heavy formatting run off `Dispatchers.Main` via injected `CoroutineDispatcher`s.
 
@@ -80,8 +84,8 @@ The cloud build container has no physical Android device or ADB emulator attache
 android profiler
 
 # Inspect APK/AAB binary size and DEX metrics
-android analyze release/caisse-v3.0.4-release.apk
-android analyze release/caisse-v3.0.4-release.aab
+android analyze release/caisse-v3.1.1-release.apk
+android analyze release/caisse-v3.1.1-release.aab
 
 # Inspect real-device cold startup timing via adb (on local workstation)
 adb shell am start-activity -W -n com.cashcounter.ledger/.MainActivity

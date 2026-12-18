@@ -50,7 +50,7 @@ class CalculatorViewModel(
         }
 
         val numericValue = (eval as? CalculatorEngine.EvalResult.Value)?.number
-        val useIndianGrouping = settings.wordsLanguage.usesIndianGrouping
+        val useIndianGrouping = settings.effectiveUseIndianGrouping
         val formattedResult = when {
             draft.errorText != null -> draft.errorText
             numericValue != null -> CalculatorEngine.formatResult(numericValue, useIndianGrouping = useIndianGrouping)
@@ -204,12 +204,14 @@ class CalculatorViewModel(
     fun onReverseGst(gstPercent: Int = uiState.value.settings.defaultGstPercent) {
         val gross = currentNumericValue() ?: return
         val result = CalculatorEngine.computeReverseGst(gross, gstPercent) ?: return
-        val useIndian = uiState.value.settings.wordsLanguage.usesIndianGrouping
+        val settings = uiState.value.settings
+        val useIndian = settings.effectiveUseIndianGrouping
+        val currencySymbol = settings.currency.symbol
         val formattedBase = CalculatorEngine.formatResult(result.baseAmount, useIndian)
         val formattedTax = CalculatorEngine.formatResult(result.taxAmount, useIndian)
         val formattedGross = CalculatorEngine.formatResult(gross, useIndian)
         val plainBase = CalculatorEngine.formatPlainForReuse(result.baseAmount)
-        val label = "$formattedGross − $gstPercent% GST (Tax ₹$formattedTax)"
+        val label = "$formattedGross − $gstPercent% GST (Tax $currencySymbol$formattedTax)"
 
         draftFlow.value = CalculatorDraft(
             expression = plainBase,
@@ -229,7 +231,7 @@ class CalculatorViewModel(
     fun onQuickDiscount(discountPercent: Int = 10) {
         val currentVal = currentNumericValue() ?: return
         val discounted = CalculatorEngine.computeDiscount(currentVal, discountPercent)
-        val useIndian = uiState.value.settings.wordsLanguage.usesIndianGrouping
+        val useIndian = uiState.value.settings.effectiveUseIndianGrouping
         val formattedOrig = CalculatorEngine.formatResult(currentVal, useIndian)
         val formattedAfter = CalculatorEngine.formatResult(discounted, useIndian)
         val plain = CalculatorEngine.formatPlainForReuse(discounted)
@@ -251,7 +253,7 @@ class CalculatorViewModel(
     }
 
     fun applyMarginValue(value: BigDecimal, label: String) {
-        val useIndian = uiState.value.settings.wordsLanguage.usesIndianGrouping
+        val useIndian = uiState.value.settings.effectiveUseIndianGrouping
         val plain = CalculatorEngine.formatPlainForReuse(value)
         val formatted = CalculatorEngine.formatResult(value, useIndian)
         draftFlow.value = CalculatorDraft(
@@ -275,7 +277,7 @@ class CalculatorViewModel(
         val plain = CalculatorEngine.formatPlainForReuse(rounded)
         draftFlow.value = CalculatorDraft(
             expression = plain,
-            lastEvaluatedExpression = "Rounded ₹",
+            lastEvaluatedExpression = "Rounded ${uiState.value.settings.currency.symbol}",
             justEvaluated = true,
             errorText = null,
         )
@@ -306,7 +308,7 @@ class CalculatorViewModel(
         when (val result = CalculatorEngine.evaluate(evalInput)) {
             is CalculatorEngine.EvalResult.Value -> {
                 val plain = CalculatorEngine.formatPlainForReuse(result.number)
-                val useIndianGrouping = uiState.value.settings.wordsLanguage.usesIndianGrouping
+                val useIndianGrouping = uiState.value.settings.effectiveUseIndianGrouping
                 val formatted = CalculatorEngine.formatResult(result.number, useIndianGrouping = useIndianGrouping)
                 val hadCalculation = evalInput.any { it in OPERATORS || it == '%' }
 

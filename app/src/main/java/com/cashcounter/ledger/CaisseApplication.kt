@@ -25,7 +25,7 @@ class CaisseApplication : Application() {
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    val appContainer: AppContainer by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    val appContainer: AppContainer by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         containerInitialized = true
         AppContainer(this)
     }

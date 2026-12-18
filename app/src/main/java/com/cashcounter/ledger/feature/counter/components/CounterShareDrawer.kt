@@ -1,7 +1,6 @@
 package com.cashcounter.ledger.feature.counter.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -75,6 +74,7 @@ import com.cashcounter.ledger.feature.counter.CashCounterUiState
 
 private val ShareDrawerShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 private val SharePreviewShape = RoundedCornerShape(16.dp)
+private val ShareOptionCardShape = RoundedCornerShape(14.dp)
 private val ShareOptionIconShape = RoundedCornerShape(12.dp)
 private val CloseButtonShape = RoundedCornerShape(12.dp)
 
@@ -369,12 +369,7 @@ private fun ShareFormatCard(
     val hapticsEnabled = LocalHapticsEnabled.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val corner by animateDpAsState(
-        targetValue = if (isPressed) 18.dp else 14.dp,
-        animationSpec = motion.fastSpatialSpec(),
-        label = "share_opt_corner",
-    )
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isPressed) 0.97f else 1f,
         animationSpec = motion.fastSpatialSpec(),
         label = "share_opt_scale",
@@ -386,15 +381,16 @@ private fun ShareFormatCard(
             onClick()
         },
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
+        shape = ShareOptionCardShape,
         color = cs.surface,
         contentColor = cs.onSurface,
         border = BorderStroke(1.dp, palette.strongBorder),
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
             },
     ) {
         Row(

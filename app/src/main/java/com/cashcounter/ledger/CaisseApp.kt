@@ -1,5 +1,6 @@
 package com.cashcounter.ledger
 
+import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -8,7 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -57,12 +57,15 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.ViewModelProvider
@@ -210,8 +213,10 @@ private fun CashLedgerAppContentLazy(
         val settingsVm = remember(settingsViewModelProvider) { settingsViewModelProvider() }
         OnboardingScreen(
             themeMode = settings.themeMode,
+            currencyCode = settings.currencyCode,
             wordsLanguage = settings.wordsLanguage,
             onSelectThemeMode = settingsVm::setThemeMode,
+            onSelectCurrency = settingsVm::setCurrencyCode,
             onSelectWordsLanguage = settingsVm::setWordsLanguage,
             onComplete = settingsVm::completeOnboarding,
             modifier = modifier,
@@ -355,23 +360,42 @@ private fun CashLedgerAppContentLazy(
 
     val backdropBlurState = remember { BackdropBlurState() }
     val failsafeNotice by FailsafeEventBus.notice.collectAsStateWithLifecycle()
-    val backdropBlurRadius by animateDpAsState(
-        targetValue = if (backdropBlurState.isBlurred) 10.dp else 0.dp,
-        animationSpec = ExpressiveTheme.motion.fastEffectsSpec(),
-        label = "root_modal_backdrop_blur",
-    )
+    val supportsRootBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !powerSaveMode
+    val safeBlurRadius = if (supportsRootBlur) {
+        val animatedBlur by animateDpAsState(
+            targetValue = if (backdropBlurState.isBlurred) 10.dp else 0.dp,
+            animationSpec = ExpressiveTheme.motion.fastEffectsSpec(),
+            label = "root_modal_backdrop_blur",
+        )
+        animatedBlur.coerceAtLeast(0.dp)
+    } else {
+        0.dp
+    }
+
+    val density = LocalDensity.current
+    val initialContainerPx = LocalWindowInfo.current.containerSize
+    var rootSizePx by remember { mutableStateOf(initialContainerPx) }
+    val (rootWidthDp, rootHeightDp) = with(density) {
+        val w = if (rootSizePx.width > 0) rootSizePx.width.toDp() else 411.dp
+        val h = if (rootSizePx.height > 0) rootSizePx.height.toDp() else 915.dp
+        w to h
+    }
 
     CompositionLocalProvider(LocalBackdropBlurState provides backdropBlurState) {
         Box(modifier = modifier.fillMaxSize()) {
-            val safeBlurRadius = backdropBlurRadius.coerceAtLeast(0.dp)
-            BoxWithConstraints(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .onSizeChanged { newSize: IntSize ->
+                        if (newSize.width > 0 && newSize.height > 0 && newSize != rootSizePx) {
+                            rootSizePx = newSize
+                        }
+                    }
                     .then(if (safeBlurRadius >= 0.5.dp) Modifier.blur(safeBlurRadius) else Modifier)
                     .then(keyboardShortcutModifier),
             ) {
-                val windowTier = WindowSizeTier.fromWidth(maxWidth)
-                val windowPosture = WindowPosture.resolve(maxWidth, maxHeight)
+                val windowTier = WindowSizeTier.fromWidth(rootWidthDp)
+                val windowPosture = WindowPosture.resolve(rootWidthDp, rootHeightDp)
                 val palette = ExpressiveTheme.palette
                 val defaultBg = MaterialTheme.colorScheme.background
 

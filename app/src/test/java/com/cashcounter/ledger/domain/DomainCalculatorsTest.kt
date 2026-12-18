@@ -24,12 +24,20 @@ class DomainCalculatorsTest {
 
     @Test
     fun inrDenominations_separateNotesAndCoinsIncluding10And20CoinsAndExclude2000() {
-        assertEquals(listOf(Currencies.INR), Currencies.all)
-        assertEquals(Currencies.INR, Currencies.byCode("USD"))
+        assertEquals(
+            listOf(Currencies.INR, Currencies.USD, Currencies.GBP, Currencies.EUR),
+            Currencies.all,
+        )
         assertEquals(Currencies.INR, Currencies.byCode("INR"))
+        assertEquals(Currencies.USD, Currencies.byCode("USD"))
+        assertEquals(Currencies.GBP, Currencies.byCode("GBP"))
+        assertEquals(Currencies.EUR, Currencies.byCode("EUR"))
+        assertEquals(Currencies.INR, Currencies.byCode("UNKNOWN"))
 
-        val allIds = Currencies.INR.denominations.map { it.id }
-        assertEquals(allIds.size, allIds.distinct().size)
+        for (currency in Currencies.all) {
+            val allIds = currency.denominations.map { it.id }
+            assertEquals("Duplicate denom IDs in ${currency.code}", allIds.size, allIds.distinct().size)
+        }
         assertFalse("₹2000 note must be removed", Currencies.INR.denominations.any { it.value == 2000L })
 
         val noteValues = Currencies.INR.notes.map { it.value }
@@ -37,6 +45,13 @@ class DomainCalculatorsTest {
 
         val coinValues = Currencies.INR.coins.map { it.value }
         assertEquals(listOf(20L, 10L, 5L, 2L, 1L), coinValues)
+
+        assertEquals(listOf(100L, 50L, 20L, 10L, 5L, 2L, 1L), Currencies.USD.notes.map { it.value })
+        assertEquals(listOf(1L), Currencies.USD.coins.map { it.value })
+        assertEquals(listOf(50L, 20L, 10L, 5L), Currencies.GBP.notes.map { it.value })
+        assertEquals(listOf(2L, 1L), Currencies.GBP.coins.map { it.value })
+        assertEquals(listOf(500L, 200L, 100L, 50L, 20L, 10L, 5L), Currencies.EUR.notes.map { it.value })
+        assertEquals(listOf(2L, 1L), Currencies.EUR.coins.map { it.value })
     }
 
     @Test
@@ -77,8 +92,9 @@ class DomainCalculatorsTest {
 
     @Test
     fun numberToWords_handlesIndianEnglishInternationalHindiMalayalamTamilAndUnlimitedBigInteger() {
-        // 1. Indian English
+        // 1. Indian English (INR — Rupee / Rupees strictly for English India)
         assertEquals("Zero Rupees", NumberToWordsConverter.convert(0L, Currencies.INR, WordsLanguage.EN_IN))
+        assertEquals("One Rupee Only", NumberToWordsConverter.convert(1L, Currencies.INR, WordsLanguage.EN_IN))
         assertEquals(
             "One Lakh Twenty Five Thousand Four Hundred Fifty Rupees Only",
             NumberToWordsConverter.convert(125_450L, Currencies.INR, WordsLanguage.EN_IN),
@@ -88,42 +104,43 @@ class DomainCalculatorsTest {
             NumberToWordsConverter.convert(25_000_000L, Currencies.INR, WordsLanguage.EN_IN),
         )
 
-        // 2. International English (American short-scale: Thousand, Million, Billion, Trillion, Quadrillion, Quintillion, Sextillion)
-        assertEquals("Zero Rupees", NumberToWordsConverter.convert(0L, Currencies.INR, WordsLanguage.EN_INTL))
+        // 2. International English with INR omits "Rupee"/"Rupees" (Rupee is for English India only)
+        assertEquals("Zero", NumberToWordsConverter.convert(0L, Currencies.INR, WordsLanguage.EN_INTL))
+        assertEquals("One Only", NumberToWordsConverter.convert(1L, Currencies.INR, WordsLanguage.EN_INTL))
         assertEquals(
-            "One Hundred Twenty Five Thousand Four Hundred Fifty Rupees Only",
+            "One Hundred Twenty Five Thousand Four Hundred Fifty Only",
             NumberToWordsConverter.convert(125_450L, Currencies.INR, WordsLanguage.EN_INTL),
         )
         assertEquals(
-            "One Million Rupees Only",
+            "One Million Only",
             NumberToWordsConverter.convert(1_000_000L, Currencies.INR, WordsLanguage.EN_INTL),
         )
         assertEquals(
-            "Twenty Five Million Rupees Only",
+            "Twenty Five Million Only",
             NumberToWordsConverter.convert(25_000_000L, Currencies.INR, WordsLanguage.EN_INTL),
         )
         assertEquals(
-            "One Billion Two Hundred Fifty Million Rupees Only",
+            "One Billion Two Hundred Fifty Million Only",
             NumberToWordsConverter.convert(1_250_000_000L, Currencies.INR, WordsLanguage.EN_INTL),
         )
         assertEquals(
-            "One Billion Two Hundred Thirty Four Million Five Hundred Sixty Seven Thousand Eight Hundred Ninety Rupees Only",
+            "One Billion Two Hundred Thirty Four Million Five Hundred Sixty Seven Thousand Eight Hundred Ninety Only",
             NumberToWordsConverter.convert(1_234_567_890L, Currencies.INR, WordsLanguage.EN_INTL),
         )
         assertEquals(
-            "One Trillion Rupees Only",
+            "One Trillion Only",
             NumberToWordsConverter.convert(1_000_000_000_000L, Currencies.INR, WordsLanguage.EN_INTL),
         )
         assertEquals(
-            "One Quadrillion Rupees Only",
+            "One Quadrillion Only",
             NumberToWordsConverter.convert(1_000_000_000_000_000L, Currencies.INR, WordsLanguage.EN_INTL),
         )
         assertEquals(
-            "One Quintillion Rupees Only",
+            "One Quintillion Only",
             NumberToWordsConverter.convert(1_000_000_000_000_000_000L, Currencies.INR, WordsLanguage.EN_INTL),
         )
         assertEquals(
-            "One Sextillion Rupees Only",
+            "One Sextillion Only",
             NumberToWordsConverter.convert(BigInteger("1000000000000000000000"), Currencies.INR, WordsLanguage.EN_INTL),
         )
         assertFalse(WordsLanguage.EN_INTL.usesIndianGrouping)
@@ -136,6 +153,26 @@ class DomainCalculatorsTest {
             "₹1,250,000,000",
             CurrencyFormatter.formatWhole(1_250_000_000L, Currencies.INR, useIndianGrouping = WordsLanguage.EN_INTL.usesIndianGrouping),
         )
+
+        // 2b. US Dollar ($), British Pound (£), and Euro (€) always use International English + their own unit names (never Rupee)
+        assertEquals("Zero Dollars", NumberToWordsConverter.convert(0L, Currencies.USD, WordsLanguage.EN_INTL))
+        assertEquals("One Dollar Only", NumberToWordsConverter.convert(1L, Currencies.USD, WordsLanguage.EN_INTL))
+        assertEquals("Twenty Five Million Dollars Only", NumberToWordsConverter.convert(25_000_000L, Currencies.USD, WordsLanguage.EN_IN))
+        assertEquals("Minus Five Hundred Dollars Only", NumberToWordsConverter.convert(-500L, Currencies.USD, WordsLanguage.HI))
+        assertEquals("$25,000,000", CurrencyFormatter.formatWhole(25_000_000L, Currencies.USD, useIndianGrouping = false))
+
+        assertEquals("Zero Pounds", NumberToWordsConverter.convert(0L, Currencies.GBP, WordsLanguage.EN_INTL))
+        assertEquals("One Pound Only", NumberToWordsConverter.convert(1L, Currencies.GBP, WordsLanguage.EN_IN))
+        assertEquals(
+            "One Hundred Twenty Five Thousand Four Hundred Fifty Pounds Only",
+            NumberToWordsConverter.convert(125_450L, Currencies.GBP, WordsLanguage.ML),
+        )
+        assertEquals("£1,250,000", CurrencyFormatter.formatWhole(1_250_000L, Currencies.GBP, useIndianGrouping = false))
+
+        assertEquals("Zero Euros", NumberToWordsConverter.convert(0L, Currencies.EUR, WordsLanguage.EN_INTL))
+        assertEquals("One Euro Only", NumberToWordsConverter.convert(1L, Currencies.EUR, WordsLanguage.EN_IN))
+        assertEquals("One Million Euros Only", NumberToWordsConverter.convert(1_000_000L, Currencies.EUR, WordsLanguage.TA))
+        assertEquals("€500,000", CurrencyFormatter.formatWhole(500_000L, Currencies.EUR, useIndianGrouping = false))
 
         // 3. Hindi
         assertEquals("शून्य रुपये", NumberToWordsConverter.convert(0L, Currencies.INR, WordsLanguage.HI))

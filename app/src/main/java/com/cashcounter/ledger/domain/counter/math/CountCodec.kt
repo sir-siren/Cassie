@@ -62,7 +62,7 @@ object CountCodec {
         var overflowed = false
         for ((id, qty) in counts) {
             if (qty.signum() <= 0) continue
-            val spec = Currencies.INR.specById(id) ?: continue
+            val spec = Currencies.specByIdAny(id) ?: continue
             if (qty.bitLength() > 45) {
                 overflowed = true
                 break
@@ -83,7 +83,7 @@ object CountCodec {
         var pcs = BigInteger.ZERO
         for ((id, qty) in counts) {
             if (qty.signum() <= 0) continue
-            val spec = Currencies.INR.specById(id) ?: continue
+            val spec = Currencies.specByIdAny(id) ?: continue
             sum = sum.add(BigInteger.valueOf(spec.value).multiply(qty))
             pcs = pcs.add(qty)
         }

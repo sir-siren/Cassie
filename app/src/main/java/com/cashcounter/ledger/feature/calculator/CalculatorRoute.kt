@@ -261,7 +261,8 @@ fun CalculatorRoute(
     if (showMarginSheet) {
         CalculatorMarginSheet(
             initialSellValue = state.numericValue,
-            useIndianGrouping = state.settings.wordsLanguage.usesIndianGrouping,
+            useIndianGrouping = state.settings.effectiveUseIndianGrouping,
+            currencySymbol = state.settings.currency.symbol,
             onApplyValue = viewModel::applyMarginValue,
             onDismiss = { showMarginSheet = false },
         )
@@ -276,7 +277,8 @@ fun CalculatorRoute(
         NoteSplitterSheet(
             initialAmount = roundedAmount,
             availableDrawerCounts = emptyMap(),
-            useIndianGrouping = state.settings.wordsLanguage.usesIndianGrouping,
+            useIndianGrouping = state.settings.effectiveUseIndianGrouping,
+            currency = state.settings.currency,
             onLoadToCounter = onLoadSplitToCounter?.let { callback ->
                 { counts ->
                     callback(counts)

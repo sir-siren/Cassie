@@ -117,11 +117,11 @@ fun HistoryDetailContent(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val currency = Currencies.INR
-    val useIndianGrouping = wordsLanguage.usesIndianGrouping
+    val currency = Currencies.byCode(record.currencyCode)
+    val useIndianGrouping = currency.useIndianGrouping && wordsLanguage.usesIndianGrouping
     val palette = ExpressiveTheme.palette
     val cs = MaterialTheme.colorScheme
-    val activeDenoms = remember(record.id, record.counts) {
+    val activeDenoms = remember(record.id, record.counts, currency.code) {
         currency.denominations.mapNotNull { spec ->
             val qty = record.counts[spec.id] ?: BigInteger.ZERO
             if (qty.signum() > 0) spec to qty else null

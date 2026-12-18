@@ -351,6 +351,8 @@ object CalculationHistoryPdfExporter {
     private fun escapePdfAscii(raw: String): String {
         val normalized = raw
             .replace("₹", "Rs.")
+            .replace("£", "GBP ")
+            .replace("€", "EUR ")
             .replace("×", "x")
             .replace("÷", "/")
             .replace("−", "-")

@@ -29,6 +29,7 @@ import javax.crypto.spec.SecretKeySpec
  * user out or transfers device keystore state.
  */
 data class PortableSettings(
+    val currencyCode: String = "INR",
     val showCoins: Boolean = true,
     val wordsLanguage: WordsLanguage = WordsLanguage.EN_IN,
     val themeMode: String = "SYSTEM",
@@ -43,6 +44,7 @@ data class PortableSettings(
 ) {
     companion object {
         fun fromUserSettings(settings: UserSettings): PortableSettings = PortableSettings(
+            currencyCode = Currencies.byCode(settings.currencyCode).code,
             showCoins = settings.showCoins,
             wordsLanguage = settings.wordsLanguage,
             themeMode = settings.themeMode,
@@ -478,6 +480,7 @@ object BackupCodec {
             payloadObj.put(
                 "settings",
                 JSONObject()
+                    .put("currencyCode", Currencies.byCode(portableSettings.currencyCode).code)
                     .put("showCoins", portableSettings.showCoins)
                     .put("wordsLanguage", portableSettings.wordsLanguage.name)
                     .put("themeMode", normalizedTheme)
@@ -527,12 +530,12 @@ object BackupCodec {
             return BackupImportResult.Error("Backup exceeds maximum record limit ($MAX_RECORDS_PER_TABLE).")
         }
 
-        val currency = Currencies.INR
         val parsedCounts = ArrayList<CashCountRecord>(countsJson.length())
         for (i in 0 until countsJson.length()) {
             val item = countsJson.optJSONObject(i) ?: continue
             val countsObj = item.optJSONObject("counts") ?: continue
-            val countsMap = parseDenominationCounts(countsObj, currency)
+            val recCurrency = Currencies.byCode(item.optString("currencyCode", "INR"))
+            val countsMap = parseDenominationCounts(countsObj, recCurrency)
             val upiRaw = item.optString("upiAmount", "0").trim()
             val cardRaw = item.optString("cardAmount", "0").trim()
             val bankRaw = item.optString("bankAmount", "0").trim()
@@ -560,7 +563,7 @@ object BackupCodec {
             parsedCounts.add(
                 CashCountRecord(
                     id = 0L,
-                    currencyCode = Currencies.INR.code,
+                    currencyCode = recCurrency.code,
                     counts = countsMap,
                     cashTotal = cashTotal,
                     grandTotal = shiftTotal,
@@ -601,7 +604,7 @@ object BackupCodec {
             val item = templatesJson.optJSONObject(i) ?: continue
             val name = sanitizeSingleLine(item.optString("name", ""), 64)
             val countsObj = item.optJSONObject("counts") ?: continue
-            val countsMap = parseDenominationCounts(countsObj, currency)
+            val countsMap = parseDenominationCounts(countsObj, null)
             if (name.isEmpty() || countsMap.isEmpty()) continue
             val (total, pieces) = CountCodec.computeTotals(countsMap)
             val drawerName = sanitizeSingleLine(
@@ -624,6 +627,7 @@ object BackupCodec {
         }
 
         val parsedSettings = payloadObj.optJSONObject("settings")?.let { s ->
+            val resolvedCurrency = Currencies.byCode(s.optString("currencyCode", "INR")).code
             val rawLang = s.optString("wordsLanguage", WordsLanguage.EN_IN.name)
             val lang = runCatching { WordsLanguage.valueOf(rawLang) }.getOrDefault(WordsLanguage.EN_IN)
             val rawTheme = s.optString("themeMode", "SYSTEM")
@@ -633,6 +637,7 @@ object BackupCodec {
             val rawReminder = s.optInt("backupReminderDays", 0)
             val reminder = if (rawReminder in UserSettings.SUPPORTED_REMINDER_DAYS) rawReminder else 0
             PortableSettings(
+                currencyCode = resolvedCurrency,
                 showCoins = s.optBoolean("showCoins", true),
                 wordsLanguage = lang,
                 themeMode = theme,
@@ -648,7 +653,7 @@ object BackupCodec {
         }
 
         val parsedDraft = payloadObj.optJSONObject("draftCounts")
-            ?.let { parseDenominationCounts(it, currency) }
+            ?.let { parseDenominationCounts(it, null) }
             ?.takeIf { it.isNotEmpty() }
 
         return BackupImportResult.Success(
@@ -701,14 +706,15 @@ object BackupCodec {
 
     private fun parseDenominationCounts(
         countsObj: JSONObject,
-        currency: com.cashcounter.ledger.core.model.CurrencyConfig,
+        currency: com.cashcounter.ledger.core.model.CurrencyConfig?,
     ): Map<String, BigInteger> {
         val countsMap = LinkedHashMap<String, BigInteger>()
         val keys = countsObj.keys()
         while (keys.hasNext()) {
             val rawKey = keys.next()
-            val denomId = Currencies.resolveDenominationId(rawKey) ?: continue
-            if (currency.specById(denomId) == null) continue
+            val denomId = Currencies.resolveDenominationId(rawKey, currency) ?: continue
+            if (currency != null && currency.specById(denomId) == null) continue
+            if (currency == null && Currencies.specByIdAny(denomId) == null) continue
             val qtyStr = countsObj.optString(rawKey, "").trim()
             if (qtyStr.isEmpty() || qtyStr.length > 24 || !qtyStr.all { it in '0'..'9' }) continue
             val qty = runCatching { BigInteger(qtyStr) }.getOrNull() ?: continue

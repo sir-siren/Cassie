@@ -136,8 +136,8 @@ class HistoryViewModel(
         preferencesRepository.settings,
         filterAndQueryFlow,
     ) { records, (periodMetrics, ledgerToday), totalCount, settings, (filterState, query) ->
-        val currency = Currencies.INR
-        val useIndianGrouping = settings.wordsLanguage.usesIndianGrouping
+        val currency = settings.currency
+        val useIndianGrouping = settings.effectiveUseIndianGrouping
         val periodIn = periodMetrics.summary.cashIn
         val periodOut = periodMetrics.summary.cashOut
         val periodNet = periodMetrics.summary.net
@@ -170,20 +170,22 @@ class HistoryViewModel(
                 if (!matchesQuery) continue
             }
 
+            val recCurrency = Currencies.byCode(rec.currencyCode)
+            val recIndianGrouping = recCurrency.useIndianGrouping && settings.wordsLanguage.usesIndianGrouping
             val dayKey = DateFormatter.formatDayHeader(rec.timestamp, dayBounds)
-            val piecesFormatted = CurrencyFormatter.formatDigits(rec.totalPieces, useIndianGrouping)
+            val piecesFormatted = CurrencyFormatter.formatDigits(rec.totalPieces, recIndianGrouping)
             val title = rec.partyName.ifBlank {
                 rec.remark.ifBlank { "Cash Tally ($piecesFormatted pcs)" }
             }
             val subtitle = when {
                 rec.partyName.isNotBlank() && rec.remark.isNotBlank() -> rec.remark
-                rec.hasDigitalSettlement -> "Digital +${CurrencyFormatter.formatWhole(rec.digitalTotal, currency, useIndianGrouping)}"
+                rec.hasDigitalSettlement -> "Digital +${CurrencyFormatter.formatWhole(rec.digitalTotal, recCurrency, recIndianGrouping)}"
                 else -> null
             }
             grouped.getOrPut(dayKey) { ArrayList(8) }.add(
                 HistoryItemDisplay(
                     record = rec,
-                    formattedAmount = CurrencyFormatter.formatWhole(rec.grandTotal, currency, useIndianGrouping),
+                    formattedAmount = CurrencyFormatter.formatWhole(rec.grandTotal, recCurrency, recIndianGrouping),
                     formattedPieces = "$piecesFormatted pcs",
                     formattedTime = DateFormatter.formatTime(rec.timestamp),
                     displayTitle = title,

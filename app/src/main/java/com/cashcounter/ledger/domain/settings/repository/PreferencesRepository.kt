@@ -9,6 +9,7 @@ import java.math.BigInteger
 interface PreferencesRepository {
     val settings: Flow<UserSettings>
     fun readCachedSnapshot(): UserSettings? = null
+    fun hasCachedDraftHint(): Boolean = true
     suspend fun loadDraft(): DraftSnapshot
     suspend fun saveDraft(counts: Map<String, BigInteger>)
     suspend fun clearDraft()

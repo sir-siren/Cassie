@@ -1,7 +1,6 @@
 package com.cashcounter.ledger.feature.settings
 
 import android.net.Uri
-import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.LazyListState
@@ -57,7 +56,7 @@ fun SettingsRoute(
     val scope = rememberCoroutineScope()
     val safeHandler = remember(context, viewModel) {
         safeCoroutineExceptionHandler { err ->
-            Log.e(SETTINGS_ROUTE_TAG, "Unhandled Settings route coroutine failure", err)
+            SafePlatformActions.logSafeError(SETTINGS_ROUTE_TAG, "Unhandled Settings route coroutine failure", err)
             viewModel.endOperation()
             FailsafeEventBus.reportThrowable("Settings action paused", err)
         }
@@ -152,7 +151,7 @@ fun SettingsRoute(
         scope.launch(safeHandler) {
             try {
                 val payload = runSuspendCatching { viewModel.buildCsvExportPayload() }
-                    .onFailure { Log.e(SETTINGS_ROUTE_TAG, "CSV export payload read failed", it) }
+                    .onFailure { SafePlatformActions.logSafeError(SETTINGS_ROUTE_TAG, "CSV export payload read failed", it) }
                     .getOrNull()
                 if (payload == null) {
                     FailsafeEventBus.report(
@@ -190,7 +189,7 @@ fun SettingsRoute(
         scope.launch(safeHandler) {
             try {
                 val records = runSuspendCatching { viewModel.getAllCalculationsForPdf() }
-                    .onFailure { Log.e(SETTINGS_ROUTE_TAG, "Calc PDF snapshot read failed", it) }
+                    .onFailure { SafePlatformActions.logSafeError(SETTINGS_ROUTE_TAG, "Calc PDF snapshot read failed", it) }
                     .getOrNull()
                 if (records == null) {
                     FailsafeEventBus.report(
@@ -228,7 +227,7 @@ fun SettingsRoute(
         scope.launch(safeHandler) {
             try {
                 val records = runSuspendCatching { viewModel.getAllCashCountsForPdf() }
-                    .onFailure { Log.e(SETTINGS_ROUTE_TAG, "Cash PDF snapshot read failed", it) }
+                    .onFailure { SafePlatformActions.logSafeError(SETTINGS_ROUTE_TAG, "Cash PDF snapshot read failed", it) }
                     .getOrNull()
                 if (records == null) {
                     FailsafeEventBus.report(
@@ -395,6 +394,10 @@ fun SettingsRoute(
         onDefaultGstChange = {
             CaisseHaptics.click(view, hapticsEnabled)
             viewModel.setDefaultGstPercent(it)
+        },
+        onCurrencyChange = { code ->
+            CaisseHaptics.click(view, hapticsEnabled)
+            viewModel.setCurrencyCode(code)
         },
         onWordsLanguageChange = { lang ->
             CaisseHaptics.click(view, hapticsEnabled)

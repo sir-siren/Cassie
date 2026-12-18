@@ -48,6 +48,7 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.Currencies
+import com.cashcounter.ledger.core.model.CurrencyConfig
 import com.cashcounter.ledger.core.model.DrawerTemplate
 import com.cashcounter.ledger.core.ui.ApplyWindowBlurBehind
 import com.cashcounter.ledger.core.ui.CaisseHaptics
@@ -71,6 +72,7 @@ fun CounterFloatTemplatesSheet(
     onDeductTemplate: (DrawerTemplate) -> Unit,
     onDeleteTemplate: (Long) -> Unit,
     onDismiss: () -> Unit,
+    currency: CurrencyConfig = Currencies.INR,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val palette = ExpressiveTheme.palette
@@ -278,7 +280,7 @@ fun CounterFloatTemplatesSheet(
                                 Text(
                                     text = CurrencyFormatter.formatWhole(
                                         template.totalAmount,
-                                        Currencies.INR,
+                                        currency,
                                         useIndianGrouping,
                                     ),
                                     style = ExpressiveTheme.typography.numericTitle.copy(fontWeight = FontWeight.ExtraBold),

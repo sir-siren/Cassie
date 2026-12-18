@@ -57,6 +57,7 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveSegmentedListSurface
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.HapticStyle
+import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LedgerCard
@@ -82,6 +83,8 @@ fun OnboardingScreen(
     onSelectWordsLanguage: (WordsLanguage) -> Unit,
     onComplete: () -> Unit,
     modifier: Modifier = Modifier,
+    currencyCode: String = Currencies.INR.code,
+    onSelectCurrency: (String) -> Unit = {},
 ) {
     val pagerState = rememberPagerState(pageCount = { 3 })
     val scope = rememberCoroutineScope()
@@ -161,8 +164,10 @@ fun OnboardingScreen(
                     1 -> OnboardingPrivacyPage()
                     else -> OnboardingPersonalizePage(
                         themeMode = themeMode,
+                        currencyCode = currencyCode,
                         wordsLanguage = wordsLanguage,
                         onSelectThemeMode = onSelectThemeMode,
+                        onSelectCurrency = onSelectCurrency,
                         onSelectWordsLanguage = onSelectWordsLanguage,
                     )
                 }
@@ -278,7 +283,7 @@ private fun OnboardingCounterPage() {
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = "Count Indian notes and coins with instant totals and amount in words.",
+                    text = "Count INR, USD, GBP, and EUR notes and coins with instant totals and amount in words.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.heroCardFg.copy(alpha = 0.88f),
                     textAlign = TextAlign.Center,
@@ -355,10 +360,15 @@ private fun OnboardingPrivacyPage() {
 @Composable
 private fun OnboardingPersonalizePage(
     themeMode: String,
+    currencyCode: String,
     wordsLanguage: WordsLanguage,
     onSelectThemeMode: (String) -> Unit,
+    onSelectCurrency: (String) -> Unit,
     onSelectWordsLanguage: (WordsLanguage) -> Unit,
 ) {
+    val activeCurrency = Currencies.byCode(currencyCode)
+    val isInr = activeCurrency.code == Currencies.INR.code
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -388,7 +398,7 @@ private fun OnboardingPersonalizePage(
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Choose your theme and amount-in-words language. You can change these anytime in Settings.",
+            text = "Choose your theme, currency, and amount-in-words format. You can change these anytime in Settings.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -424,54 +434,100 @@ private fun OnboardingPersonalizePage(
 
             Spacer(modifier = Modifier.height(16.dp))
             Text(
+                text = "Currency",
+                style = ExpressiveTheme.typography.titleSmallEmphasized,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            ExpressiveConnectedButtonGroup(
+                options = Currencies.all.map { it.code },
+                selected = activeCurrency.code,
+                labelOf = { code ->
+                    val cfg = Currencies.byCode(code)
+                    "${cfg.symbol} ${cfg.code}"
+                },
+                onSelect = onSelectCurrency,
+                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                itemTestTag = { "onboarding_currency_${it.lowercase()}" },
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
                 text = "Amount in Words",
                 style = ExpressiveTheme.typography.titleSmallEmphasized,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                WordsLanguage.entries.forEachIndexed { idx, lang ->
-                    val selected = wordsLanguage == lang
-                    ExpressiveSegmentedListSurface(
-                        index = idx,
-                        count = WordsLanguage.entries.size,
-                        isEmphasized = selected,
-                        emphasizedColor = MaterialTheme.colorScheme.primaryContainer,
-                        defaultColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        onClick = { onSelectWordsLanguage(lang) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("onboarding_lang_${lang.name.lowercase()}"),
-                    ) {
-                        Row(
+            if (isInr) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    WordsLanguage.entries.forEachIndexed { idx, lang ->
+                        val selected = wordsLanguage == lang
+                        ExpressiveSegmentedListSurface(
+                            index = idx,
+                            count = WordsLanguage.entries.size,
+                            isEmphasized = selected,
+                            emphasizedColor = MaterialTheme.colorScheme.primaryContainer,
+                            defaultColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            onClick = { onSelectWordsLanguage(lang) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 11.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                                .testTag("onboarding_lang_${lang.name.lowercase()}"),
                         ) {
-                            Text(
-                                text = lang.displayName,
-                                style = if (selected) {
-                                    ExpressiveTheme.typography.bodyMediumEmphasized
-                                } else {
-                                    MaterialTheme.typography.bodyMedium
-                                },
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                            )
-                            if (selected) {
-                                Icon(
-                                    imageVector = Icons.Filled.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(17.dp),
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = lang.displayName,
+                                    style = if (selected) {
+                                        ExpressiveTheme.typography.bodyMediumEmphasized
+                                    } else {
+                                        MaterialTheme.typography.bodyMedium
+                                    },
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
                                 )
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(17.dp),
+                                    )
+                                }
                             }
                         }
+                    }
+                }
+            } else {
+                Surface(
+                    shape = FeatureCardShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("onboarding_words_intl_note"),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = "English (International) · ${activeCurrency.unitName}",
+                            style = ExpressiveTheme.typography.bodyMediumEmphasized,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Text(
+                            text = "Million & Billion scale for ${activeCurrency.displayName} (${activeCurrency.symbol}). Rupee words apply to Indian Rupee only.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                        )
                     }
                 }
             }

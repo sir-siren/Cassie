@@ -1,11 +1,12 @@
 package com.cashcounter.ledger.domain.counter.math
 
 import com.cashcounter.ledger.core.model.Currencies
+import com.cashcounter.ledger.core.model.CurrencyConfig
 import com.cashcounter.ledger.core.model.DenominationSpec
 import java.math.BigInteger
 
 /**
- * Formats Indian 100-note bank bundles (straps) for rapid bank deposit verification.
+ * Formats 100-note bank bundles (straps) for rapid bank deposit verification.
  * Only applies to banknotes (coins return null).
  */
 object BankBundleFormatter {
@@ -21,9 +22,12 @@ object BankBundleFormatter {
         }
     }
 
-    fun countTotalBundles(counts: Map<String, BigInteger>): BigInteger {
+    fun countTotalBundles(
+        counts: Map<String, BigInteger>,
+        currency: CurrencyConfig = Currencies.INR,
+    ): BigInteger {
         var total = BigInteger.ZERO
-        for (spec in Currencies.INR.notes) {
+        for (spec in currency.notes) {
             val qty = counts[spec.id] ?: continue
             if (qty >= HUNDRED) {
                 total = total.add(qty.divide(HUNDRED))
@@ -67,6 +71,7 @@ object NoteSplitterEngine {
         targetAmount: BigInteger,
         excludedDenomIds: Set<String> = emptySet(),
         notesOnly: Boolean = false,
+        currency: CurrencyConfig = Currencies.INR,
     ): ExactChangePlan {
         if (targetAmount.signum() <= 0) {
             return ExactChangePlan(
@@ -78,7 +83,7 @@ object NoteSplitterEngine {
             )
         }
 
-        val candidates: List<DenominationSpec> = Currencies.INR.denominations
+        val candidates: List<DenominationSpec> = currency.denominations
             .filter { spec ->
                 (!notesOnly || !spec.isCoin) && spec.id !in excludedDenomIds
             }
@@ -113,17 +118,17 @@ object NoteSplitterEngine {
 
     /**
      * Partitions physical bills/coins in [availableCounts] so the cashier keeps smaller
-     * change in the till up to [keepInTillTarget] (preferring coins & lower denominations first
-     * for operational change, then higher denominations if needed) and sends larger bills to the bank.
+     * change in the till up to [keepInTillTarget] and sends larger bills to the bank.
      * Invariant: for every denomination `d`, `keepCounts[d] + depositCounts[d] == availableCounts[d]`.
      */
     fun splitBankDeposit(
         availableCounts: Map<String, BigInteger>,
         keepInTillTarget: BigInteger,
+        currency: CurrencyConfig = Currencies.INR,
     ): BankDepositPlan {
         val sanitizedAvailable = LinkedHashMap<String, BigInteger>()
         var drawerTotal = BigInteger.ZERO
-        for (spec in Currencies.INR.denominations) {
+        for (spec in currency.denominations) {
             val qty = availableCounts[spec.id] ?: continue
             if (qty.signum() > 0) {
                 sanitizedAvailable[spec.id] = qty
@@ -144,22 +149,12 @@ object NoteSplitterEngine {
             )
         }
 
-        // First allocate larger bills from the highest denomination down to hit keepTarget cleanly,
-        // OR prefer keeping small bills/coins first: greedy descending on available gives the closest
-        // exact fit without leaving unnecessary unbreakable shortfalls, then we swap high bills for
-        // equivalent smaller bills when available! Let's run greedy descending for exactness,
-        // and prefer keeping smaller notes/coins by doing ascending fill when remainder allows.
         val keepCounts = LinkedHashMap<String, BigInteger>()
         val depositCounts = LinkedHashMap<String, BigInteger>()
 
-        // Strategy: keep smaller denominations first up to clampedKeepTarget? Wait: if we have 500x2 and 100x3
-        // and want to keep 1000, descending gives 500x2 (exact), while ascending gives 100x3 + 500x1 = 800 (200 shortfall!).
-        // Better: compute depositTarget = drawerTotal - clampedKeepTarget using largest denominations first!
-        // Taking largest denominations for BANK DEPOSIT naturally leaves smaller denominations + coins in the till
-        // AND hits the exact keep amount whenever possible!
         val depositTarget = drawerTotal.subtract(clampedKeepTarget)
         var remainingDeposit = depositTarget
-        val descendingSpecs = Currencies.INR.denominations
+        val descendingSpecs = currency.denominations
             .sortedWith(compareByDescending<DenominationSpec> { it.value }.thenBy { it.isCoin })
 
         for (spec in descendingSpecs) {
@@ -182,14 +177,12 @@ object NoteSplitterEngine {
 
         var keepTotal = BigInteger.ZERO
         var depositTotal = BigInteger.ZERO
-        for (spec in Currencies.INR.denominations) {
+        for (spec in currency.denominations) {
             val v = BigInteger.valueOf(spec.value)
             keepCounts[spec.id]?.let { keepTotal = keepTotal.add(v.multiply(it)) }
             depositCounts[spec.id]?.let { depositTotal = depositTotal.add(v.multiply(it)) }
         }
 
-        // Note: because we bounded deposit <= depositTarget, keepTotal >= clampedKeepTarget;
-        // any leftover remainingDeposit means the till kept slightly more than target due to bill granularity.
         val shortfall = keepInTillTarget.subtract(keepTotal).coerceAtLeast(BigInteger.ZERO)
 
         return BankDepositPlan(

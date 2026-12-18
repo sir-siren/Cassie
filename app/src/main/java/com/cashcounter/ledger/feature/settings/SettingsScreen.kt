@@ -107,6 +107,7 @@ fun SettingsScreen(
     onDownloadUpdate: (ReleaseInfo) -> Unit,
     onInstallUpdate: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onCurrencyChange: (String) -> Unit = {},
     showBackupPassphraseDialog: Boolean = false,
     onDismissBackupPassphrase: () -> Unit = {},
     onConfirmBackupExportPlain: () -> Unit = {},
@@ -191,6 +192,7 @@ fun SettingsScreen(
             item(key = "settings_counter_calc", contentType = "settings_card") {
                 SettingsCounterAndCalcSection(
                     state = state,
+                    onCurrencyChange = onCurrencyChange,
                     onShowCoinsChange = onShowCoinsChange,
                     onHapticsEnabledChange = onHapticsEnabledChange,
                     onKeepScreenAwakeChange = onKeepScreenAwakeChange,

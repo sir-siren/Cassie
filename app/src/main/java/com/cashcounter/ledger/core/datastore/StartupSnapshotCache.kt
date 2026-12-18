@@ -2,6 +2,7 @@ package com.cashcounter.ledger.core.datastore
 
 import android.content.Context
 import androidx.core.content.edit
+import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.model.WordsLanguage
 
@@ -25,6 +26,31 @@ class StartupSnapshotCache(
     @Volatile
     private var inMemorySnapshot: UserSettings? = null
 
+    @Volatile
+    private var inMemoryDraftHint: Boolean? = null
+
+    fun hasSavedDraftHint(): Boolean {
+        inMemoryDraftHint?.let { return it }
+        val resolved = runCatching {
+            if (!prefs.contains(KEY_HAS_SAVED_DRAFT)) {
+                true
+            } else {
+                prefs.getBoolean(KEY_HAS_SAVED_DRAFT, true)
+            }
+        }.getOrDefault(true)
+        inMemoryDraftHint = resolved
+        return resolved
+    }
+
+    fun writeHasSavedDraftHint(hasDraft: Boolean) {
+        inMemoryDraftHint = hasDraft
+        runCatching {
+            prefs.edit {
+                putBoolean(KEY_HAS_SAVED_DRAFT, hasDraft)
+            }
+        }
+    }
+
     fun readOrNull(): UserSettings? {
         if (hasLoaded) return inMemorySnapshot
         val loaded = runCatching {
@@ -34,6 +60,7 @@ class StartupSnapshotCache(
             val rawTheme = prefs.getString(KEY_THEME_MODE, "SYSTEM") ?: "SYSTEM"
             val safeTheme = if (rawTheme in VALID_THEME_MODES) rawTheme else "SYSTEM"
             UserSettings(
+                currencyCode = Currencies.byCode(prefs.getString(KEY_CURRENCY_CODE, "INR") ?: "INR").code,
                 showCoins = prefs.getBoolean(KEY_SHOW_COINS, true),
                 wordsLanguage = runCatching {
                     WordsLanguage.valueOf(prefs.getString(KEY_WORDS_LANGUAGE, WordsLanguage.EN_IN.name) ?: WordsLanguage.EN_IN.name)
@@ -64,6 +91,7 @@ class StartupSnapshotCache(
         runCatching {
             prefs.edit {
                 putBoolean(KEY_INITIALIZED, true)
+                putString(KEY_CURRENCY_CODE, Currencies.byCode(settings.currencyCode).code)
                 putBoolean(KEY_SHOW_COINS, settings.showCoins)
                 putString(KEY_WORDS_LANGUAGE, settings.wordsLanguage.name)
                 putString(KEY_THEME_MODE, settings.themeMode)
@@ -87,6 +115,8 @@ class StartupSnapshotCache(
         val VALID_THEME_MODES = setOf("SYSTEM", "LIGHT", "DARK")
         const val PREFS_NAME = "caisse_startup_bootstrap"
         const val KEY_INITIALIZED = "init"
+        const val KEY_HAS_SAVED_DRAFT = "has_saved_draft"
+        const val KEY_CURRENCY_CODE = "currency"
         const val KEY_SHOW_COINS = "coins"
         const val KEY_WORDS_LANGUAGE = "lang"
         const val KEY_THEME_MODE = "theme"

@@ -3,6 +3,7 @@ package com.cashcounter.ledger.core.database
 import com.cashcounter.ledger.core.model.CalculationRecord
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
+import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.DrawerTemplate
 import com.cashcounter.ledger.domain.counter.math.CountCodec
 import java.math.BigInteger
@@ -42,9 +43,10 @@ object EntityMappers {
         val card = parseNonNegativeBigInt(cardAmount)
         val bank = parseNonNegativeBigInt(bankAmount)
         val shiftTotal = exactCashTotal.add(upi).add(card).add(bank)
+        val resolvedCurrencyCode = Currencies.byCode(currencyCode).code
         return CashCountRecord(
             id = id,
-            currencyCode = "INR",
+            currencyCode = resolvedCurrencyCode,
             counts = decoded,
             cashTotal = exactCashTotal,
             grandTotal = shiftTotal,
@@ -65,7 +67,7 @@ object EntityMappers {
         val effectiveGrand = cashTotal.add(upiAmount).add(cardAmount).add(bankAmount)
         return CashCountEntity(
             id = id,
-            currencyCode = "INR",
+            currencyCode = Currencies.byCode(currencyCode).code,
             countsSerialized = encodeCounts(counts),
             cashTotal = cashTotal.coerceIn(LONG_MIN, LONG_MAX).toLong(),
             grandTotal = effectiveGrand.coerceIn(LONG_MIN, LONG_MAX).toLong(),

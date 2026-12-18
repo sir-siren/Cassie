@@ -107,7 +107,7 @@ object HistoryAnalyticsEngine {
 
             for ((id, qty) in rec.counts) {
                 if (qty.signum() <= 0) continue
-                val spec = Currencies.INR.specById(id) ?: continue
+                val spec = Currencies.specByIdAny(id) ?: continue
                 val lineVal = BigInteger.valueOf(spec.value).multiply(qty)
                 denomPieces[id] = (denomPieces[id] ?: BigInteger.ZERO).add(qty)
                 denomValues[id] = (denomValues[id] ?: BigInteger.ZERO).add(lineVal)
@@ -172,7 +172,7 @@ object HistoryAnalyticsEngine {
 
             for ((id, qty) in rec.counts) {
                 if (qty.signum() <= 0) continue
-                val spec = Currencies.INR.specById(id) ?: continue
+                val spec = Currencies.specByIdAny(id) ?: continue
                 val lineVal = BigInteger.valueOf(spec.value).multiply(qty)
                 denomPieces[id] = (denomPieces[id] ?: BigInteger.ZERO).add(qty)
                 denomValues[id] = (denomValues[id] ?: BigInteger.ZERO).add(lineVal)
@@ -400,10 +400,11 @@ object HistoryAnalyticsEngine {
         denomPieces: Map<String, BigInteger>,
         denomValues: Map<String, BigInteger>,
         grandDenomValue: BigInteger,
-    ): List<DenominationShare> = Currencies.INR.denominations
-        .mapNotNull { spec ->
-            val pcs = denomPieces[spec.id] ?: return@mapNotNull null
-            val totalVal = denomValues[spec.id] ?: BigInteger.ZERO
+    ): List<DenominationShare> = denomPieces.keys
+        .mapNotNull { id ->
+            val spec = Currencies.specByIdAny(id) ?: return@mapNotNull null
+            val pcs = denomPieces[id] ?: return@mapNotNull null
+            val totalVal = denomValues[id] ?: BigInteger.ZERO
             if (pcs.signum() <= 0) return@mapNotNull null
             val sharePermille = if (grandDenomValue.signum() > 0) {
                 totalVal.multiply(BigInteger.valueOf(10_000L)).divide(grandDenomValue).toInt()

@@ -4,7 +4,7 @@
         Caisse
     </h1>
 
-**An offline-first Indian Rupee (₹) cash counter, till reconciler, and business calculator built with Kotlin, Jetpack Compose, Material 3, Room, and SQLCipher.**
+**An offline-first multi-currency (`INR ₹`, `USD $`, `GBP £`, `EUR €`) cash counter, till reconciler, and business calculator built with Kotlin, Jetpack Compose, Material 3, Room, and SQLCipher.**
 
 <p align="center">
     <a href="https://kotlinlang.org">
@@ -29,17 +29,17 @@
 
 </div>
 
-Caisse is a fast, private Android cash register and denomination counter built for Indian Rupee (₹) notes and coins. Count unlimited cash bundles without arbitrary caps, check your drawer against an expected POS target to catch excess or shortage immediately, run exact GST calculations, and keep your entire cash slip history stored privately on your device — with zero ads, zero accounts, and one-tap in-app updates via GitHub Releases.
+Caisse is a fast, private Android cash register and denomination counter supporting **Indian Rupee (₹)**, **US Dollar ($)**, **British Pound (£)**, and **Euro (€)** notes and coins. Count unlimited cash bundles without arbitrary caps, check your drawer against a minimizable expected POS target to catch excess or shortage immediately, run exact GST calculations, and keep your entire cash slip history stored privately on your device — with zero ads, zero accounts, and one-tap in-app updates via GitHub Releases.
 
 ## ✨ Features
 
-- **Unlimited cash counting with first-screen focus.** Live Register hero card with inline pieces pill, dedicated Banknotes (`₹500`–`₹10`) and Coins (`₹20`–`₹1`) cards, arbitrary-precision `BigInteger` math, independent bundle step presets (`±1`, `+10`, `+50`, `+100`), press-and-hold repeat steppers, 20-step Undo/Redo, Keep Screen Awake, and themed Confirm-Before-Clear safety dialog.
-- **Instant till reconciliation & smart shift tagging.** Enter an expected POS or shift target directly on the Live Register card for an immediate **Exact Match**, **Excess**, or **Shortage** banner — or push a calculated total from Calculator via **Set Target**. Frequent Party quick chips and optional Auto-Detect Shift pre-fill recurring counter entries.
+- **Unlimited multi-currency cash counting with smooth rolling odometer.** Live Register hero card with inline pieces pill and digit-by-digit rolling odometer animation, dedicated Banknotes and Coins cards across `INR (₹)`, `USD ($)`, `GBP (£)`, and `EUR (€)`, arbitrary-precision `BigInteger` math, independent bundle step presets (`±1`, `+10`, `+50`, `+100`), press-and-hold repeat steppers, 20-step Undo/Redo, Keep Screen Awake, and themed Confirm-Before-Clear safety dialog.
+- **Instant minimizable till reconciliation & smart shift tagging.** Enter an expected POS or shift target directly on the Live Register card for an immediate **Exact Match**, **Excess**, or **Shortage** banner — minimize the input panel down to a compact `Target` status pill and expand anytime — or push a calculated total from Calculator via **Set Target**. Frequent Party quick chips and optional Auto-Detect Shift pre-fill recurring counter entries.
 - **Calibrated hardware-native haptics.** Responsive wave-shaped vibration tuned across Android API 24–36+ (API 36 envelopes, API 30 LRA primitives, amplitude waveforms, and calibrated ERM fallbacks) using a single streamlined Medium profile with instant silence when toggled off.
-- **Amount in words in 5 formats.** Converts live totals into Indian English (Lakhs & Crores with Indian comma grouping), **International English · US** (American short-scale Thousand, Million, Billion, Trillion & beyond with 3-digit comma grouping across UI, PDFs, and slip images), Hindi (`हिन्दी`), Malayalam (`മലയാളം`), and Tamil (`தமிழ்`).
-- **Decimal-exact business calculator.** Powered by `BigDecimal` with smart percentage arithmetic (`1000+18% = 1180`), configurable default GST (`5% / 12% / 18% / 28%`), streamlined `Clear`, `+X% GST`, and `Round` quick chips with 50% standby dimming until numbers are typed, persistent calculation tape with Confirm-Before-Clear support, and multi-page A4 PDF export.
+- **Amount in words in 5 formats & currencies.** Converts live totals into Indian English (`Rupees`, Lakhs & Crores with Indian comma grouping), **International English** (`Dollars`, `Pounds`, `Euros`, or short-scale Rupees with Thousand, Million, Billion, Trillion grouping across UI, PDFs, and slip images), Hindi (`हिन्दी`), Malayalam (`മലയാളം`), and Tamil (`தமிழ்`).
+- **Decimal-exact business calculator.** Powered by `BigDecimal` with smart percentage arithmetic (`1000+18% = 1180`), configurable default GST (`5% / 12% / 18% / 28%`), evenly balanced `+X% GST` and `Round` quick chips with 50% standby dimming until numbers are typed (paired with keypad `AC`), persistent calculation tape with Confirm-Before-Clear support, and multi-page A4 PDF export.
 - **Focused Ledger + all-range Analytics & passphrase-protected `.caisse` v3 backups.** The **Ledger** view keeps today's summary and saved slips front and center with collapsible search, filter pills, and side-by-side **Slip Compare**, while the **Analytics** tab houses **Today**, **7 Days**, **30 Days**, **Month**, and **All Time** windows with real cash-flow bar charts across every timeframe (4-hour blocks, daily, 5-day spans, weekly, monthly, and multi-year), channel mix, Top 5 Denominations share, and Period Audit PDFs. Export **Cash PDF**, **CSV**, and **Calc PDF** via staged zero-permission SAF writes, and create or restore optional passphrase-protected AES-256-GCM (PBKDF2-HMAC-SHA512) `.caisse` schema `v3` backups (`v2` compatible, preview confirmation, and transactional Room rollback).
-- **Unified Light & OLED Dark Material 3 Expressive UI — blurred modals, adaptive & failsafe by design.** Consistent `8dp` mobile / `10dp` header & dual-pane margins across Counter, Calculator, History, and Settings; sleek medium bottom navbar; full-green active Settings toggle tiles; true Compact vs Comfortable Row Density; universal background blur on every popup and drawer; buttery spring animations; adaptive `NavigationRail` on tablets/foldables/desktop; Battery Saver motion governor; non-crashing floating **Failsafe Info Chip Card**; StrongBox-preferred Android Keystore; optional Biometric / PIN App Lock; `FLAG_SECURE` Privacy Screen; locally bundled `Google Sans Flex` typography; 3/4-screen draggable **What's New** sheet; and one-tap **Check for Updates** via GitHub Releases with mandatory SHA-256 verification.
+- **Native-speed GPU UI — Material 3 Expressive, adaptive & failsafe by design.** Tri-state draft-hint cold-start bypass, staggered post-Frame-1 warm-up, GPU `Canvas` switches and draw-phase `graphicsLayer` motion tuned cleanly even on API 24–28 devices (with automatic `RenderEffect` blur bypass on API < 31 and Battery Saver), consistent `8dp` mobile / `10dp` header & dual-pane margins, Compact vs Comfortable Row Density, adaptive `NavigationRail` on tablets/foldables/desktop, non-crashing floating **Failsafe Info Chip Card**, sanitized diagnostic logging, StrongBox-preferred Android Keystore, optional Biometric / PIN App Lock, `FLAG_SECURE` Privacy Screen, locally bundled `Google Sans Flex` typography, 3/4-screen draggable **What's New** sheet, and one-tap **Check for Updates** via GitHub Releases with mandatory SHA-256 verification.
 
 ## 🚀 Usage
 
@@ -76,17 +76,17 @@ mise run package
 
 ### 5. Automated GitHub Releases
 
-Push a semantic version tag (for example `v3.1.0`) after adding `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's GitHub Actions secrets. See **[docs/action_release.md](docs/action_release.md)** for the full step-by-step GitHub Actions release & in-app update setup guide, and **[DEVELOPMENT.md](DEVELOPMENT.md)** for local Android CLI development.
+Push a semantic version tag (for example `v3.1.1`) after adding `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's GitHub Actions secrets. See **[docs/action_release.md](docs/action_release.md)** for the full step-by-step GitHub Actions release & in-app update setup guide, and **[DEVELOPMENT.md](DEVELOPMENT.md)** for local Android CLI development.
 
 ## 📱 Navigation & Quick Controls
 
-| Tab / Area        | Interaction                                                | Description                                                               |
-| :---------------- | :--------------------------------------------------------- | :------------------------------------------------------------------------ |
-| **Counter**       | Tap `+` / `−`, hold to accelerate, or pick `+10/+50/+100`  | Counts INR notes & coins with live total, Undo/Redo, and amount in words  |
-| **Expected Cash** | Tap **Expected Cash** on the Live Register card            | Compares counted cash against a target for Excess/Shortage                |
-| **Calculator**    | Tap `Clear`, `+X% GST`, `Round`, or **Set Target**         | Exact decimal math, persistent tape, and push target to Counter        |
-| **History**       | Browse **Ledger** slips or switch to **Analytics** windows | Compare slips, inspect all-range real charts & Period Audit PDFs       |
-| **Settings**      | Configure theme, density, GST, backups & **What's New**    | Light/OLED Dark themes, Cash/Calc PDF & CSV exports, and GitHub updates   |
+| Tab / Area        | Interaction                                                | Description                                                                   |
+| :---------------- | :--------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| **Counter**       | Tap `+` / `−`, hold to accelerate, or pick `+10/+50/+100`  | Counts INR/USD/GBP/EUR notes & coins with rolling odometer & amount in words  |
+| **Expected Cash** | Tap **Expected Cash** or minimize `−` to keep `Target` pill | Compares counted cash against a target and collapses cleanly when set         |
+| **Calculator**    | Tap `+X% GST`, `Round`, **Set Target**, or keypad `AC`     | Exact decimal math, persistent tape, and push target to Counter               |
+| **History**       | Browse **Ledger** slips or switch to **Analytics** windows | Compare slips, inspect all-range real charts & Period Audit PDFs              |
+| **Settings**      | Configure currency, theme, density, GST, backups & updates | Multi-currency switcher, Cash/Calc PDF & CSV exports, and GitHub updates      |
 
 ## 📊 Technical Specs & Constants
 

@@ -9,6 +9,7 @@ import com.cashcounter.ledger.core.designsystem.DefaultExpressiveMotion
 import com.cashcounter.ledger.core.model.CalculationRecord
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
+import com.cashcounter.ledger.core.model.DraftSnapshot
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.safety.CaisseCrashShield
 import com.cashcounter.ledger.core.safety.FailsafeEventBus
@@ -27,6 +28,7 @@ import com.cashcounter.ledger.domain.settings.backup.BackupCodec
 import com.cashcounter.ledger.domain.settings.backup.BackupEncodeResult
 import com.cashcounter.ledger.domain.settings.backup.BackupImportResult
 import com.cashcounter.ledger.domain.settings.backup.PortableSettings
+import com.cashcounter.ledger.domain.settings.repository.PreferencesRepository
 import com.cashcounter.ledger.feature.counter.CashCounterViewModel
 import com.cashcounter.ledger.feature.settings.SettingsViewModel
 import java.io.File
@@ -483,6 +485,78 @@ class HardeningAndFeaturesTest {
         assertEquals("Recovered Safely", FailsafeEventBus.notice.value?.title)
         assertTrue(FailsafeEventBus.notice.value?.detail?.contains("Could not clear saved data") == true)
         FailsafeEventBus.dismiss()
+    }
+
+    @Test
+    fun safePlatformLogFormatterStripsUrisPathsAndSensitiveMessages() {
+        val leak = IOException(
+            "Permission denial: content://com.android.externalstorage.documents/document/primary%3ADownload%2FRamesh_Ledger.json path=/data/user/0/secret.key",
+        )
+        val formatted = SafePlatformActions.formatSanitizedLogMessage("Bounded SAF read failed", leak)
+        assertEquals("Bounded SAF read failed [IOException]", formatted)
+        assertFalse(formatted.contains("content://"))
+        assertFalse(formatted.contains("Ramesh_Ledger"))
+        assertFalse(formatted.contains("secret.key"))
+
+        val anon = object : RuntimeException("TOP_SECRET_PASSPHRASE") {}
+        val anonFormatted = SafePlatformActions.formatSanitizedLogMessage("Operation failed", anon)
+        assertEquals("Operation failed [Throwable]", anonFormatted)
+        assertFalse(anonFormatted.contains("TOP_SECRET_PASSPHRASE"))
+    }
+
+    @Test
+    fun startupSnapshotCacheHasSavedDraftHintIsTriStateAndCounterSkipsEmptyLoad() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefsName = "test_draft_hint_tristate"
+        context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit().clear().commit()
+
+        val cache = StartupSnapshotCache(context, prefsName = prefsName)
+        // Missing key defaults to true (upgrade safety: never drop pre-existing user drafts)
+        assertTrue(cache.hasSavedDraftHint())
+
+        cache.writeHasSavedDraftHint(false)
+        assertFalse(cache.hasSavedDraftHint())
+
+        cache.writeHasSavedDraftHint(true)
+        assertTrue(cache.hasSavedDraftHint())
+
+        context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit().clear().commit()
+
+        // When hint is false, CashCounterViewModel skips initial DataStore loadDraft() wakeup
+        var loadDraftCallsWithFalseHint = 0
+        val skippedRepo = object : PreferencesRepository {
+            override val settings: Flow<UserSettings> = MutableStateFlow(UserSettings())
+            override fun hasCachedDraftHint(): Boolean = false
+            override suspend fun loadDraft(): DraftSnapshot {
+                loadDraftCallsWithFalseHint++
+                return DraftSnapshot()
+            }
+            override suspend fun saveDraft(counts: Map<String, BigInteger>) = Unit
+            override suspend fun clearDraft() = Unit
+            override suspend fun updateSettings(transform: (UserSettings) -> UserSettings) = Unit
+        }
+        CashCounterViewModel(NoOpCashCountRepository(), skippedRepo)
+        assertEquals(0, loadDraftCallsWithFalseHint)
+
+        // When hint is true, CashCounterViewModel restores draft as expected
+        var loadDraftCallsWithTrueHint = 0
+        val loadRepo = object : PreferencesRepository {
+            override val settings: Flow<UserSettings> = MutableStateFlow(UserSettings())
+            override fun hasCachedDraftHint(): Boolean = true
+            override suspend fun loadDraft(): DraftSnapshot {
+                loadDraftCallsWithTrueHint++
+                return DraftSnapshot(counts = mapOf("N500" to BigInteger.valueOf(2L)))
+            }
+            override suspend fun saveDraft(counts: Map<String, BigInteger>) = Unit
+            override suspend fun clearDraft() = Unit
+            override suspend fun updateSettings(transform: (UserSettings) -> UserSettings) = Unit
+        }
+        val restoredVm = CashCounterViewModel(NoOpCashCountRepository(), loadRepo)
+        val restoredCollector = launch(Dispatchers.Unconfined) { restoredVm.uiState.collect {} }
+        val state = restoredVm.uiState.first { it.grandTotal == BigInteger.valueOf(1_000L) }
+        assertEquals(1, loadDraftCallsWithTrueHint)
+        assertEquals(BigInteger.valueOf(1_000L), state.grandTotal)
+        restoredCollector.cancel()
     }
 
     private class NoOpCashCountRepository : CashCountRepository {

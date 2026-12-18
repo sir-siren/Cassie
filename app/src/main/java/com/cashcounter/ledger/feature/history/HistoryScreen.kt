@@ -103,6 +103,7 @@ private val DetailCardShape = RoundedCornerShape(10.dp)
 private val FlowIconShape = RoundedCornerShape(6.dp)
 private val FilterChipShape = RoundedCornerShape(12.dp)
 private val ModeSwitcherShape = RoundedCornerShape(12.dp)
+private val PillShape9 = RoundedCornerShape(9.dp)
 private val SearchBoxShape = RoundedCornerShape(12.dp)
 private val ChipShape4 = RoundedCornerShape(4.dp)
 
@@ -171,6 +172,7 @@ fun HistoryScreen(
                             window = state.filterState.summaryWindow,
                             snapshot = state.analytics,
                             wordsLanguage = state.wordsLanguage,
+                            currency = state.currency,
                             dailyFlowPoints = state.dailyFlowPoints,
                         )
                     }
@@ -329,7 +331,6 @@ private fun HistoryTopHeader(
             animationSpec = motion.slidingPillSpec(),
             label = "history_mode_pill_progress",
         )
-        val pillShape = RoundedCornerShape(9.dp)
 
         Surface(
             shape = ModeSwitcherShape,
@@ -346,7 +347,7 @@ private fun HistoryTopHeader(
                 val fallbackBounds = tabBounds[viewMode]
                 if (fallbackBounds != null || (ledgerBounds != null && analyticsBounds != null)) {
                     Surface(
-                        shape = pillShape,
+                        shape = PillShape9,
                         color = palette.calc.limeFill,
                         border = BorderStroke(1.dp, palette.calc.limeBorder),
                         modifier = Modifier
@@ -387,7 +388,7 @@ private fun HistoryTopHeader(
                             animationSpec = motion.fastEffectsSpec(),
                             label = "history_mode_fg_${mode.name}",
                         )
-                        val pressScale by animateFloatAsState(
+                        val pressScaleState = animateFloatAsState(
                             targetValue = if (isPressed) 0.95f else 1f,
                             animationSpec = motion.fastSpatialSpec(),
                             label = "history_mode_scale_${mode.name}",
@@ -398,7 +399,7 @@ private fun HistoryTopHeader(
                                 .onPlaced { coords ->
                                     tabBounds[mode] = coords.positionInParent().x to coords.size.width.toFloat()
                                 }
-                                .clip(pillShape)
+                                .clip(PillShape9)
                                 .clickable(
                                     interactionSource = interactionSource,
                                     indication = null,
@@ -409,8 +410,9 @@ private fun HistoryTopHeader(
                                     },
                                 )
                                 .graphicsLayer {
-                                    scaleX = pressScale
-                                    scaleY = pressScale
+                                    val s = pressScaleState.value
+                                    scaleX = s
+                                    scaleY = s
                                 }
                                 .padding(horizontal = 13.dp, vertical = 7.dp)
                                 .testTag("history_mode_${mode.name.lowercase()}"),
@@ -537,12 +539,12 @@ private fun HistoryFilterControls(
     val activeFilter = filterState.flowFilter
     val filterToggleInteraction = remember { MutableInteractionSource() }
     val isFilterTogglePressed by filterToggleInteraction.collectIsPressedAsState()
-    val filterToggleScale by animateFloatAsState(
+    val filterToggleScaleState = animateFloatAsState(
         targetValue = if (isFilterTogglePressed) 0.95f else 1f,
         animationSpec = motion.fastSpatialSpec(),
         label = "hist_filter_toggle_scale",
     )
-    val chevronRotation by animateFloatAsState(
+    val chevronRotationState = animateFloatAsState(
         targetValue = if (filtersExpanded) 180f else 0f,
         animationSpec = motion.fastSpatialSpec(),
         label = "hist_filter_chevron",
@@ -672,8 +674,9 @@ private fun HistoryFilterControls(
                 modifier = Modifier
                     .height(42.dp)
                     .graphicsLayer {
-                        scaleX = filterToggleScale
-                        scaleY = filterToggleScale
+                        val s = filterToggleScaleState.value
+                        scaleX = s
+                        scaleY = s
                     }
                     .testTag("history_filter_toggle"),
             ) {
@@ -695,7 +698,7 @@ private fun HistoryFilterControls(
                         contentDescription = if (filtersExpanded) "Hide filters" else "Show filters",
                         modifier = Modifier
                             .size(18.dp)
-                            .graphicsLayer { rotationZ = chevronRotation },
+                            .graphicsLayer { rotationZ = chevronRotationState.value },
                     )
                 }
             }
@@ -742,7 +745,7 @@ private fun HistoryFilterControls(
                     )
                     val chipInteraction = remember { MutableInteractionSource() }
                     val isChipPressed by chipInteraction.collectIsPressedAsState()
-                    val chipScale by animateFloatAsState(
+                    val chipScaleState = animateFloatAsState(
                         targetValue = if (isChipPressed) 0.95f else 1f,
                         animationSpec = motion.fastSpatialSpec(),
                         label = "hist_flow_scale_${option?.name ?: "ALL"}",
@@ -761,8 +764,9 @@ private fun HistoryFilterControls(
                             .weight(1f)
                             .defaultMinSize(minHeight = 38.dp)
                             .graphicsLayer {
-                                scaleX = chipScale
-                                scaleY = chipScale
+                                val s = chipScaleState.value
+                                scaleX = s
+                                scaleY = s
                             }
                             .testTag("history_filter_${option?.name?.lowercase() ?: "all"}"),
                     ) {
@@ -833,6 +837,7 @@ private fun HistoryFeedList(
                     window = state.filterState.summaryWindow,
                     snapshot = state.analytics,
                     wordsLanguage = state.wordsLanguage,
+                    currency = state.currency,
                     dailyFlowPoints = state.dailyFlowPoints,
                     modifier = Modifier.padding(horizontal = itemHorizontalPadding),
                 )

@@ -16,8 +16,6 @@ import java.util.Locale
  */
 object HistoryCsvExporter {
 
-    private val denominations = Currencies.INR.denominations
-
     private val fileStampFormat = object : ThreadLocal<SimpleDateFormat>() {
         override fun initialValue(): SimpleDateFormat =
             SimpleDateFormat("yyyyMMdd_HHmm", Locale.US)
@@ -30,12 +28,43 @@ object HistoryCsvExporter {
         "caisse_cash_slip_${(fileStampFormat.get() ?: SimpleDateFormat("yyyyMMdd_HHmm", Locale.US)).format(Date(nowMillis))}.csv"
 
     fun exportToCsv(records: List<CashCountRecord>): String {
+        val currencyCodes = records.map { Currencies.byCode(it.currencyCode).code }.distinct()
+        val isMixedCurrency = currencyCodes.size > 1
+        val singleCurrency = if (!isMixedCurrency) {
+            Currencies.byCode(currencyCodes.firstOrNull() ?: Currencies.INR.code)
+        } else {
+            null
+        }
+        val activeDenominations = if (singleCurrency != null) {
+            singleCurrency.denominations
+        } else {
+            val specMap = LinkedHashMap<String, com.cashcounter.ledger.core.model.DenominationSpec>()
+            for (code in currencyCodes) {
+                for (spec in Currencies.byCode(code).denominations) {
+                    specMap.putIfAbsent(spec.id, spec)
+                }
+            }
+            specMap.values.sortedWith(
+                compareBy<com.cashcounter.ledger.core.model.DenominationSpec> { it.isCoin }
+                    .thenByDescending { it.value },
+            )
+        }
+
         val sb = StringBuilder(400 + records.size * 180)
         sb.append('\uFEFF')
-        sb.append("ID,Date,Time,Type,Drawer,Shift,Party,Remark,Total_Pieces,Cash_Total_INR,UPI_INR,Card_INR,Bank_INR,Grand_Total_INR")
-        for (spec in denominations) {
-            val suffix = if (spec.isCoin) "Coin" else "Note"
-            sb.append(",INR_").append(spec.value).append('_').append(suffix)
+        if (singleCurrency != null) {
+            val code = singleCurrency.code
+            sb.append("ID,Date,Time,Type,Drawer,Shift,Party,Remark,Total_Pieces,Cash_Total_${code},UPI_${code},Card_${code},Bank_${code},Grand_Total_${code}")
+            for (spec in activeDenominations) {
+                val suffix = if (spec.isCoin) "Coin" else "Note"
+                sb.append(',').append(code).append('_').append(spec.value).append('_').append(suffix)
+            }
+        } else {
+            sb.append("ID,Date,Time,Type,Currency,Drawer,Shift,Party,Remark,Total_Pieces,Cash_Total,UPI,Card,Bank,Grand_Total")
+            for (spec in activeDenominations) {
+                val suffix = if (spec.isCoin) "Coin" else "Note"
+                sb.append(',').append(spec.value).append('_').append(suffix)
+            }
         }
         sb.append("\r\n")
 
@@ -44,6 +73,9 @@ object HistoryCsvExporter {
             sb.append(escapeCsvField(DateFormatter.formatDate(record.timestamp))).append(',')
             sb.append(escapeCsvField(DateFormatter.formatTime(record.timestamp))).append(',')
             sb.append(escapeCsvField(record.flowType.label)).append(',')
+            if (isMixedCurrency) {
+                sb.append(escapeCsvField(Currencies.byCode(record.currencyCode).code)).append(',')
+            }
             sb.append(escapeCsvField(sanitizeSpreadsheetCell(record.drawerName))).append(',')
             sb.append(escapeCsvField(sanitizeSpreadsheetCell(record.shiftTag))).append(',')
             sb.append(escapeCsvField(sanitizeSpreadsheetCell(record.partyName))).append(',')
@@ -54,7 +86,7 @@ object HistoryCsvExporter {
             sb.append(record.cardAmount.toString()).append(',')
             sb.append(record.bankAmount.toString()).append(',')
             sb.append(record.shiftGrandTotal.toString())
-            for (spec in denominations) {
+            for (spec in activeDenominations) {
                 val qty = record.counts[spec.id] ?: BigInteger.ZERO
                 sb.append(',').append(qty.toString())
             }

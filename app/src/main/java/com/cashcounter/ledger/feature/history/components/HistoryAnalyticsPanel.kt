@@ -43,6 +43,7 @@ import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.Currencies
+import com.cashcounter.ledger.core.model.CurrencyConfig
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.ui.AutoSizeAmountText
 import com.cashcounter.ledger.core.ui.EmptyStateBox
@@ -69,11 +70,11 @@ fun HistoryAnalyticsPanel(
     snapshot: HistoryAnalyticsSnapshot,
     wordsLanguage: WordsLanguage,
     modifier: Modifier = Modifier,
+    currency: CurrencyConfig = Currencies.INR,
     @Suppress("UNUSED_PARAMETER") dailyFlowPoints: List<DailyFlowPoint> = emptyList(),
 ) {
     val cs = MaterialTheme.colorScheme
-    val useIndianGrouping = wordsLanguage.usesIndianGrouping
-    val currency = Currencies.INR
+    val useIndianGrouping = currency.useIndianGrouping && wordsLanguage.usesIndianGrouping
 
     Column(
         modifier = modifier
@@ -86,6 +87,7 @@ fun HistoryAnalyticsPanel(
             TrendBarChartCard(
                 window = window,
                 buckets = snapshot.trendBuckets,
+                currency = currency,
                 useIndianGrouping = useIndianGrouping,
             )
         }
@@ -106,6 +108,7 @@ fun HistoryAnalyticsPanel(
         // 2. Payment Channel Mix (Cash / UPI / Card / Bank)
         ChannelMixCard(
             snapshot = snapshot,
+            currency = currency,
             useIndianGrouping = useIndianGrouping,
         )
 
@@ -113,8 +116,8 @@ fun HistoryAnalyticsPanel(
         if (snapshot.topDenominations.isNotEmpty()) {
             TopDenominationsCard(
                 shares = snapshot.topDenominations,
+                currency = currency,
                 useIndianGrouping = useIndianGrouping,
-                currencySymbol = currency.symbol,
             )
         }
 
@@ -132,11 +135,11 @@ fun HistoryAnalyticsPanel(
 private fun TrendBarChartCard(
     window: SummaryWindow,
     buckets: List<AnalyticsTrendBucket>,
+    currency: CurrencyConfig,
     useIndianGrouping: Boolean,
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
-    val currency = Currencies.INR
     val defaultIndex = remember(buckets) {
         val lastNonEmpty = buckets.indexOfLast { it.slipCount > 0 }
         if (lastNonEmpty >= 0) lastNonEmpty else buckets.lastIndex.coerceAtLeast(0)
@@ -368,11 +371,11 @@ private fun TrendBarChartCard(
 @Composable
 private fun ChannelMixCard(
     snapshot: HistoryAnalyticsSnapshot,
+    currency: CurrencyConfig,
     useIndianGrouping: Boolean,
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
-    val currency = Currencies.INR
 
     val cashColor = if (palette.isDark) Color(0xFF0E0E11) else Color(0xFF141414)
     val upiColor = Color(0xFF2E7CE6)
@@ -512,12 +515,12 @@ private fun ChannelMixCard(
 @Composable
 private fun TopDenominationsCard(
     shares: List<DenominationShare>,
+    currency: CurrencyConfig,
     useIndianGrouping: Boolean,
-    currencySymbol: String,
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
-    val currency = Currencies.INR
+    val currencySymbol = currency.symbol
 
     Surface(
         shape = CardShape,

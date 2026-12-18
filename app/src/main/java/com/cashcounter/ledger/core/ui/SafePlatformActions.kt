@@ -43,6 +43,19 @@ object SafePlatformActions {
     private const val EXPORT_CACHE_TTL_MS = 30L * 60L * 1000L
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    internal fun formatSanitizedLogMessage(message: String, err: Throwable): String {
+        val kind = err::class.java.simpleName.ifBlank { "Throwable" }
+        return "$message [$kind]"
+    }
+
+    fun logSafeWarning(tag: String, message: String, err: Throwable) {
+        Log.w(tag, formatSanitizedLogMessage(message, err))
+    }
+
+    fun logSafeError(tag: String, message: String, err: Throwable) {
+        Log.e(tag, formatSanitizedLogMessage(message, err))
+    }
+
     fun safeToast(
         context: Context,
         message: String,
@@ -82,7 +95,7 @@ object SafePlatformActions {
             context.startActivity(intent)
             true
         }.onFailure { err ->
-            Log.w(TAG, "No browser available to open HTTPS link", err)
+            logSafeWarning(TAG, "No browser available to open HTTPS link", err)
             safeToast(context, "No browser found on this device to open this link")
         }.getOrDefault(false)
     }
@@ -102,7 +115,7 @@ object SafePlatformActions {
             launcher.launch(suggestedFileName)
             true
         }.onFailure { err ->
-            Log.w(TAG, "CreateDocument picker unavailable; falling back to Share Sheet", err)
+            logSafeWarning(TAG, "CreateDocument picker unavailable; falling back to Share Sheet", err)
         }.getOrDefault(false)
     }
 
@@ -121,7 +134,7 @@ object SafePlatformActions {
             openDocumentLauncher.launch(mimeTypes)
             true
         }.onFailure { err ->
-            Log.w(TAG, "OpenDocument picker unavailable; attempting GetContent fallback", err)
+            logSafeWarning(TAG, "OpenDocument picker unavailable; attempting GetContent fallback", err)
         }.getOrDefault(false)
         if (opened) return true
 
@@ -130,7 +143,7 @@ object SafePlatformActions {
                 getContentFallbackLauncher.launch("*/*")
                 true
             }.onFailure { err ->
-                Log.w(TAG, "GetContent fallback picker unavailable", err)
+                logSafeWarning(TAG, "GetContent fallback picker unavailable", err)
             }.getOrDefault(false)
             if (fallbackOpened) return true
         }
@@ -190,7 +203,7 @@ object SafePlatformActions {
             }
             true
         }.onFailure { err ->
-            Log.e(TAG, "Failed to share fallback export file", err)
+            logSafeError(TAG, "Failed to share fallback export file", err)
         }.getOrDefault(false)
     }
 
@@ -234,7 +247,7 @@ object SafePlatformActions {
                 runCatching { tempFile.delete() }
             }
         }.onFailure { err ->
-            Log.e(TAG, "Staged SAF write failed", err)
+            logSafeError(TAG, "Staged SAF write failed", err)
         }
     }
 
@@ -255,7 +268,7 @@ object SafePlatformActions {
                 result
             }
         }.onFailure { err ->
-            Log.e(TAG, "SAF write failed", err)
+            logSafeError(TAG, "SAF write failed", err)
         }
     }
 
@@ -285,7 +298,7 @@ object SafePlatformActions {
                 out.toByteArray()
             }
         }.onFailure { err ->
-            Log.e(TAG, "Bounded SAF read failed", err)
+            logSafeError(TAG, "Bounded SAF read failed", err)
         }.getOrNull()
     }
 

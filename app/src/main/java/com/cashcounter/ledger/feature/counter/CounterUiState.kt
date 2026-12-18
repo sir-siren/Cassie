@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
+import com.cashcounter.ledger.core.model.CurrencyConfig
 import com.cashcounter.ledger.core.model.DenominationSpec
 import com.cashcounter.ledger.core.model.DrawerTemplate
 import com.cashcounter.ledger.core.model.ShiftTag
@@ -37,6 +38,7 @@ data class CashCounterDraft(
     val bankAmountText: String = "",
     val expectedAmountText: String = "",
     val expectedAmount: BigInteger? = null,
+    val expectedRevealToken: Int = 0,
     val noteStepSize: Int = 1,
     val coinStepSize: Int = 1,
     val editingRecordId: Long = 0L,
@@ -45,6 +47,7 @@ data class CashCounterDraft(
 @Immutable
 data class CashCounterUiState(
     val settings: UserSettings = UserSettings(),
+    val currency: CurrencyConfig = Currencies.INR,
     val noteRows: List<DenominationRowState> = defaultNoteRows(),
     val coinRows: List<DenominationRowState> = defaultCoinRows(),
     val flowType: CashFlowType = CashFlowType.CASH_IN,
@@ -64,6 +67,7 @@ data class CashCounterUiState(
     val formattedShiftGrandTotal: String = "₹0",
     val expectedAmountText: String = "",
     val expectedAmount: BigInteger? = null,
+    val expectedRevealToken: Int = 0,
     val formattedExpectedAmount: String = "",
     val variance: BigInteger? = null,
     val varianceStatus: TillVarianceStatus = TillVarianceStatus.NONE,
@@ -96,21 +100,23 @@ data class CashCounterUiState(
         val BUNDLE_STEP_OPTIONS: List<Int> = listOf(1, 10, 50, 100)
 
         private val DEFAULT_NOTE_ROWS: List<DenominationRowState> =
-            Currencies.INR.notes.map { zeroRow(it) }
+            Currencies.INR.notes.map { zeroRow(it, Currencies.INR) }
 
         private val DEFAULT_COIN_ROWS: List<DenominationRowState> =
-            Currencies.INR.coins.map { zeroRow(it) }
+            Currencies.INR.coins.map { zeroRow(it, Currencies.INR) }
 
-        fun defaultNoteRows(): List<DenominationRowState> = DEFAULT_NOTE_ROWS
+        fun defaultNoteRows(currency: CurrencyConfig = Currencies.INR): List<DenominationRowState> =
+            if (currency.code == Currencies.INR.code) DEFAULT_NOTE_ROWS else currency.notes.map { zeroRow(it, currency) }
 
-        fun defaultCoinRows(): List<DenominationRowState> = DEFAULT_COIN_ROWS
+        fun defaultCoinRows(currency: CurrencyConfig = Currencies.INR): List<DenominationRowState> =
+            if (currency.code == Currencies.INR.code) DEFAULT_COIN_ROWS else currency.coins.map { zeroRow(it, currency) }
 
-        private fun zeroRow(spec: DenominationSpec): DenominationRowState = DenominationRowState(
+        private fun zeroRow(spec: DenominationSpec, currency: CurrencyConfig): DenominationRowState = DenominationRowState(
             spec = spec,
             count = BigInteger.ZERO,
             countText = "",
             subtotal = BigInteger.ZERO,
-            formattedSubtotal = "₹0",
+            formattedSubtotal = "${currency.symbol}0",
             bankBundleBadge = null,
         )
     }

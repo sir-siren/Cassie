@@ -64,6 +64,7 @@ import com.cashcounter.ledger.core.ui.LocalExternalPickerGuard
 import com.cashcounter.ledger.core.ui.SafePlatformActions
 import com.cashcounter.ledger.di.AppContainer
 import com.cashcounter.ledger.navigation.AppDestination
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.yield
 
 class MainActivity : FragmentActivity() {
@@ -267,6 +268,7 @@ class MainActivity : FragmentActivity() {
                 if (loadedSettings != null && !isPowerSaveMode) {
                     withFrameNanos { }
                     yield()
+                    delay(180L)
                     appContainer.warmUpInBackground()
                 }
             }

@@ -12,8 +12,8 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import com.cashcounter.ledger.CaisseApplication
 import com.cashcounter.ledger.core.common.CurrencyFormatter
 import com.cashcounter.ledger.core.model.CashCountRecord
+import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.UserSettings
-import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.di.AppContainer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -59,16 +59,18 @@ object CaisseWidgetUpdater {
         }
         if (latestRecord == null) {
             return CaisseWidgetSnapshot(
-                totalDisplay = "₹0",
+                totalDisplay = "${settings.currency.symbol}0",
                 piecesLabel = "0 PCS",
                 subtitle = "Ready for your next cash count",
                 slipCountLabel = "No slips yet",
                 isProtected = false,
             )
         }
-        val indianGrouping = settings.wordsLanguage != WordsLanguage.EN_INTL
+        val recordCurrency = Currencies.byCode(latestRecord.currencyCode)
+        val indianGrouping = recordCurrency.useIndianGrouping && settings.wordsLanguage.usesIndianGrouping
         val formattedTotal = CurrencyFormatter.formatWhole(
             amount = latestRecord.grandTotal,
+            currency = recordCurrency,
             useIndianGrouping = indianGrouping,
         )
         val pieces = "${CurrencyFormatter.formatDigits(latestRecord.totalPieces, indianGrouping)} PCS"

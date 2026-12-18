@@ -1,9 +1,9 @@
 package com.cashcounter.ledger.feature.settings
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
@@ -62,6 +63,7 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveConnectedButtonGroup
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.styledNumericText
+import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LedgerCard
@@ -532,6 +534,7 @@ internal fun SettingsAppearanceSection(
 @Composable
 internal fun SettingsCounterAndCalcSection(
     state: SettingsUiState,
+    onCurrencyChange: (String) -> Unit,
     onShowCoinsChange: (Boolean) -> Unit,
     onHapticsEnabledChange: (Boolean) -> Unit,
     onKeepScreenAwakeChange: (Boolean) -> Unit,
@@ -543,6 +546,7 @@ internal fun SettingsCounterAndCalcSection(
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
+    val isInr = state.currency.code == Currencies.INR.code
 
     LedgerCard(
         modifier = modifier,
@@ -554,7 +558,7 @@ internal fun SettingsCounterAndCalcSection(
         SectionHeader(
             icon = CaisseIcons.PaymentsFilled,
             title = "Counter & Calculator",
-            subtitle = "Workflow safety, GST rate & language",
+            subtitle = "Currency, workflow safety, GST & words",
             badgeContainerColor = cs.surface,
             badgeContentColor = cs.onSurface,
         )
@@ -567,7 +571,7 @@ internal fun SettingsCounterAndCalcSection(
             SettingsBentoToggleTile(
                 icon = CaisseIcons.RupeeCoin,
                 title = "Show Coins",
-                subtitle = "₹20 down to ₹1",
+                subtitle = state.currency.coinsSubtitle.ifBlank { "Coins" },
                 checked = state.settings.showCoins,
                 onCheckedChange = onShowCoinsChange,
                 testTag = "settings_show_coins_switch",
@@ -640,58 +644,119 @@ internal fun SettingsCounterAndCalcSection(
         )
 
         Spacer(modifier = Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "CURRENCY",
+                style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 11.5.sp),
+                color = cs.onSurface,
+            )
+            Text(
+                text = "${state.currency.displayName} (${state.currency.symbol})",
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant,
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        ExpressiveConnectedButtonGroup(
+            options = Currencies.all.map { it.code },
+            selected = state.currency.code,
+            labelOf = { code ->
+                val cfg = Currencies.byCode(code)
+                "${cfg.symbol} ${cfg.code}"
+            },
+            onSelect = onCurrencyChange,
+            selectedContainerColor = palette.calc.limeFill,
+            selectedContentColor = palette.heroCardFg,
+            itemTestTag = { "settings_currency_${it.lowercase()}" },
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
         Text(
             text = "AMOUNT IN WORDS",
             style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 11.5.sp),
             color = cs.onSurface,
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            WordsLanguageButton(
-                lang = WordsLanguage.EN_INTL,
-                selected = state.settings.wordsLanguage == WordsLanguage.EN_INTL,
-                onClick = { onWordsLanguageChange(WordsLanguage.EN_INTL) },
+        if (isInr) {
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 WordsLanguageButton(
-                    lang = WordsLanguage.EN_IN,
-                    selected = state.settings.wordsLanguage == WordsLanguage.EN_IN,
-                    onClick = { onWordsLanguageChange(WordsLanguage.EN_IN) },
-                    modifier = Modifier.weight(1f),
+                    lang = WordsLanguage.EN_INTL,
+                    selected = state.settings.wordsLanguage == WordsLanguage.EN_INTL,
+                    onClick = { onWordsLanguageChange(WordsLanguage.EN_INTL) },
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                WordsLanguageButton(
-                    lang = WordsLanguage.HI,
-                    selected = state.settings.wordsLanguage == WordsLanguage.HI,
-                    onClick = { onWordsLanguageChange(WordsLanguage.HI) },
-                    modifier = Modifier.weight(1f),
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    WordsLanguageButton(
+                        lang = WordsLanguage.EN_IN,
+                        selected = state.settings.wordsLanguage == WordsLanguage.EN_IN,
+                        onClick = { onWordsLanguageChange(WordsLanguage.EN_IN) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    WordsLanguageButton(
+                        lang = WordsLanguage.HI,
+                        selected = state.settings.wordsLanguage == WordsLanguage.HI,
+                        onClick = { onWordsLanguageChange(WordsLanguage.HI) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    WordsLanguageButton(
+                        lang = WordsLanguage.ML,
+                        selected = state.settings.wordsLanguage == WordsLanguage.ML,
+                        onClick = { onWordsLanguageChange(WordsLanguage.ML) },
+                        labelOverride = "മലയാളം\n(Malayalam)",
+                        minHeightDp = 54,
+                        modifier = Modifier.weight(1f),
+                    )
+                    WordsLanguageButton(
+                        lang = WordsLanguage.TA,
+                        selected = state.settings.wordsLanguage == WordsLanguage.TA,
+                        onClick = { onWordsLanguageChange(WordsLanguage.TA) },
+                        minHeightDp = 54,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+        } else {
+            Surface(
+                shape = ChipShape,
+                color = palette.calc.limeFill,
+                contentColor = palette.heroCardFg,
+                border = BorderStroke(1.dp, palette.calc.limeBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_words_intl_currency_note"),
             ) {
-                WordsLanguageButton(
-                    lang = WordsLanguage.ML,
-                    selected = state.settings.wordsLanguage == WordsLanguage.ML,
-                    onClick = { onWordsLanguageChange(WordsLanguage.ML) },
-                    labelOverride = "മലയാളം\n(Malayalam)",
-                    minHeightDp = 54,
-                    modifier = Modifier.weight(1f),
-                )
-                WordsLanguageButton(
-                    lang = WordsLanguage.TA,
-                    selected = state.settings.wordsLanguage == WordsLanguage.TA,
-                    onClick = { onWordsLanguageChange(WordsLanguage.TA) },
-                    minHeightDp = 54,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Text(
+                        text = "English (International) · ${state.currency.unitName}",
+                        style = ExpressiveTheme.typography.titleSmallEmphasized,
+                        color = palette.heroCardFg,
+                    )
+                    Text(
+                        text = "Million / Billion grouping for ${state.currency.displayName} (${state.currency.symbol}). Rupee words are for Indian Rupee only.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.heroCardFg.copy(alpha = 0.85f),
+                    )
+                }
             }
         }
     }
@@ -729,7 +794,7 @@ private fun WordsLanguageButton(
         animationSpec = motion.fastEffectsSpec(),
         label = "words_btn_border_${lang.name}",
     )
-    val pressScale by animateFloatAsState(
+    val pressScaleState = animateFloatAsState(
         targetValue = if (isPressed) 0.96f else 1f,
         animationSpec = motion.fastSpatialSpec(),
         label = "words_btn_scale_${lang.name}",
@@ -751,8 +816,9 @@ private fun WordsLanguageButton(
         modifier = modifier
             .defaultMinSize(minHeight = minHeightDp.dp)
             .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
+                val s = pressScaleState.value
+                scaleX = s
+                scaleY = s
             }
             .testTag("settings_words_${lang.name.lowercase()}"),
     ) {
@@ -1089,12 +1155,12 @@ private fun PrivacyStatusTile(
         animationSpec = motion.fastEffectsSpec(),
         label = "privacy_tile_sub_$testTag",
     )
-    val dotSize by animateDpAsState(
-        targetValue = if (checked) 18.dp else 12.dp,
+    val dotRadiusFractionState = animateFloatAsState(
+        targetValue = if (checked) 18f / 28f else 12f / 28f,
         animationSpec = motion.toggleSpringSpec(),
         label = "privacy_dot_size_$testTag",
     )
-    val pressScale by animateFloatAsState(
+    val pressScaleState = animateFloatAsState(
         targetValue = if (isPressed) 0.965f else 1f,
         animationSpec = motion.fastSpatialSpec(),
         label = "privacy_tile_scale_$testTag",
@@ -1114,8 +1180,9 @@ private fun PrivacyStatusTile(
         ),
         modifier = modifier
             .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
+                val s = pressScaleState.value
+                scaleX = s
+                scaleY = s
             }
             .semantics { role = Role.Switch }
             .testTag(testTag),
@@ -1143,19 +1210,17 @@ private fun PrivacyStatusTile(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.Transparent,
-                        border = BorderStroke(1.5.dp, fgColor),
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Surface(
-                                shape = CircleShape,
-                                color = fgColor,
-                                modifier = Modifier.size(dotSize),
-                            ) {}
-                        }
+                    Canvas(modifier = Modifier.size(28.dp)) {
+                        val strokePx = 1.5.dp.toPx()
+                        drawCircle(
+                            color = fgColor,
+                            radius = (size.minDimension - strokePx) * 0.5f,
+                            style = Stroke(width = strokePx),
+                        )
+                        drawCircle(
+                            color = fgColor,
+                            radius = (size.minDimension * dotRadiusFractionState.value) * 0.5f,
+                        )
                     }
                     Text(
                         text = if (checked) "ON" else "OFF",

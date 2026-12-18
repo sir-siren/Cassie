@@ -1,6 +1,5 @@
 package com.cashcounter.ledger.feature.settings
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -16,6 +15,7 @@ import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.safety.FailsafeEventBus
 import com.cashcounter.ledger.core.security.SensitiveBuffer
+import com.cashcounter.ledger.core.ui.SafePlatformActions
 import com.cashcounter.ledger.domain.calculator.repository.CalculatorHistoryRepository
 import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
 import com.cashcounter.ledger.domain.counter.repository.DrawerTemplateRepository
@@ -105,7 +105,7 @@ class SettingsViewModel(
 ) : ViewModel() {
 
     private val safeHandler = safeCoroutineExceptionHandler { err ->
-        Log.e(TAG, "Uncaught SettingsViewModel coroutine error", err)
+        SafePlatformActions.logSafeError(TAG, "Uncaught SettingsViewModel coroutine error", err)
         activeOperationFlow.value = null
         FailsafeEventBus.reportThrowable("Settings action paused", err)
     }
@@ -156,7 +156,7 @@ class SettingsViewModel(
 
         SettingsUiState(
             settings = settings,
-            currency = Currencies.INR,
+            currency = settings.currency,
             savedCountsTotal = counts.first,
             savedCalculationsTotal = counts.second,
             savedTemplatesTotal = counts.third,
@@ -208,6 +208,25 @@ class SettingsViewModel(
     fun setShowCoins(show: Boolean) {
         viewModelScope.launch(safeHandler) {
             runSuspendCatching { preferencesRepository.updateSettings { it.copy(showCoins = show) } }
+        }
+    }
+
+    fun setCurrencyCode(code: String) {
+        val resolved = Currencies.byCode(code)
+        viewModelScope.launch(safeHandler) {
+            runSuspendCatching {
+                preferencesRepository.updateSettings { current ->
+                    val nextLang = when {
+                        resolved.code != Currencies.INR.code -> WordsLanguage.EN_INTL
+                        current.currencyCode != Currencies.INR.code && current.wordsLanguage == WordsLanguage.EN_INTL -> WordsLanguage.EN_IN
+                        else -> current.wordsLanguage
+                    }
+                    current.copy(
+                        currencyCode = resolved.code,
+                        wordsLanguage = nextLang,
+                    )
+                }
+            }
         }
     }
 
@@ -388,7 +407,7 @@ class SettingsViewModel(
                 is BackupEncodeResult.Error -> BackupExportPrepResult.Failed(encoded.message)
             }
         }.onFailure { err ->
-            Log.e(TAG, "Failed preparing backup payload", err)
+            SafePlatformActions.logSafeError(TAG, "Failed preparing backup payload", err)
         }.getOrElse {
             BackupExportPrepResult.Failed("Could not prepare backup payload")
         }
@@ -420,7 +439,7 @@ class SettingsViewModel(
                 }
             }
         }.onFailure { err ->
-            Log.e(TAG, "Failed staging backup restore", err)
+            SafePlatformActions.logSafeError(TAG, "Failed staging backup restore", err)
         }.getOrElse {
             "Could not inspect backup file safely"
         }
@@ -454,7 +473,7 @@ class SettingsViewModel(
                 }
             }
         } catch (err: Exception) {
-            Log.e(TAG, "Failed unlocking backup", err)
+            SafePlatformActions.logSafeError(TAG, "Failed unlocking backup", err)
             val msg = "Could not unlock backup file safely."
             passphrasePromptFlow.value = RestorePassphrasePromptState(
                 awaitingPassphrase = true,
@@ -495,7 +514,7 @@ class SettingsViewModel(
                 is RestorePlanResult.Ready -> applyRestorePlan(planRes.plan)
             }
         }.onFailure { err ->
-            Log.e(TAG, "Backup restore failed", err)
+            SafePlatformActions.logSafeError(TAG, "Backup restore failed", err)
         }.getOrElse {
             BackupRestoreSummary.Failed("Could not restore backup file safely")
         }
@@ -617,6 +636,7 @@ class SettingsViewModel(
             plan.bundle.portableSettings?.let { portable ->
                 preferencesRepository.updateSettings { current ->
                     current.copy(
+                        currencyCode = Currencies.byCode(portable.currencyCode).code,
                         showCoins = portable.showCoins,
                         wordsLanguage = portable.wordsLanguage,
                         themeMode = portable.themeMode,
@@ -653,7 +673,7 @@ class SettingsViewModel(
                 draftRestored = draftRestored,
             )
         }.onFailure { err ->
-            Log.e(TAG, "Atomic restore commit failed", err)
+            SafePlatformActions.logSafeError(TAG, "Atomic restore commit failed", err)
         }.getOrElse {
             BackupRestoreSummary.Failed("Restore failed; your existing data was left unchanged.")
         }

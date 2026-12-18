@@ -94,8 +94,8 @@ object CashSlipPdfExporter {
         generatedAtMillis: Long = System.currentTimeMillis(),
         shopName: String = "",
     ): Boolean {
-        val useIndianGrouping = wordsLanguage.usesIndianGrouping
-        val currency = Currencies.INR
+        val currency = Currencies.byCode(record.currencyCode)
+        val useIndianGrouping = currency.useIndianGrouping && wordsLanguage.usesIndianGrouping
         val activeRows = currency.denominations.mapNotNull { spec ->
             val qty = record.counts[spec.id] ?: BigInteger.ZERO
             if (qty.signum() > 0) {
@@ -158,7 +158,8 @@ object CashSlipPdfExporter {
         shopName: String = "",
         periodLabel: String = "",
     ): Int {
-        val currency = Currencies.INR
+        val currency = records.firstOrNull()?.let { Currencies.byCode(it.currencyCode) } ?: Currencies.INR
+        val useIndian = currency.useIndianGrouping
         val generatedLabel = DateFormatter.formatDateTime(generatedAtMillis)
         var totalIn = BigInteger.ZERO
         var totalOut = BigInteger.ZERO
@@ -172,11 +173,11 @@ object CashSlipPdfExporter {
             totalDigital = totalDigital.add(rec.digitalTotal)
         }
         val summaryLine = buildString {
-            append("Cash In: ${CurrencyFormatter.formatWhole(totalIn, currency)}")
-            append("  •  Cash Out: ${CurrencyFormatter.formatWhole(totalOut, currency)}")
-            append("  •  Net: ${CurrencyFormatter.formatWhole(totalIn.subtract(totalOut), currency)}")
+            append("Cash In: ${CurrencyFormatter.formatWhole(totalIn, currency, useIndian)}")
+            append("  •  Cash Out: ${CurrencyFormatter.formatWhole(totalOut, currency, useIndian)}")
+            append("  •  Net: ${CurrencyFormatter.formatWhole(totalIn.subtract(totalOut), currency, useIndian)}")
             if (totalDigital.signum() > 0) {
-                append("  •  Digital: ${CurrencyFormatter.formatWhole(totalDigital, currency)}")
+                append("  •  Digital: ${CurrencyFormatter.formatWhole(totalDigital, currency, useIndian)}")
             }
         }
 
@@ -239,7 +240,7 @@ object CashSlipPdfExporter {
         outputStream: OutputStream,
     ) {
         val paints = SlipPaints()
-        val currency = Currencies.INR
+        val currency = Currencies.byCode(record.currencyCode)
         val document = PdfDocument()
         var activePage: PdfDocument.Page? = null
         try {
@@ -407,7 +408,6 @@ object CashSlipPdfExporter {
         outputStream: OutputStream,
     ) {
         val paints = SlipPaints()
-        val currency = Currencies.INR
         val document = PdfDocument()
         var activePage: PdfDocument.Page? = null
         val totalPages = pages.size.coerceAtLeast(1)
@@ -467,8 +467,9 @@ object CashSlipPdfExporter {
                         canvas.drawText(typeShift, MARGIN_X + 115f, y + 17f, paints.body)
                         val desc = rec.partyName.ifBlank { rec.remark.ifBlank { "${rec.totalPieces} pcs" } }.take(28)
                         canvas.drawText(desc, MARGIN_X + 235f, y + 17f, paints.body)
+                        val recCurrency = Currencies.byCode(rec.currencyCode)
                         canvas.drawText(
-                            CurrencyFormatter.formatWhole(rec.grandTotal, currency),
+                            CurrencyFormatter.formatWhole(rec.grandTotal, recCurrency, recCurrency.useIndianGrouping),
                             MARGIN_X + CONTENT_WIDTH - 12f,
                             y + 17f,
                             paints.amountRight,
@@ -505,7 +506,7 @@ object CashSlipPdfExporter {
         shopName: String,
         outputStream: OutputStream,
     ) {
-        val currency = Currencies.INR
+        val currency = Currencies.byCode(record.currencyCode)
         val sb = StringBuilder(2048)
         val headerTitle = if (shopName.isNotBlank()) {
             "${shopName.trim().take(34)} - Cash Slip"
@@ -589,7 +590,6 @@ object CashSlipPdfExporter {
         periodLabel: String,
         outputStream: OutputStream,
     ) {
-        val currency = Currencies.INR
         val totalPages = pages.size.coerceAtLeast(1)
         val headerTitle = if (shopName.isNotBlank()) {
             "${shopName.trim().take(34)} - Cash Register"
@@ -628,7 +628,8 @@ object CashSlipPdfExporter {
                     appendFallbackText(sb, typeShift, MARGIN_X + 115f, y + 16f, "F1", 9.5f, 0.078f, 0.078f, 0.078f)
                     val desc = rec.partyName.ifBlank { rec.remark.ifBlank { "${rec.totalPieces} pcs" } }.take(26)
                     appendFallbackText(sb, desc, MARGIN_X + 235f, y + 16f, "F1", 9.5f, 0.078f, 0.078f, 0.078f)
-                    appendFallbackText(sb, CurrencyFormatter.formatWhole(rec.grandTotal, currency), MARGIN_X + 410f, y + 16f, "F2", 10.5f, 0.078f, 0.078f, 0.078f)
+                    val recCurrency = Currencies.byCode(rec.currencyCode)
+                    appendFallbackText(sb, CurrencyFormatter.formatWhole(rec.grandTotal, recCurrency, recCurrency.useIndianGrouping), MARGIN_X + 410f, y + 16f, "F2", 10.5f, 0.078f, 0.078f, 0.078f)
                     y += 25f
                 }
             }
@@ -758,6 +759,8 @@ object CashSlipPdfExporter {
     private fun escapePdfAscii(raw: String): String {
         val normalized = raw
             .replace("₹", "Rs.")
+            .replace("£", "GBP ")
+            .replace("€", "EUR ")
             .replace("×", "x")
             .replace("÷", "/")
             .replace("−", "-")

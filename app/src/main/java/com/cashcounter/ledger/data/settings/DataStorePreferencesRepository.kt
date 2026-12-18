@@ -16,6 +16,8 @@ class DataStorePreferencesRepository(
 
     override fun readCachedSnapshot(): UserSettings? = store.readCachedSnapshot()
 
+    override fun hasCachedDraftHint(): Boolean = store.hasCachedDraftHint()
+
     override suspend fun loadDraft(): DraftSnapshot = store.loadDraft()
 
     override suspend fun saveDraft(counts: Map<String, BigInteger>) {

@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.DraftSnapshot
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.model.WordsLanguage
@@ -41,6 +42,7 @@ class PreferencesStore(
     private val dataStore = context.applicationContext.cashCounterDataStore
 
     private object Keys {
+        val CURRENCY_CODE = stringPreferencesKey("currency_code")
         val SHOW_COINS = booleanPreferencesKey("show_coins")
         val WORDS_LANGUAGE = stringPreferencesKey("words_language")
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -61,6 +63,8 @@ class PreferencesStore(
 
     fun readCachedSnapshot(): UserSettings? = startupSnapshotCache.readOrNull()
 
+    fun hasCachedDraftHint(): Boolean = startupSnapshotCache.hasSavedDraftHint()
+
     val settingsFlow: Flow<UserSettings> = dataStore.data
         .catch { e ->
             if (e is IOException) emit(emptyPreferences()) else throw e
@@ -75,14 +79,19 @@ class PreferencesStore(
             .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
             .first()
         val encrypted = prefs[Keys.DRAFT_COUNTS_ENC].orEmpty()
-        if (encrypted.isEmpty()) return@withContext DraftSnapshot()
+        if (encrypted.isEmpty()) {
+            startupSnapshotCache.writeHasSavedDraftHint(false)
+            return@withContext DraftSnapshot()
+        }
         val decoded = CountCodec.decodeCounts(cryptoVaultProvider().decryptString(encrypted))
+        startupSnapshotCache.writeHasSavedDraftHint(decoded.isNotEmpty())
         DraftSnapshot(counts = decoded)
     }
 
     suspend fun saveDraft(counts: Map<String, BigInteger>) = withContext(ioDispatcher) {
         if (counts.isEmpty()) {
             dataStore.edit { prefs -> prefs.remove(Keys.DRAFT_COUNTS_ENC) }
+            startupSnapshotCache.writeHasSavedDraftHint(false)
             return@withContext
         }
         val encodedCounts = CountCodec.encodeCounts(counts)
@@ -90,19 +99,22 @@ class PreferencesStore(
         dataStore.edit { prefs ->
             prefs[Keys.DRAFT_COUNTS_ENC] = encCounts
         }
+        startupSnapshotCache.writeHasSavedDraftHint(true)
     }
 
     suspend fun clearDraft() = withContext(ioDispatcher) {
         dataStore.edit { prefs ->
             prefs.remove(Keys.DRAFT_COUNTS_ENC)
         }
+        startupSnapshotCache.writeHasSavedDraftHint(false)
     }
 
     suspend fun updateSettings(transform: (UserSettings) -> UserSettings) = withContext(ioDispatcher) {
         var committed = UserSettings()
         dataStore.edit { prefs ->
             val updated = transform(prefs.toUserSettings())
-            committed = updated
+            committed = updated.copy(currencyCode = Currencies.byCode(updated.currencyCode).code)
+            prefs[Keys.CURRENCY_CODE] = committed.currencyCode
             prefs[Keys.SHOW_COINS] = updated.showCoins
             prefs[Keys.WORDS_LANGUAGE] = updated.wordsLanguage.name
             prefs[Keys.THEME_MODE] = updated.themeMode
@@ -134,6 +146,7 @@ class PreferencesStore(
         val gst = this[Keys.DEFAULT_GST_PERCENT] ?: 18
         val reminder = this[Keys.BACKUP_REMINDER_DAYS] ?: 0
         return UserSettings(
+            currencyCode = Currencies.byCode(this[Keys.CURRENCY_CODE] ?: "INR").code,
             showCoins = this[Keys.SHOW_COINS] ?: true,
             wordsLanguage = runCatching {
                 WordsLanguage.valueOf(this[Keys.WORDS_LANGUAGE] ?: WordsLanguage.EN_IN.name)

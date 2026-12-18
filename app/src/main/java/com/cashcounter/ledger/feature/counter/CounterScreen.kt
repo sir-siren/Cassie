@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,10 +94,25 @@ fun CounterScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     var isExpectedFocused by remember { mutableStateOf(false) }
 
+    LaunchedEffect(showTargetInput) {
+        if (!showTargetInput) {
+            isExpectedFocused = false
+        }
+    }
+
     val dismissKeyboard: () -> Unit = remember(focusManager, keyboardController) {
         {
             focusManager.clearFocus()
             keyboardController?.hide()
+        }
+    }
+    val handleToggleTargetInput: () -> Unit = remember(showTargetInput, dismissKeyboard, onToggleTargetInput) {
+        {
+            if (showTargetInput) {
+                isExpectedFocused = false
+                dismissKeyboard()
+            }
+            onToggleTargetInput()
         }
     }
 
@@ -120,6 +136,7 @@ fun CounterScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 DenominationList(
+                    currencySymbol = state.currency.symbol,
                     noteRows = state.noteRows,
                     coinRows = state.coinRows,
                     formattedNotesTotal = state.formattedNotesTotal,
@@ -149,7 +166,7 @@ fun CounterScreen(
                         state = state,
                         isExpanded = true,
                         showTargetInput = showTargetInput,
-                        onToggleTargetInput = onToggleTargetInput,
+                        onToggleTargetInput = handleToggleTargetInput,
                         onExpectedChange = onExpectedChange,
                         onClearExpected = onClearExpected,
                         onDismissKeyboard = dismissKeyboard,
@@ -181,7 +198,7 @@ fun CounterScreen(
                     isExpanded = false,
                     showTargetInput = showTargetInput,
                     isCompactTypingMode = useCompactHero,
-                    onToggleTargetInput = onToggleTargetInput,
+                    onToggleTargetInput = handleToggleTargetInput,
                     onExpectedChange = onExpectedChange,
                     onClearExpected = onClearExpected,
                     onExpectedFocusChanged = { isExpectedFocused = it },
@@ -189,6 +206,7 @@ fun CounterScreen(
                     modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
                 )
                 DenominationList(
+                    currencySymbol = state.currency.symbol,
                     noteRows = state.noteRows,
                     coinRows = state.coinRows,
                     formattedNotesTotal = state.formattedNotesTotal,
@@ -330,6 +348,7 @@ private fun CounterTopBar(
 
 @Composable
 private fun DenominationList(
+    currencySymbol: String,
     noteRows: List<DenominationRowState>,
     coinRows: List<DenominationRowState>,
     formattedNotesTotal: String,
@@ -379,6 +398,7 @@ private fun DenominationList(
                     onCountChange = onCountChange,
                     onStepCount = onStepCount,
                     onClearDenomination = onClearDenomination,
+                    currencySymbol = currencySymbol,
                     modifier = Modifier.testTag("counter_notes_container"),
                 )
             }
@@ -403,6 +423,7 @@ private fun DenominationList(
                     onCountChange = onCountChange,
                     onStepCount = onStepCount,
                     onClearDenomination = onClearDenomination,
+                    currencySymbol = currencySymbol,
                     modifier = Modifier.testTag("counter_coins_container"),
                 )
             }

@@ -2,6 +2,28 @@
 
 All notable changes to **Caisse** are documented in this file.
 
+## [3.1.1] - 2026-12-18
+
+### New Features
+
+- **Multi-Currency Register Support (`INR ₹`, `USD $`, `GBP £`, `EUR €`)**: Added full denomination profiles, currency-aware formatting, and international short-scale / localized Amount in Words across Counter, History, PDF exports, CSV exports, and Home Widget views.
+- **Rolling Odometer Total Animation**: Added smooth digit-by-digit rolling odometer transitions and subtle scale feedback whenever the Live Register grand total updates, automatically governed cleanly under Battery Saver.
+- **Minimizable Expected Cash Panel**: Added an inline minimize control and toggleable `Target` pill so you can collapse the Expected Cash input panel once set without losing live Excess / Shortage tracking.
+
+### Visual Upgrades
+
+- **Streamlined Calculator Quick Bar**: Removed the redundant top `Clear` quick chip above the Calculator keypad (keeping `AC` directly below on the keypad) and balanced `+GST` and `Round` evenly across the row.
+
+### Performance & Security
+
+- **Faster Cold Startup**: Added synchronized `AppContainer` initialization, tri-state `hasSavedDraftHint` tracking to skip empty DataStore draft reads at launch, a 180ms post-Frame-1 stagger before SQLCipher/Keystore background warm-up, trimmed unused numeric font weights, and expanded Baseline/Startup Profiles.
+- **GPU & Older-Device (API 24–28) Rendering Optimizations**: Converted `CaisseToggle` and privacy indicators to zero-recomposition `Canvas` drawing, moved `ExpressiveMorphButton` background animations into `drawBehind` with static shapes, shifted button/key/chip press feedback to GPU `graphicsLayer` transforms, replaced `BoxWithConstraints` subcomposition in the root shell and rolling odometer with `Box` + `onSizeChanged`, and bypassed `RenderEffect` backdrop blur animation overhead on API < 31 and Battery Saver.
+- **Sanitized Platform Logging**: Replaced all raw `Throwable` Logcat calls across `SafePlatformActions`, `SettingsRoute`, and `SettingsViewModel` with `logSafeWarning` / `logSafeError`, logging exception class names only and never exposing document URIs, file paths, or financial details.
+
+### Fixes & Removals
+
+- Removed the duplicate top `Clear` chip from Calculator and updated UI/unit tests to verify keypad `AC`, sanitized platform logging, and cold-start draft-hint skip behavior.
+
 ## [3.1.0] - 2026-12-11
 
 ### New Features

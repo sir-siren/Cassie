@@ -1,6 +1,5 @@
 package com.cashcounter.ledger.feature.calculator
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -25,8 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -118,7 +115,6 @@ fun CalculatorScreen(
     val calc = palette.calc
     val gstRate = state.settings.defaultGstPercent
     val hasTypedNumber = state.expression.isNotBlank() && state.numericValue != null && state.errorText == null
-    val canClearInput = state.expression.isNotBlank() || state.errorText != null
 
     Column(
         modifier = modifier
@@ -140,12 +136,7 @@ fun CalculatorScreen(
             if (!windowTier.isDualPane) {
                 val historyInteraction = remember { MutableInteractionSource() }
                 val historyPressed by historyInteraction.collectIsPressedAsState()
-                val historyCorner by animateDpAsState(
-                    targetValue = if (historyPressed) 12.dp else 8.dp,
-                    animationSpec = ExpressiveTheme.motion.fastSpatialSpec(),
-                    label = "calc_history_corner",
-                )
-                val historyScale by animateFloatAsState(
+                val historyScaleState = animateFloatAsState(
                     targetValue = if (historyPressed) 0.96f else 1f,
                     animationSpec = ExpressiveTheme.motion.fastSpatialSpec(),
                     label = "calc_history_scale",
@@ -157,15 +148,16 @@ fun CalculatorScreen(
                             onOpenTape()
                         },
                         interactionSource = historyInteraction,
-                        shape = RoundedCornerShape(historyCorner.coerceAtLeast(0.dp)),
+                        shape = LightTapeBadgeShape,
                         color = calc.cardBg,
                         contentColor = calc.inkPrimary,
                         border = BorderStroke(1.dp, calc.cardBorder),
                         modifier = Modifier
                             .height(40.dp)
                             .graphicsLayer {
-                                scaleX = historyScale
-                                scaleY = historyScale
+                                val s = historyScaleState.value
+                                scaleX = s
+                                scaleY = s
                             }
                             .testTag("calc_tape_button"),
                     ) {
@@ -215,9 +207,7 @@ fun CalculatorScreen(
                     )
                     CalculatorQuickActionsRow(
                         hasTypedNumber = hasTypedNumber,
-                        canClearInput = canClearInput,
                         defaultGstRate = gstRate,
-                        onClearAll = onClearAll,
                         onQuickGst = onQuickGst,
                         onQuickRound = onQuickRound,
                     )
@@ -270,9 +260,7 @@ fun CalculatorScreen(
                 )
                 CalculatorQuickActionsRow(
                     hasTypedNumber = hasTypedNumber,
-                    canClearInput = canClearInput,
                     defaultGstRate = gstRate,
-                    onClearAll = onClearAll,
                     onQuickGst = onQuickGst,
                     onQuickRound = onQuickRound,
                 )
@@ -453,17 +441,12 @@ private fun ReadoutActionButton(
     val motion = ExpressiveTheme.motion
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val corner by animateDpAsState(
-        targetValue = if (isPressed && enabled) 12.dp else 8.dp,
-        animationSpec = motion.fastSpatialSpec(),
-        label = "calc_readout_btn_corner",
-    )
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isPressed && enabled) 0.96f else 1f,
         animationSpec = motion.fastSpatialSpec(),
         label = "calc_readout_btn_scale",
     )
-    val contentAlpha by animateFloatAsState(
+    val contentAlphaState = animateFloatAsState(
         targetValue = if (enabled) 1f else 0.5f,
         animationSpec = motion.fastEffectsSpec(),
         label = "calc_readout_btn_alpha",
@@ -472,16 +455,17 @@ private fun ReadoutActionButton(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
+        shape = shape,
         color = containerColor,
         contentColor = contentColor,
         border = border,
         modifier = modifier
             .height(48.dp)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                alpha = contentAlpha
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
+                alpha = contentAlphaState.value
             },
     ) {
         Row(
@@ -505,15 +489,13 @@ private fun ReadoutActionButton(
 }
 
 /**
- * Clean 3-chip quick-action toolbar right above the keypad: Clear, +GST, and Round.
+ * Clean 2-chip quick-action toolbar right above the keypad: +GST and Round.
  * Matches Light & Dark theme surfaces cleanly and dims to 50% transparency until a number is typed.
  */
 @Composable
 private fun CalculatorQuickActionsRow(
     hasTypedNumber: Boolean,
-    canClearInput: Boolean,
     defaultGstRate: Int,
-    onClearAll: () -> Unit,
     onQuickGst: () -> Unit,
     onQuickRound: () -> Unit,
 ) {
@@ -532,19 +514,6 @@ private fun CalculatorQuickActionsRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         QuickActionTile(
-            icon = Icons.Filled.Close,
-            label = "Clear",
-            enabled = canClearInput,
-            containerColor = calc.pinkFill,
-            contentColor = calc.pinkContent,
-            border = BorderStroke(1.dp, calc.pinkBorder),
-            hapticStyle = HapticStyle.HEAVY_CLEAR,
-            onClick = onClearAll,
-            modifier = Modifier
-                .weight(0.305f)
-                .testTag("calc_quick_clear_all"),
-        )
-        QuickActionTile(
             icon = null,
             label = "+ $defaultGstRate% GST",
             enabled = hasTypedNumber,
@@ -554,7 +523,7 @@ private fun CalculatorQuickActionsRow(
             hapticStyle = HapticStyle.CONFIRM,
             onClick = onQuickGst,
             modifier = Modifier
-                .weight(0.3475f)
+                .weight(1f)
                 .testTag("calc_quick_gst"),
         )
         QuickActionTile(
@@ -567,7 +536,7 @@ private fun CalculatorQuickActionsRow(
             hapticStyle = HapticStyle.CLICK,
             onClick = onQuickRound,
             modifier = Modifier
-                .weight(0.3475f)
+                .weight(1f)
                 .testTag("calc_quick_round"),
         )
     }
@@ -590,17 +559,12 @@ private fun QuickActionTile(
     val motion = ExpressiveTheme.motion
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val corner by animateDpAsState(
-        targetValue = if (isPressed && enabled) 12.dp else 8.dp,
-        animationSpec = motion.fastSpatialSpec(),
-        label = "calc_quick_chip_corner",
-    )
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isPressed && enabled) 0.96f else 1f,
         animationSpec = motion.fastSpatialSpec(),
         label = "calc_quick_chip_scale",
     )
-    val chipAlpha by animateFloatAsState(
+    val chipAlphaState = animateFloatAsState(
         targetValue = if (enabled) 1f else 0.5f,
         animationSpec = motion.fastEffectsSpec(),
         label = "calc_quick_chip_alpha",
@@ -620,16 +584,17 @@ private fun QuickActionTile(
         },
         enabled = enabled,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
+        shape = LightTapeBadgeShape,
         color = containerColor,
         contentColor = contentColor,
         border = border,
         modifier = modifier
             .height(42.dp)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                alpha = chipAlpha
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
+                alpha = chipAlphaState.value
             },
     ) {
         Row(

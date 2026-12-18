@@ -54,6 +54,7 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.Currencies
+import com.cashcounter.ledger.core.model.CurrencyConfig
 import com.cashcounter.ledger.core.ui.ApplyWindowBlurBehind
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
@@ -84,6 +85,7 @@ fun NoteSplitterSheet(
     onLoadToCounter: ((Map<String, BigInteger>) -> Unit)?,
     onCopyText: (String) -> Unit,
     onDismiss: () -> Unit,
+    currency: CurrencyConfig = Currencies.INR,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val palette = ExpressiveTheme.palette
@@ -108,20 +110,22 @@ fun NoteSplitterSheet(
     val targetBig = remember(targetText) {
         if (targetText.isBlank()) BigInteger.ZERO else runCatching { BigInteger(targetText) }.getOrDefault(BigInteger.ZERO)
     }
-    val exactPlan = remember(targetBig, excludedIds, notesOnly) {
+    val exactPlan = remember(targetBig, excludedIds, notesOnly, currency) {
         NoteSplitterEngine.splitExactChange(
             targetAmount = targetBig,
             excludedDenomIds = excludedIds,
             notesOnly = notesOnly,
+            currency = currency,
         )
     }
     val keepBig = remember(keepTargetText) {
         if (keepTargetText.isBlank()) BigInteger.ZERO else runCatching { BigInteger(keepTargetText) }.getOrDefault(BigInteger.ZERO)
     }
-    val depositPlan = remember(availableDrawerCounts, keepBig) {
+    val depositPlan = remember(availableDrawerCounts, keepBig, currency) {
         NoteSplitterEngine.splitBankDeposit(
             availableCounts = availableDrawerCounts,
             keepInTillTarget = keepBig,
+            currency = currency,
         )
     }
 
@@ -181,7 +185,7 @@ fun NoteSplitterSheet(
                 OutlinedTextField(
                     value = targetText,
                     onValueChange = { targetText = filterAsciiDigits(it).take(14) },
-                    label = { Text("Target Amount (₹)") },
+                    label = { Text("Target Amount (${currency.symbol})") },
                     singleLine = true,
                     textStyle = ExpressiveTheme.typography.numericBody,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -218,7 +222,7 @@ fun NoteSplitterSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Currencies.INR.notes.forEach { spec ->
+                    currency.notes.forEach { spec ->
                         val isExcluded = spec.id in excludedIds
                         Surface(
                             onClick = {
@@ -234,7 +238,7 @@ fun NoteSplitterSheet(
                                 .testTag("splitter_exclude_${spec.id}"),
                         ) {
                             Text(
-                                text = styledNumericText(if (isExcluded) "✕ ₹${spec.label}" else "₹${spec.label}"),
+                                text = styledNumericText(if (isExcluded) "✕ ${currency.symbol}${spec.label}" else "${currency.symbol}${spec.label}"),
                                 style = ExpressiveTheme.typography.labelMediumEmphasized,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                             )
@@ -264,19 +268,19 @@ fun NoteSplitterSheet(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             exactPlan.breakdown.forEach { (id, qty) ->
-                                val spec = Currencies.INR.denominations.firstOrNull { it.id == id } ?: return@forEach
+                                val spec = currency.denominations.firstOrNull { it.id == id } ?: return@forEach
                                 val sub = BigInteger.valueOf(spec.value).multiply(qty)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Text(
-                                        text = styledNumericText("₹${spec.label} ${spec.displayKind} × $qty"),
+                                        text = styledNumericText("${currency.symbol}${spec.label} ${spec.displayKind} × $qty"),
                                         style = ExpressiveTheme.typography.bodyMediumEmphasized,
                                         color = cs.onSurface,
                                     )
                                     Text(
-                                        text = CurrencyFormatter.formatWhole(sub, Currencies.INR, useIndianGrouping),
+                                        text = CurrencyFormatter.formatWhole(sub, currency, useIndianGrouping),
                                         style = ExpressiveTheme.typography.numericBody.copy(fontWeight = FontWeight.Bold),
                                         color = cs.primary,
                                     )
@@ -293,14 +297,14 @@ fun NoteSplitterSheet(
                                     color = cs.onSurface,
                                 )
                                 Text(
-                                    text = CurrencyFormatter.formatWhole(exactPlan.allocatedAmount, Currencies.INR, useIndianGrouping),
+                                    text = CurrencyFormatter.formatWhole(exactPlan.allocatedAmount, currency, useIndianGrouping),
                                     style = ExpressiveTheme.typography.numericTitle.copy(fontWeight = FontWeight.ExtraBold),
                                     color = cs.onSurface,
                                 )
                             }
                             if (!exactPlan.isExact) {
                                 Text(
-                                    text = styledNumericText("Remainder: ${CurrencyFormatter.formatWhole(exactPlan.remainder, Currencies.INR, useIndianGrouping)}"),
+                                    text = styledNumericText("Remainder: ${CurrencyFormatter.formatWhole(exactPlan.remainder, currency, useIndianGrouping)}"),
                                     style = ExpressiveTheme.typography.labelMediumEmphasized,
                                     color = palette.debit,
                                 )
@@ -331,14 +335,14 @@ fun NoteSplitterSheet(
                         ExpressiveMorphButton(
                             onClick = {
                                 val text = buildString {
-                                    appendLine("EXACT CHANGE SPLIT — ${CurrencyFormatter.formatWhole(exactPlan.targetAmount, Currencies.INR, useIndianGrouping)}")
+                                    appendLine("EXACT CHANGE SPLIT — ${CurrencyFormatter.formatWhole(exactPlan.targetAmount, currency, useIndianGrouping)}")
                                     exactPlan.breakdown.forEach { (id, qty) ->
-                                        val spec = Currencies.INR.denominations.firstOrNull { it.id == id } ?: return@forEach
+                                        val spec = currency.denominations.firstOrNull { it.id == id } ?: return@forEach
                                         val sub = BigInteger.valueOf(spec.value).multiply(qty)
-                                        appendLine("₹${spec.label} ${spec.displayKind} × $qty = ${CurrencyFormatter.formatWhole(sub, Currencies.INR, useIndianGrouping)}")
+                                        appendLine("${currency.symbol}${spec.label} ${spec.displayKind} × $qty = ${CurrencyFormatter.formatWhole(sub, currency, useIndianGrouping)}")
                                     }
                                     if (!exactPlan.isExact) {
-                                        appendLine("Remainder: ${CurrencyFormatter.formatWhole(exactPlan.remainder, Currencies.INR, useIndianGrouping)}")
+                                        appendLine("Remainder: ${CurrencyFormatter.formatWhole(exactPlan.remainder, currency, useIndianGrouping)}")
                                     }
                                 }
                                 onCopyText(text.trimEnd())
@@ -361,7 +365,7 @@ fun NoteSplitterSheet(
                 OutlinedTextField(
                     value = keepTargetText,
                     onValueChange = { keepTargetText = filterAsciiDigits(it).take(14) },
-                    label = { Text("Keep in Till Float (₹)") },
+                    label = { Text("Keep in Till Float (${currency.symbol})") },
                     singleLine = true,
                     textStyle = ExpressiveTheme.typography.numericBody,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -388,7 +392,7 @@ fun NoteSplitterSheet(
                             modifier = Modifier.defaultMinSize(minHeight = 34.dp),
                         ) {
                             Text(
-                                text = styledNumericText("Keep ${CurrencyFormatter.formatWhole(BigInteger.valueOf(amount), Currencies.INR, useIndianGrouping)}"),
+                                text = styledNumericText("Keep ${CurrencyFormatter.formatWhole(BigInteger.valueOf(amount), currency, useIndianGrouping)}"),
                                 style = ExpressiveTheme.typography.labelSmallEmphasized,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                             )
@@ -399,15 +403,17 @@ fun NoteSplitterSheet(
                 // Bank Deposit & Keep in Till breakdown cards
                 PartitionSummaryCard(
                     title = "BANK DEPOSIT (HIGH BILLS)",
-                    totalText = CurrencyFormatter.formatWhole(depositPlan.depositTotal, Currencies.INR, useIndianGrouping),
+                    totalText = CurrencyFormatter.formatWhole(depositPlan.depositTotal, currency, useIndianGrouping),
                     counts = depositPlan.depositCounts,
+                    currency = currency,
                     useIndianGrouping = useIndianGrouping,
                     accentColor = cs.primary,
                 )
                 PartitionSummaryCard(
                     title = "KEEP IN TILL (CHANGE FLOAT)",
-                    totalText = CurrencyFormatter.formatWhole(depositPlan.keepTotal, Currencies.INR, useIndianGrouping),
+                    totalText = CurrencyFormatter.formatWhole(depositPlan.keepTotal, currency, useIndianGrouping),
                     counts = depositPlan.keepCounts,
+                    currency = currency,
                     useIndianGrouping = useIndianGrouping,
                     accentColor = cs.onSurface,
                 )
@@ -436,16 +442,16 @@ fun NoteSplitterSheet(
                         onClick = {
                             val text = buildString {
                                 appendLine("BANK DEPOSIT SPLIT")
-                                appendLine("Drawer Total: ${CurrencyFormatter.formatWhole(depositPlan.drawerTotal, Currencies.INR, useIndianGrouping)}")
-                                appendLine("--- BANK DEPOSIT: ${CurrencyFormatter.formatWhole(depositPlan.depositTotal, Currencies.INR, useIndianGrouping)} ---")
+                                appendLine("Drawer Total: ${CurrencyFormatter.formatWhole(depositPlan.drawerTotal, currency, useIndianGrouping)}")
+                                appendLine("--- BANK DEPOSIT: ${CurrencyFormatter.formatWhole(depositPlan.depositTotal, currency, useIndianGrouping)} ---")
                                 depositPlan.depositCounts.forEach { (id, qty) ->
-                                    val spec = Currencies.INR.denominations.firstOrNull { it.id == id } ?: return@forEach
-                                    appendLine("₹${spec.label} ${spec.displayKind} × $qty")
+                                    val spec = currency.denominations.firstOrNull { it.id == id } ?: return@forEach
+                                    appendLine("${currency.symbol}${spec.label} ${spec.displayKind} × $qty")
                                 }
-                                appendLine("--- KEEP IN TILL: ${CurrencyFormatter.formatWhole(depositPlan.keepTotal, Currencies.INR, useIndianGrouping)} ---")
+                                appendLine("--- KEEP IN TILL: ${CurrencyFormatter.formatWhole(depositPlan.keepTotal, currency, useIndianGrouping)} ---")
                                 depositPlan.keepCounts.forEach { (id, qty) ->
-                                    val spec = Currencies.INR.denominations.firstOrNull { it.id == id } ?: return@forEach
-                                    appendLine("₹${spec.label} ${spec.displayKind} × $qty")
+                                    val spec = currency.denominations.firstOrNull { it.id == id } ?: return@forEach
+                                    appendLine("${currency.symbol}${spec.label} ${spec.displayKind} × $qty")
                                 }
                             }
                             onCopyText(text.trimEnd())
@@ -474,6 +480,7 @@ private fun PartitionSummaryCard(
     title: String,
     totalText: String,
     counts: Map<String, BigInteger>,
+    currency: CurrencyConfig,
     useIndianGrouping: Boolean,
     accentColor: androidx.compose.ui.graphics.Color,
 ) {
@@ -515,19 +522,19 @@ private fun PartitionSummaryCard(
                 )
             } else {
                 counts.forEach { (id, qty) ->
-                    val spec = Currencies.INR.denominations.firstOrNull { it.id == id } ?: return@forEach
+                    val spec = currency.denominations.firstOrNull { it.id == id } ?: return@forEach
                     val sub = BigInteger.valueOf(spec.value).multiply(qty)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = styledNumericText("₹${spec.label} ${spec.displayKind} × $qty"),
+                            text = styledNumericText("${currency.symbol}${spec.label} ${spec.displayKind} × $qty"),
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurface,
                         )
                         Text(
-                            text = CurrencyFormatter.formatWhole(sub, Currencies.INR, useIndianGrouping),
+                            text = CurrencyFormatter.formatWhole(sub, currency, useIndianGrouping),
                             style = ExpressiveTheme.typography.numericBody,
                             color = cs.onSurfaceVariant,
                         )

@@ -16,8 +16,8 @@ object ReceiptFormatter {
         wordsLanguage: WordsLanguage,
         shopName: String = "",
     ): String {
-        val currency = Currencies.INR
-        val useIndianGrouping = wordsLanguage.usesIndianGrouping
+        val currency = Currencies.byCode(record.currencyCode)
+        val useIndianGrouping = currency.useIndianGrouping && wordsLanguage.usesIndianGrouping
         val sb = StringBuilder(380)
         if (shopName.isNotBlank()) {
             sb.appendLine(shopName.trim().uppercase())

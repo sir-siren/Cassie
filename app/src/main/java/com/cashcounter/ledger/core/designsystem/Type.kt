@@ -57,18 +57,14 @@ private val GoogleSansFlexNumericVariation = FontVariation.Settings(
     FontVariation.Setting("ROND", 0f),
 )
 
-// Register all standard FontWeight slots to the exact numeric variation so no call site
+// Register active FontWeight slots to the exact numeric variation so no call site
 // triggers Android faux-bold synthesis or reverts to default width.
 val GoogleSansFlexNumeric: FontFamily = FontFamily(
-    Font(resId = R.font.google_sans_flex, weight = FontWeight.Thin, variationSettings = GoogleSansFlexNumericVariation),
-    Font(resId = R.font.google_sans_flex, weight = FontWeight.ExtraLight, variationSettings = GoogleSansFlexNumericVariation),
-    Font(resId = R.font.google_sans_flex, weight = FontWeight.Light, variationSettings = GoogleSansFlexNumericVariation),
     Font(resId = R.font.google_sans_flex, weight = FontWeight.Normal, variationSettings = GoogleSansFlexNumericVariation),
     Font(resId = R.font.google_sans_flex, weight = FontWeight.Medium, variationSettings = GoogleSansFlexNumericVariation),
     Font(resId = R.font.google_sans_flex, weight = FontWeight.SemiBold, variationSettings = GoogleSansFlexNumericVariation),
     Font(resId = R.font.google_sans_flex, weight = FontWeight.Bold, variationSettings = GoogleSansFlexNumericVariation),
     Font(resId = R.font.google_sans_flex, weight = FontWeight.ExtraBold, variationSettings = GoogleSansFlexNumericVariation),
-    Font(resId = R.font.google_sans_flex, weight = FontWeight.Black, variationSettings = GoogleSansFlexNumericVariation),
 )
 
 // Exact Google Sans Flex variable settings for top screen headers ("Counter", "Calculator", "History", "Settings"):
@@ -92,7 +88,7 @@ val GoogleSansFlexHeader: FontFamily = FontFamily(
 val GoogleSansFlexDisplay: FontFamily = GoogleSansFlex
 val GoogleSansFlexBody: FontFamily = GoogleSansFlex
 
-private val NumericTokenRegex = Regex("""(?:[₹+\-−±]\s?)?\d[\d,.:]*(?:%|B\b)?""")
+private val NumericTokenRegex = Regex("""(?:[₹$£€+\-−±]\s?)?\d[\d,.:]*(?:%|B\b)?""")
 
 private val NumericSpanStyle = SpanStyle(
     fontFamily = GoogleSansFlexNumeric,

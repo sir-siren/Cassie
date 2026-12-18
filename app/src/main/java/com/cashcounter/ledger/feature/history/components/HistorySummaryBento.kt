@@ -119,7 +119,7 @@ fun HistorySummaryBento(
                             animationSpec = motion.fastEffectsSpec(),
                             label = "hist_win_border_${option.name}",
                         )
-                        val chipScale by animateFloatAsState(
+                        val chipScaleState = animateFloatAsState(
                             targetValue = if (isChipPressed) 0.95f else 1f,
                             animationSpec = motion.fastSpatialSpec(),
                             label = "hist_win_scale_${option.name}",
@@ -137,8 +137,9 @@ fun HistorySummaryBento(
                             modifier = Modifier
                                 .height(38.dp)
                                 .graphicsLayer {
-                                    scaleX = chipScale
-                                    scaleY = chipScale
+                                    val s = chipScaleState.value
+                                    scaleX = s
+                                    scaleY = s
                                 }
                                 .testTag("history_window_${option.name.lowercase()}"),
                         ) {

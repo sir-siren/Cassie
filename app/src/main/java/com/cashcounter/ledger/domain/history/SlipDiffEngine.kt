@@ -38,8 +38,23 @@ object SlipDiffEngine {
         base: CashCountRecord,
         target: CashCountRecord,
     ): SlipDiffResult {
-        val diffs = ArrayList<DenominationDiffRow>(Currencies.INR.denominations.size)
-        for (spec in Currencies.INR.denominations) {
+        val specById = LinkedHashMap<String, DenominationSpec>()
+        for (spec in Currencies.byCode(base.currencyCode).denominations) {
+            specById.putIfAbsent(spec.id, spec)
+        }
+        for (spec in Currencies.byCode(target.currencyCode).denominations) {
+            specById.putIfAbsent(spec.id, spec)
+        }
+        for (id in base.counts.keys + target.counts.keys) {
+            if (!specById.containsKey(id)) {
+                Currencies.specByIdAny(id)?.let { specById[id] = it }
+            }
+        }
+        val orderedSpecs = specById.values.sortedWith(
+            compareBy<DenominationSpec> { it.isCoin }.thenByDescending { it.value },
+        )
+        val diffs = ArrayList<DenominationDiffRow>(orderedSpecs.size)
+        for (spec in orderedSpecs) {
             val baseQty = base.counts[spec.id] ?: BigInteger.ZERO
             val targetQty = target.counts[spec.id] ?: BigInteger.ZERO
             val countDelta = targetQty.subtract(baseQty)

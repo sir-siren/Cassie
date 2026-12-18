@@ -1,6 +1,7 @@
 package com.cashcounter.ledger.feature.counter.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,12 +32,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cashcounter.ledger.R
 import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.GoogleSansFlexNumeric
@@ -55,6 +60,7 @@ import com.cashcounter.ledger.core.model.TillVarianceStatus
 import com.cashcounter.ledger.core.ui.AutoSizeAmountText
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.LocalHapticsEnabled
+import com.cashcounter.ledger.core.ui.RollingAmountText
 import com.cashcounter.ledger.core.ui.filterAsciiDigits
 import com.cashcounter.ledger.core.ui.rememberCursorSafeTextFieldState
 import com.cashcounter.ledger.feature.counter.CashCounterUiState
@@ -102,14 +108,15 @@ fun CounterTotalCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    AutoSizeAmountText(
+                    RollingAmountText(
                         text = state.formattedGrandTotal,
+                        numericValue = state.grandTotal,
                         color = palette.heroAmountColor,
                         maxFontSize = 20.sp,
                         minFontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
                         style = ExpressiveTheme.typography.numericHeadline,
+                        enableScalePulse = false,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("counter_grand_total_text"),
@@ -200,27 +207,51 @@ fun CounterTotalCard(
                     maxLines = 1,
                 )
 
+                val hasTarget = state.expectedAmount != null
+                val isMinimizedTarget = hasTarget && !showTargetInput
+                val pillColors = when {
+                    isMinimizedTarget && state.varianceStatus == TillVarianceStatus.EXCESS ->
+                        palette.creditContainer to palette.onCreditContainer
+                    isMinimizedTarget && state.varianceStatus == TillVarianceStatus.SHORTAGE ->
+                        palette.debitContainer to palette.onDebitContainer
+                    showTargetInput || hasTarget ->
+                        palette.heroBadgeBg to palette.heroBadgeFg
+                    else ->
+                        palette.heroPillBg to palette.heroPillFg
+                }
+                val pillLeadingIcon = when {
+                    isMinimizedTarget && state.varianceStatus == TillVarianceStatus.EXACT_MATCH -> Icons.Filled.CheckCircle
+                    isMinimizedTarget && state.varianceStatus == TillVarianceStatus.EXCESS -> CaisseIcons.TrendingUp
+                    isMinimizedTarget && state.varianceStatus == TillVarianceStatus.SHORTAGE -> CaisseIcons.TrendingDown
+                    else -> CaisseIcons.Flag
+                }
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (showTargetInput) 180f else 0f,
+                    animationSpec = motion.fastSpatialSpec(),
+                    label = "expected_toggle_chevron",
+                )
+
                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                     Surface(
                         onClick = onToggleTargetInput,
                         shape = PiecesBadgeShape,
-                        color = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeBg else palette.heroPillBg,
-                        contentColor = if (showTargetInput || state.expectedAmount != null) palette.heroBadgeFg else palette.heroPillFg,
+                        color = pillColors.first,
+                        contentColor = pillColors.second,
                         modifier = Modifier.testTag("counter_reconcile_toggle"),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = if (compact) 4.5.dp else 6.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = if (compact) 4.5.dp else 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             Icon(
-                                imageVector = CaisseIcons.Flag,
+                                imageVector = pillLeadingIcon,
                                 contentDescription = null,
                                 modifier = Modifier.size(13.dp),
                             )
                             Text(
                                 text = styledNumericText(
-                                    if (state.expectedAmount != null) {
+                                    if (hasTarget) {
                                         "Target ${state.formattedExpectedAmount}"
                                     } else {
                                         "Expected Cash"
@@ -230,6 +261,17 @@ fun CounterTotalCard(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            if (showTargetInput || hasTarget) {
+                                Icon(
+                                    imageVector = CaisseIcons.ExpandMore,
+                                    contentDescription = stringResource(
+                                        if (showTargetInput) R.string.minimize_expected_cash else R.string.expand_expected_cash,
+                                    ),
+                                    modifier = Modifier
+                                        .size(15.dp)
+                                        .graphicsLayer { rotationZ = chevronRotation },
+                                )
+                            }
                         }
                     }
                 }
@@ -250,8 +292,9 @@ fun CounterTotalCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                AutoSizeAmountText(
+                RollingAmountText(
                     text = state.formattedGrandTotal,
+                    numericValue = state.grandTotal,
                     color = palette.heroAmountColor,
                     maxFontSize = when {
                         compact -> 31.sp
@@ -260,7 +303,6 @@ fun CounterTotalCard(
                     },
                     minFontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
                     style = ExpressiveTheme.typography.numericHero,
                     modifier = Modifier
                         .weight(1f)
@@ -349,7 +391,7 @@ fun CounterTotalCard(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = "Expected ₹",
+                                text = "Expected ${state.currency.symbol}",
                                 style = ExpressiveTheme.typography.labelMediumEmphasized,
                                 color = palette.heroCardFg.copy(alpha = 0.90f),
                             )
@@ -407,11 +449,30 @@ fun CounterTotalCard(
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.Filled.Close,
-                                            contentDescription = "Clear expected target",
+                                            contentDescription = stringResource(R.string.clear_expected_cash),
                                             tint = palette.heroAmountColor,
                                             modifier = Modifier.size(14.dp),
                                         )
                                     }
+                                }
+                            }
+                            Surface(
+                                onClick = onToggleTargetInput,
+                                shape = CompactChipShape,
+                                color = palette.heroCardFg.copy(alpha = 0.18f),
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .testTag("counter_expected_minimize"),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = CaisseIcons.ExpandMore,
+                                        contentDescription = stringResource(R.string.minimize_expected_cash),
+                                        tint = palette.heroAmountColor,
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .graphicsLayer { rotationZ = 180f },
+                                    )
                                 }
                             }
                         }

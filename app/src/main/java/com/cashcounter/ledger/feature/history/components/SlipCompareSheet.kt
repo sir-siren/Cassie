@@ -45,6 +45,7 @@ import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.Currencies
+import com.cashcounter.ledger.core.model.CurrencyConfig
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.ui.ApplyWindowBlurBehind
 import com.cashcounter.ledger.core.ui.AutoSizeAmountText
@@ -71,8 +72,8 @@ fun SlipCompareSheet(
     }
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
-    val currency = Currencies.INR
-    val useIndianGrouping = wordsLanguage.usesIndianGrouping
+    val currency = Currencies.byCode(target.currencyCode)
+    val useIndianGrouping = currency.useIndianGrouping && wordsLanguage.usesIndianGrouping
 
     RegisterBackdropBlurEffect()
     ModalBottomSheet(
@@ -124,13 +125,13 @@ fun SlipCompareSheet(
                 CompareSlipHeaderCard(
                     badge = "BASE SLIP",
                     record = base,
-                    useIndianGrouping = useIndianGrouping,
+                    wordsLanguage = wordsLanguage,
                     modifier = Modifier.weight(1f),
                 )
                 CompareSlipHeaderCard(
                     badge = "TARGET SLIP",
                     record = target,
-                    useIndianGrouping = useIndianGrouping,
+                    wordsLanguage = wordsLanguage,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -187,7 +188,7 @@ fun SlipCompareSheet(
                         ) {
                             DeltaMetricBox(
                                 label = "CASH DELTA",
-                                value = formatSignedCurrency(diff.cashDelta, useIndianGrouping),
+                                value = formatSignedCurrency(diff.cashDelta, currency, useIndianGrouping),
                                 sign = diff.cashDelta.signum(),
                                 modifier = Modifier.weight(1f),
                             )
@@ -205,13 +206,13 @@ fun SlipCompareSheet(
                             ) {
                                 DeltaMetricBox(
                                     label = "DIGITAL DELTA",
-                                    value = formatSignedCurrency(diff.digitalDelta, useIndianGrouping),
+                                    value = formatSignedCurrency(diff.digitalDelta, currency, useIndianGrouping),
                                     sign = diff.digitalDelta.signum(),
                                     modifier = Modifier.weight(1f),
                                 )
                                 DeltaMetricBox(
                                     label = "SHIFT TOTAL Δ",
-                                    value = formatSignedCurrency(diff.grandDelta, useIndianGrouping),
+                                    value = formatSignedCurrency(diff.grandDelta, currency, useIndianGrouping),
                                     sign = diff.grandDelta.signum(),
                                     modifier = Modifier.weight(1f),
                                 )
@@ -280,7 +281,7 @@ fun SlipCompareSheet(
                                     )
                                 }
                                 AutoSizeAmountText(
-                                    text = formatSignedCurrency(row.valueDelta, useIndianGrouping),
+                                    text = formatSignedCurrency(row.valueDelta, currency, useIndianGrouping),
                                     color = deltaColor,
                                     maxFontSize = 14.sp,
                                     minFontSize = 10.sp,
@@ -313,12 +314,13 @@ fun SlipCompareSheet(
 private fun CompareSlipHeaderCard(
     badge: String,
     record: CashCountRecord,
-    useIndianGrouping: Boolean,
+    wordsLanguage: WordsLanguage,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
-    val currency = Currencies.INR
+    val currency = Currencies.byCode(record.currencyCode)
+    val useIndianGrouping = currency.useIndianGrouping && wordsLanguage.usesIndianGrouping
     Surface(
         shape = CardShape,
         color = cs.surfaceContainerLowest,
@@ -406,8 +408,12 @@ private fun DeltaMetricBox(
     }
 }
 
-private fun formatSignedCurrency(amount: BigInteger, useIndianGrouping: Boolean): String {
-    val absStr = CurrencyFormatter.formatWhole(amount.abs(), Currencies.INR, useIndianGrouping)
+private fun formatSignedCurrency(
+    amount: BigInteger,
+    currency: CurrencyConfig,
+    useIndianGrouping: Boolean,
+): String {
+    val absStr = CurrencyFormatter.formatWhole(amount.abs(), currency, useIndianGrouping)
     return when {
         amount.signum() > 0 -> "+$absStr"
         amount.signum() < 0 -> "−$absStr"
