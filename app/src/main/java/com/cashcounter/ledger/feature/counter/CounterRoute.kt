@@ -58,6 +58,7 @@ import com.cashcounter.ledger.core.designsystem.CaisseIcons
 import com.cashcounter.ledger.core.designsystem.ExpressiveMorphButton
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
 import com.cashcounter.ledger.core.designsystem.HapticStyle
+import com.cashcounter.ledger.core.designsystem.LocalPowerSaveMode
 import com.cashcounter.ledger.core.export.CashSlipImageExporter
 import com.cashcounter.ledger.core.export.CashSlipPdfExporter
 import com.cashcounter.ledger.core.safety.FailsafeEventBus
@@ -110,10 +111,11 @@ fun CounterRoute(
         }
     }
 
-    // Keep Screen Awake strictly while the Counter screen is active and the setting is enabled.
-    DisposableEffect(context, isActive, state.settings.keepScreenAwake) {
+    val powerSaveMode = LocalPowerSaveMode.current
+    // Keep Screen Awake strictly while Counter is active, enabled, and Battery Saver is off.
+    DisposableEffect(context, isActive, state.settings.keepScreenAwake, powerSaveMode) {
         val window = context.findActivity()?.window
-        val holdAwake = isActive && state.settings.keepScreenAwake
+        val holdAwake = isActive && state.settings.keepScreenAwake && !powerSaveMode
         if (holdAwake && window != null) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }

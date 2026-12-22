@@ -1,3 +1,15 @@
+/**
+ * Statically hoisted Compose shape scale shared across Caisse components.
+ *
+ * Pre-allocates corner shapes (`4dp`, `8dp`, `12dp`, `16dp`, `20dp`) once at process
+ * load to avoid per-frame shape allocations during scrolling and morphing.
+ *
+ * @module core/designsystem/ExpressiveShapes
+ * @fileoverview Hoist reusable corner shape tokens
+ * @version 3.3.0
+ * @since 2.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.core.designsystem
 
 import androidx.compose.foundation.shape.CornerBasedShape
@@ -5,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 private val CrispRadius4Shape: CornerBasedShape = RoundedCornerShape(4.dp)
@@ -14,11 +25,6 @@ private val Radius12Shape: CornerBasedShape = RoundedCornerShape(12.dp)
 private val Radius16Shape: CornerBasedShape = RoundedCornerShape(16.dp)
 private val Radius20Shape: CornerBasedShape = RoundedCornerShape(20.dp)
 
-/**
- * Shape scale matching the Figma Light Theme page (keys/buttons 12dp, cards 16dp,
- * sections 16-20dp, rows/badges 8dp) — statically hoisted for zero-allocation
- * 60 fps rendering across cards, buttons, chips, badges, dialogs, and segmented rows.
- */
 @Immutable
 data class ExpressiveShapes(
     val none: CornerBasedShape = RoundedCornerShape(0.dp),
@@ -42,20 +48,3 @@ val DefaultExpressiveShapes = ExpressiveShapes()
 
 val LocalExpressiveShapes = staticCompositionLocalOf { DefaultExpressiveShapes }
 
-/**
- * Computes segmented-list corner radii: 8dp on outer group ends and active items,
- * and 4dp between adjacent rows in the same list.
- */
-fun segmentedItemCorners(
-    index: Int,
-    count: Int,
-    isEmphasized: Boolean = false,
-    outerRadius: Dp = 8.dp,
-    innerRadius: Dp = 4.dp,
-    activeRadius: Dp = 8.dp,
-): Pair<Dp, Dp> {
-    if (isEmphasized || count <= 1) return activeRadius to activeRadius
-    val top = if (index == 0) outerRadius else innerRadius
-    val bottom = if (index == count - 1) outerRadius else innerRadius
-    return top to bottom
-}

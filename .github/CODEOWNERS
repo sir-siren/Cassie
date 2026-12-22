@@ -1,0 +1,16 @@
+# Default code owner for every file in Caisse
+* @sir-siren
+
+# Security, database encryption, and release automation
+/.github/ @sir-siren
+/app/build.gradle.kts @sir-siren
+/app/proguard-rules.pro @sir-siren
+/app/src/main/java/com/cashcounter/ledger/core/database/ @sir-siren
+/app/src/main/java/com/cashcounter/ledger/core/security/ @sir-siren
+/app/src/main/java/com/cashcounter/ledger/core/safety/ @sir-siren
+/app/src/main/java/com/cashcounter/ledger/domain/settings/backup/ @sir-siren
+/app/src/main/java/com/cashcounter/ledger/data/update/ @sir-siren
+
+# Documentation and architecture diagrams
+/docs/ @sir-siren
+/README.md @sir-siren

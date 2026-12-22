@@ -1,3 +1,15 @@
+/**
+ * Jetpack Glance home screen widget for quick access to Caisse tabs.
+ *
+ * Uses `SizeMode.Exact` with vector graphics, privacy-safe masking, and a
+ * text-only `RemoteViews` fallback when widget composition fails.
+ *
+ * @module widget/CaisseQuickRegisterWidget
+ * @fileoverview Render adaptive home screen register widget
+ * @version 3.3.0
+ * @since 2.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.widget
 
 import android.appwidget.AppWidgetManager
@@ -46,11 +58,6 @@ import com.cashcounter.ledger.MainActivity
 import com.cashcounter.ledger.R
 import com.cashcounter.ledger.navigation.AppDestination
 
-/**
- * Adaptive Material 3 Home Screen Widget for Caisse using Jetpack Glance canonical sizing
- * (`SizeMode.Exact`), zero-bitmap vector graphics, privacy-safe masking, and a zero-bitmap
- * composition error fallback.
- */
 class CaisseQuickRegisterWidget : GlanceAppWidget() {
 
     override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
@@ -93,7 +100,7 @@ class CaisseQuickRegisterWidget : GlanceAppWidget() {
     ) {
         // Zero-bitmap text-only fallback per Glance memory & reliability guidelines.
         val fallback = RemoteViews(context.packageName, android.R.layout.simple_list_item_1).apply {
-            setTextViewText(android.R.id.text1, "Caisse — Tap to open register")
+            setTextViewText(android.R.id.text1, "Caisse: tap to open register")
         }
         AppWidgetManager.getInstance(context).updateAppWidget(appWidgetId, fallback)
     }

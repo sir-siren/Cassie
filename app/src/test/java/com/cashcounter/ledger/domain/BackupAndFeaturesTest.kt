@@ -185,7 +185,7 @@ class BackupAndFeaturesTest {
         assertEquals(BigInteger.valueOf(50L), fastState.coinsTotal)
         assertEquals(BigInteger.valueOf(25L), fastState.totalPieces)
 
-        // Overflow beyond Long.MAX_VALUE / 500 seamlessly falls back to BigInteger
+        // Overflow beyond Long.MAX_VALUE / 500 falls back to BigInteger.
         val hugeCount = "99999999999999999999"
         vm.setCount("N500", hugeCount)
         val expectedNotes = BigInteger(hugeCount).multiply(BigInteger.valueOf(500L))

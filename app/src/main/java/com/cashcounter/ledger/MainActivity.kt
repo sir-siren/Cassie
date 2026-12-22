@@ -1,3 +1,16 @@
+/**
+ * Single launcher Activity hosting the Caisse Compose shell and security gates.
+ *
+ * Configures edge-to-edge bars, applies `FLAG_SECURE` before Frame 1 when enabled,
+ * tracks Battery Saver and reduced-motion flags, enforces biometric unlock on resume,
+ * and allowlists incoming tab launch intents.
+ *
+ * @module app/MainActivity
+ * @fileoverview Host main shell and security gates
+ * @version 3.3.0
+ * @since 3.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger
 
 import android.content.BroadcastReceiver
@@ -104,25 +117,28 @@ class MainActivity : FragmentActivity() {
             val suppressNextStopLock = remember { mutableStateOf(false) }
             val lifecycleOwner = LocalLifecycleOwner.current
 
-            var isPowerSaveMode by remember { mutableStateOf(false) }
-            var firstFrameRendered by remember { mutableStateOf(false) }
-
-            LaunchedEffect(Unit) {
-                withFrameNanos { }
-                firstFrameRendered = true
+            val powerManager = remember {
+                runCatching { getSystemService(PowerManager::class.java) }.getOrNull()
             }
-
-            DisposableEffect(lifecycleOwner, firstFrameRendered) {
-                if (!firstFrameRendered) {
-                    return@DisposableEffect onDispose {}
+            val readLowPowerMode = remember(powerManager) {
+                {
+                    val batterySaver = runCatching { powerManager?.isPowerSaveMode == true }.getOrDefault(false)
+                    val animScale = runCatching {
+                        android.provider.Settings.Global.getFloat(
+                            contentResolver,
+                            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                            1f,
+                        )
+                    }.getOrDefault(1f)
+                    batterySaver || animScale == 0f
                 }
-                val powerManager = runCatching { getSystemService(PowerManager::class.java) }.getOrNull()
-                isPowerSaveMode = runCatching { powerManager?.isPowerSaveMode == true }.getOrDefault(false)
+            }
+            var isPowerSaveMode by remember { mutableStateOf(readLowPowerMode()) }
+
+            DisposableEffect(lifecycleOwner, readLowPowerMode) {
                 val receiver = object : BroadcastReceiver() {
                     override fun onReceive(context: Context?, intent: Intent?) {
-                        isPowerSaveMode = runCatching {
-                            powerManager?.isPowerSaveMode == true
-                        }.getOrDefault(false)
+                        isPowerSaveMode = readLowPowerMode()
                     }
                 }
                 var registered = false
@@ -145,9 +161,7 @@ class MainActivity : FragmentActivity() {
                 val observer = LifecycleEventObserver { _, event ->
                     when (event) {
                         Lifecycle.Event.ON_START -> {
-                            isPowerSaveMode = runCatching {
-                                powerManager?.isPowerSaveMode == true
-                            }.getOrDefault(false)
+                            isPowerSaveMode = readLowPowerMode()
                             registerIfNeeded()
                         }
                         Lifecycle.Event.ON_STOP -> {

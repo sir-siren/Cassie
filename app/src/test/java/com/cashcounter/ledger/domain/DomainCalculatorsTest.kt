@@ -105,7 +105,7 @@ class DomainCalculatorsTest {
 
     @Test
     fun numberToWords_handlesIndianEnglishInternationalHindiMalayalamTamilAndUnlimitedBigInteger() {
-        // 1. Indian English (INR — Rupee / Rupees strictly for English India)
+        // 1. Indian English (INR: Rupee / Rupees for English India)
         assertEquals("Zero Rupees", NumberToWordsConverter.convert(0L, Currencies.INR, WordsLanguage.EN_IN))
         assertEquals("One Rupee Only", NumberToWordsConverter.convert(1L, Currencies.INR, WordsLanguage.EN_IN))
         assertEquals(

@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -138,7 +136,7 @@ fun CaisseFailsafeChipCard(
                         .testTag("failsafe_chip_close"),
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Close,
+                        imageVector = CaisseIcons.Close,
                         contentDescription = "Close notice",
                         tint = cs.onSurface,
                         modifier = Modifier.size(18.dp),

@@ -24,9 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -602,7 +599,7 @@ private fun AboutAndSupportEntryCard(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Rounded.Info,
+                        imageVector = CaisseIcons.Info,
                         contentDescription = null,
                         tint = cs.onSurface,
                         modifier = Modifier.size(20.dp),
@@ -628,7 +625,7 @@ private fun AboutAndSupportEntryCard(
             }
 
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                imageVector = CaisseIcons.KeyboardArrowRight,
                 contentDescription = "Open About and support",
                 tint = cs.onSurfaceVariant,
                 modifier = Modifier.size(22.dp),

@@ -1,3 +1,15 @@
+/**
+ * Encrypted Room database holding cash counts, calculations, and drawer templates.
+ *
+ * Runs on SQLCipher (`version = 4`) with explicit non-destructive migrations from
+ * schema v2 to v3 and v3 to v4 so saved slips stay intact across upgrades.
+ *
+ * @module core/database/AppDatabase
+ * @fileoverview Configure encrypted Room database schema
+ * @version 3.3.0
+ * @since 1.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.core.database
 
 import android.content.Context

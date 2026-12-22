@@ -99,10 +99,11 @@ object CalculatorEngine {
         )
     }
 
-    /** Applies a percentage discount (`amount * (1 - pct/100)`). */
+    /** Applies a percentage discount clamped to `0..100` (`amount * (1 - pct/100)`). */
     fun computeDiscount(amount: BigDecimal, discountPercent: Int): BigDecimal {
+        val clamped = discountPercent.coerceIn(0, 100)
         val factor = BigDecimal.ONE.subtract(
-            BigDecimal.valueOf(discountPercent.toLong()).divide(HUNDRED, MC),
+            BigDecimal.valueOf(clamped.toLong()).divide(HUNDRED, MC),
             MC,
         )
         return amount.multiply(factor, MC).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros()

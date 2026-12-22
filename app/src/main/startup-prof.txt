@@ -1,24 +1,31 @@
-# Caisse v3.0.0 DEX Startup Profile
-# Guides R8 / D8 to pack cold-start classes into primary classes.dex for minimal page faults.
+# Caisse v3.3.0 DEX Startup Profile
+# Guides R8 / D8 to pack the exact Frame-1 Counter graph into primary classes.dex
+# for minimal cold-start page faults.
 Lcom/cashcounter/ledger/CaisseApplication;
 Lcom/cashcounter/ledger/MainActivity;
 Lcom/cashcounter/ledger/CaisseAppKt;
 Lcom/cashcounter/ledger/di/AppContainer;
+Lcom/cashcounter/ledger/core/safety/CaisseCrashShield;
+Lcom/cashcounter/ledger/core/safety/EmergencyDraftStore;
 Lcom/cashcounter/ledger/core/datastore/StartupSnapshotCache;
 Lcom/cashcounter/ledger/core/datastore/PreferencesStore;
 Lcom/cashcounter/ledger/core/designsystem/ThemeKt;
 Lcom/cashcounter/ledger/core/designsystem/ColorKt;
 Lcom/cashcounter/ledger/core/designsystem/TypeKt;
 Lcom/cashcounter/ledger/core/designsystem/ExpressiveComponentsKt;
+Lcom/cashcounter/ledger/core/designsystem/ExpressiveMotionKt;
 Lcom/cashcounter/ledger/core/designsystem/CaisseIcons;
 Lcom/cashcounter/ledger/core/ui/RollingAmountTextKt;
+Lcom/cashcounter/ledger/core/ui/CaisseHaptics;
+Lcom/cashcounter/ledger/core/common/CurrencyFormatter;
 Lcom/cashcounter/ledger/navigation/AppDestination;
 Lcom/cashcounter/ledger/navigation/CaisseNavigationBarKt;
 Lcom/cashcounter/ledger/core/model/UserSettings;
 Lcom/cashcounter/ledger/core/model/Currencies;
+Lcom/cashcounter/ledger/domain/counter/math/NumberToWordsConverter;
 Lcom/cashcounter/ledger/feature/counter/CashCounterViewModel;
+Lcom/cashcounter/ledger/feature/counter/CounterUiState;
 Lcom/cashcounter/ledger/feature/counter/CounterRouteKt;
 Lcom/cashcounter/ledger/feature/counter/CounterScreenKt;
 Lcom/cashcounter/ledger/feature/counter/components/CounterTotalCardKt;
-Lcom/cashcounter/ledger/feature/counter/CounterUiState;
-Lcom/cashcounter/ledger/core/common/CurrencyFormatter;
+Lcom/cashcounter/ledger/feature/counter/components/DenominationRowKt;

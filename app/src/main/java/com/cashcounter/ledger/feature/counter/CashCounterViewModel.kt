@@ -1,3 +1,16 @@
+/**
+ * State holder for the cash counter register, undo/redo stack, and slip saves.
+ *
+ * Debounces draft writes off the main thread, registers a weak emergency draft
+ * supplier with [EmergencyDraftStore], and persists completed slips via
+ * [CashCountRepository].
+ *
+ * @module feature/counter/CashCounterViewModel
+ * @fileoverview Manage counter counts and slip saves
+ * @version 3.3.0
+ * @since 1.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.feature.counter
 
 import androidx.lifecycle.ViewModel
@@ -11,10 +24,11 @@ import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.CurrencyConfig
 import com.cashcounter.ledger.core.model.DenominationSpec
-import com.cashcounter.ledger.core.model.DrawerTemplate
 import com.cashcounter.ledger.core.model.ShiftTag
 import com.cashcounter.ledger.core.model.TillVarianceStatus
+import com.cashcounter.ledger.core.safety.EmergencyDraftStore
 import com.cashcounter.ledger.core.safety.FailsafeEventBus
+import java.lang.ref.WeakReference
 import com.cashcounter.ledger.domain.counter.format.ReceiptFormatter
 import com.cashcounter.ledger.domain.counter.math.BankBundleFormatter
 import com.cashcounter.ledger.domain.counter.math.NumberToWordsConverter
@@ -34,7 +48,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -48,7 +61,7 @@ import java.util.Calendar
 class CashCounterViewModel(
     private val cashCountRepository: CashCountRepository,
     private val preferencesRepository: PreferencesRepository,
-    private val drawerTemplateRepository: DrawerTemplateRepository? = null,
+    @Suppress("UNUSED_PARAMETER") drawerTemplateRepository: DrawerTemplateRepository? = null,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
@@ -78,10 +91,6 @@ class CashCounterViewModel(
         }
         .distinctUntilChanged()
 
-    private val templatesFlow: Flow<List<DrawerTemplate>> =
-        (drawerTemplateRepository?.observeAll()?.catch { emit(emptyList()) } ?: flowOf(emptyList()))
-            .onStart { emit(emptyList()) }
-
     private val frequentPartiesFlow: Flow<List<String>> =
         cashCountRepository.observeFrequentParties(8)
             .catch { emit(emptyList()) }
@@ -91,9 +100,8 @@ class CashCounterViewModel(
         settingsFlow,
         draftFlow,
         undoRedoFlags,
-        templatesFlow,
         frequentPartiesFlow,
-    ) { settings, draft, undoRedo, templates, frequentParties ->
+    ) { settings, draft, undoRedo, frequentParties ->
         val currency = settings.currency
         val useIndianGrouping = settings.effectiveUseIndianGrouping
         if (rowCacheIndianGrouping != useIndianGrouping || rowCacheCurrencyCode != currency.code) {
@@ -269,7 +277,6 @@ class CashCounterViewModel(
             amountInWords = NumberToWordsConverter.convertMinorUnits(grandTotalMinor, currency, settings.wordsLanguage),
             canUndo = undoRedo.first,
             canRedo = undoRedo.second,
-            drawerTemplates = templates,
             frequentParties = frequentParties,
         )
     }
@@ -330,8 +337,43 @@ class CashCounterViewModel(
     }
 
     init {
-        if (preferencesRepository.hasCachedDraftHint()) {
-            viewModelScope.launch(safeHandler) {
+        val draftRef = WeakReference(draftFlow)
+        EmergencyDraftStore.registerCounterSupplier {
+            val d = draftRef.get()?.value ?: return@registerCounterSupplier null
+            EmergencyDraftStore.CounterEmergencyDraft(
+                counts = d.counts,
+                flowType = d.flowType,
+                shiftTag = d.shiftTag,
+                partyName = d.partyName,
+                remark = d.remark,
+                expectedAmountText = d.expectedAmountText,
+            )
+        }
+
+        viewModelScope.launch(Dispatchers.IO + safeHandler) {
+            val recovered = runCatching { EmergencyDraftStore.consumeCounterDraft() }.getOrNull()
+            if (recovered != null) {
+                val parsedExpected = recovered.expectedAmountText
+                    .filter { it.isDigit() }
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { runCatching { BigInteger(it) }.getOrNull() }
+                    ?.takeIf { it.signum() > 0 }
+                draftFlow.update { current ->
+                    if (current.counts.isNotEmpty()) {
+                        current
+                    } else {
+                        current.copy(
+                            counts = recovered.counts,
+                            flowType = recovered.flowType,
+                            shiftTag = recovered.shiftTag,
+                            partyName = recovered.partyName,
+                            remark = recovered.remark,
+                            expectedAmountText = recovered.expectedAmountText,
+                            expectedAmount = parsedExpected,
+                        )
+                    }
+                }
+            } else if (preferencesRepository.hasCachedDraftHint()) {
                 val snapshot = runSuspendCatching { preferencesRepository.loadDraft() }.getOrNull()
                 if (snapshot != null && snapshot.counts.isNotEmpty()) {
                     draftFlow.update { current ->
@@ -523,10 +565,6 @@ class CashCounterViewModel(
         draftFlow.update { it.copy(bankAmountText = filterDigits(rawInput).take(15)) }
     }
 
-    fun clearDigitalSettlement() {
-        draftFlow.update { it.copy(upiAmountText = "", cardAmountText = "", bankAmountText = "") }
-    }
-
     fun clearAll() {
         val current = draftFlow.value
         if (current.counts.isNotEmpty()) {
@@ -568,82 +606,6 @@ class CashCounterViewModel(
             pushUndoSnapshot(current.counts)
         }
         draftFlow.update { it.copy(counts = clean) }
-    }
-
-    fun saveDrawerTemplate(name: String, drawerLabel: String, onResult: (Boolean) -> Unit = {}) {
-        if (saveJob?.isActive == true) return
-        val repo = drawerTemplateRepository
-        val cleanName = name.trim().take(48)
-        val state = uiState.value
-        if (repo == null || cleanName.isEmpty() || state.grandTotal.signum() <= 0) {
-            onResult(false)
-            return
-        }
-        val activeCounts = LinkedHashMap<String, BigInteger>()
-        for (row in state.noteRows) {
-            if (row.isActive) activeCounts[row.spec.id] = row.count
-        }
-        for (row in state.coinRows) {
-            if (row.isActive) activeCounts[row.spec.id] = row.count
-        }
-        val template = DrawerTemplate(
-            id = 0L,
-            name = cleanName,
-            drawerName = drawerLabel.trim().take(36).ifBlank { state.drawerName },
-            counts = activeCounts,
-            totalAmount = state.grandTotal,
-            totalPieces = state.totalPieces,
-            updatedAtMillis = System.currentTimeMillis(),
-        )
-        val job = viewModelScope.launch(safeHandler) {
-            val saved = runSuspendCatching { repo.save(template) }
-                .onFailure { err ->
-                    FailsafeEventBus.reportThrowable("Could not save drawer preset", err)
-                }
-                .isSuccess
-            onResult(saved)
-        }
-        saveJob = job
-        job.invokeOnCompletion { if (saveJob === job) saveJob = null }
-    }
-
-    fun loadDrawerTemplate(template: DrawerTemplate) {
-        val current = draftFlow.value
-        if (current.counts != template.counts) {
-            pushUndoSnapshot(current.counts)
-        }
-        draftFlow.update {
-            it.copy(
-                counts = template.counts,
-                drawerName = template.drawerName.ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME },
-            )
-        }
-    }
-
-    /** Subtracts a saved opening float from current counts (floored at 0 per denomination) to isolate net sales. */
-    fun deductDrawerTemplate(template: DrawerTemplate) {
-        val current = draftFlow.value
-        pushUndoSnapshot(current.counts)
-        val updated = LinkedHashMap<String, BigInteger>()
-        for (spec in uiState.value.currency.denominations) {
-            val curr = current.counts[spec.id] ?: BigInteger.ZERO
-            val sub = template.counts[spec.id] ?: BigInteger.ZERO
-            val net = curr.subtract(sub)
-            if (net.signum() > 0) {
-                updated[spec.id] = net
-            }
-        }
-        draftFlow.update { it.copy(counts = updated) }
-    }
-
-    fun deleteDrawerTemplate(id: Long) {
-        val repo = drawerTemplateRepository ?: return
-        viewModelScope.launch(safeHandler) {
-            runSuspendCatching { repo.delete(id) }
-                .onFailure { err ->
-                    FailsafeEventBus.reportThrowable("Could not delete drawer preset", err)
-                }
-        }
     }
 
     fun loadRecordForEdit(record: CashCountRecord) {

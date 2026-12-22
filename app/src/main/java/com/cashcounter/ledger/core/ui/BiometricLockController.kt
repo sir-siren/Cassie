@@ -1,3 +1,17 @@
+/**
+ * Platform adapter for optional biometric and device PIN app lock.
+ *
+ * Supports Android 7.0 (API 24) through Android 16 (API 36). Uses
+ * `BIOMETRIC_WEAK or DEVICE_CREDENTIAL` on API 30+, and falls back to `BIOMETRIC_WEAK`
+ * with device-credential checks on API 24 to 29 without combining `DEVICE_CREDENTIAL`
+ * and `setNegativeButtonText`.
+ *
+ * @module core/ui/BiometricLockController
+ * @fileoverview Authenticate users with biometric or PIN
+ * @version 3.3.0
+ * @since 2.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.core.ui
 
 import android.app.KeyguardManager
@@ -10,13 +24,6 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 
-/**
- * Isolated platform adapter for optional Biometric / Device PIN App Lock.
- * Compatible with Android 7.0 (API 24) through Android 16 (API 36):
- * - API 30+: uses `BIOMETRIC_WEAK or DEVICE_CREDENTIAL` via [BiometricPrompt.PromptInfo.Builder.setAllowedAuthenticators].
- * - API 24–29: uses `BIOMETRIC_WEAK` with device-credential fallback when screen lock is configured,
- *   never combining `DEVICE_CREDENTIAL` with `setNegativeButtonText`.
- */
 object BiometricLockController {
 
     fun canAuthenticate(context: Context): Boolean {

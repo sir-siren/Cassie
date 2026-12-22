@@ -1,3 +1,16 @@
+/**
+ * Process entry point for the Caisse Android application.
+ *
+ * Owns the lazy [AppContainer], installs [CaisseCrashShield] before any Activity launches,
+ * and pre-warms the bundled font and DataStore preferences on IO threads so Frame 1 avoids
+ * disk stalls.
+ *
+ * @module app/CaisseApplication
+ * @fileoverview Initialize app container and prewarm caches
+ * @version 3.3.0
+ * @since 3.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger
 
 import android.app.Application
@@ -11,14 +24,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/**
- * Application entry point owning the process-scoped [AppContainer] so repositories,
- * DataStore, and lazy database handles survive Activity configuration changes
- * without recreating database or preferences instances.
- *
- * Pre-warms startup snapshot, DataStore preferences, and bundled font cache asynchronously
- * off the main thread in [onCreate] so cold start reaches Frame 1 with zero disk stalls.
- */
 class CaisseApplication : Application() {
     @Volatile
     private var containerInitialized = false
@@ -35,6 +40,8 @@ class CaisseApplication : Application() {
         CaisseCrashShield.install(this)
         appScope.launch {
             runCatching { ResourcesCompat.getFont(this@CaisseApplication, R.font.google_sans_flex) }
+        }
+        appScope.launch {
             runCatching { appContainer.prewarmPreferences() }
         }
     }

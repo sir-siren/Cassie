@@ -323,28 +323,6 @@ fun AutoSizeAmountText(
 }
 
 @Composable
-fun TabularAmountText(
-    text: String,
-    modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.onSurface,
-    fontSize: TextUnit = 16.sp,
-    minFontSize: TextUnit = 12.sp,
-    fontWeight: FontWeight = FontWeight.SemiBold,
-    textAlign: TextAlign = TextAlign.Start,
-) {
-    AutoSizeAmountText(
-        text = text,
-        modifier = modifier,
-        color = color,
-        maxFontSize = fontSize,
-        minFontSize = minFontSize,
-        fontWeight = fontWeight,
-        maxLines = 2,
-        textAlign = textAlign,
-    )
-}
-
-@Composable
 fun EmptyStateBox(
     icon: ImageVector,
     title: String,

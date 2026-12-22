@@ -1,3 +1,16 @@
+/**
+ * Native Android [PdfDocument] exporter for cash count slips and register reports.
+ *
+ * Renders paginated A4 (595 x 842 pt) documents in the light print palette across
+ * Android 7 to 16 via SAF CreateDocument, falling back to a minimal PDF 1.4 writer
+ * when SkPDF is unavailable (for example, in JVM unit tests).
+ *
+ * @module core/export/CashSlipPdfExporter
+ * @fileoverview Export cash slips and ledger PDFs
+ * @version 3.3.0
+ * @since 1.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.core.export
 
 import android.graphics.Canvas
@@ -21,16 +34,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Native Android [PdfDocument] exporter for Caisse Cash Count Slips and Cash Register Reports.
- * Always renders in the crisp New White Theme (pure white page, signature lime hero/header with
- * `#141414` ink border, warm sand `#F2EDDE` table headers, `#FFFBEE` zebra rows, pastel
- * denomination pills) regardless of whether the app is in Light or Dark mode.
- *
- * Produces paginated A4 (595 x 842 pt) printable documents on Android 7–16 using zero external PDF
- * libraries and zero storage permissions (via SAF CreateDocument), with a standards-compliant PDF
- * 1.4 fallback when native SkPDF is unavailable (e.g., JVM unit tests).
- */
 object CashSlipPdfExporter {
 
     private const val PAGE_WIDTH = 595
@@ -254,9 +257,9 @@ object CashSlipPdfExporter {
             canvas.drawColor(Color.WHITE)
 
             val headerTitle = if (shopName.isNotBlank()) {
-                "${shopName.trim().take(26)} — Cash Slip"
+                "${shopName.trim().take(26)} - Cash Slip"
             } else {
-                "Caisse — Cash Count Slip"
+                "Caisse - Cash Count Slip"
             }
             val metaLine = buildString {
                 if (record.drawerName.isNotBlank() && record.drawerName != CashCountRecord.DEFAULT_DRAWER_NAME) {
@@ -413,9 +416,9 @@ object CashSlipPdfExporter {
         var activePage: PdfDocument.Page? = null
         val totalPages = pages.size.coerceAtLeast(1)
         val headerTitle = if (shopName.isNotBlank()) {
-            "${shopName.trim().take(28)} — Cash Register"
+            "${shopName.trim().take(28)} - Cash Register"
         } else {
-            "Caisse — Cash Register History"
+            "Caisse - Cash Register History"
         }
         val headerSubtitle = buildString {
             if (periodLabel.isNotBlank()) append("Period: $periodLabel  •  ")

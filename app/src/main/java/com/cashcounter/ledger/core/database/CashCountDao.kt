@@ -6,13 +6,6 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
-/** Lightweight SQL projection for pre-aggregated cash flow totals (SUM + GROUP BY). */
-data class FlowTotalRow(
-    val flowType: String,
-    val slipCount: Int,
-    val totalAmount: Long,
-)
-
 @Dao
 interface CashCountDao {
     @Query("SELECT * FROM cash_counts ORDER BY timestamp DESC")
@@ -32,12 +25,6 @@ interface CashCountDao {
     fun observeSince(sinceMillis: Long): Flow<List<CashCountEntity>>
 
     @Query(
-        "SELECT flowType, COUNT(*) AS slipCount, COALESCE(SUM(cashTotal), 0) AS totalAmount " +
-            "FROM cash_counts WHERE timestamp >= :sinceMillis GROUP BY flowType",
-    )
-    fun observeFlowTotalsSince(sinceMillis: Long): Flow<List<FlowTotalRow>>
-
-    @Query(
         "SELECT partyName FROM cash_counts " +
             "WHERE TRIM(partyName) != '' " +
             "GROUP BY TRIM(partyName) " +
@@ -47,9 +34,6 @@ interface CashCountDao {
 
     @Query("SELECT * FROM cash_counts ORDER BY timestamp DESC")
     suspend fun getAllOnce(): List<CashCountEntity>
-
-    @Query("SELECT * FROM cash_counts WHERE flowType = :flowType ORDER BY timestamp DESC")
-    fun observeByFlowType(flowType: String): Flow<List<CashCountEntity>>
 
     @Query(
         "SELECT * FROM cash_counts " +

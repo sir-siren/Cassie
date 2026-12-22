@@ -1,10 +1,22 @@
+/**
+ * Currency digit-grouping formatter with a bounded LRU cache.
+ *
+ * Formats whole and minor-unit amounts in Indian (`12,34,567`) or international
+ * (`1,234,567`) grouping while caching up to 128 formatted digit strings for live
+ * typing and scrolling.
+ *
+ * @module core/common/CurrencyFormatter
+ * @fileoverview Format amounts with bounded LRU cache
+ * @version 3.3.0
+ * @since 1.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.core.common
 
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.CurrencyConfig
 import java.math.BigInteger
 import kotlin.math.abs
-import kotlin.math.roundToLong
 
 object CurrencyFormatter {
 
@@ -65,26 +77,6 @@ object CurrencyFormatter {
         }
     }
 
-    fun formatDecimal(
-        amount: Double,
-        currency: CurrencyConfig = Currencies.INR,
-        forceDecimals: Boolean = false,
-        useIndianGrouping: Boolean = currency.useIndianGrouping,
-    ): String {
-        val sign = if (amount < 0.0) "-" else ""
-        val absVal = abs(amount)
-        val totalPaise = (absVal * 100.0).roundToLong()
-        val whole = totalPaise / 100L
-        val fraction = (totalPaise % 100L).toInt()
-        val wholeStr = formatDigits(whole, useIndianGrouping)
-        return if (fraction == 0 && !forceDecimals) {
-            "$sign${currency.symbol}$wholeStr"
-        } else {
-            val fracStr = if (fraction < 10) "0$fraction" else "$fraction"
-            "$sign${currency.symbol}$wholeStr.$fracStr"
-        }
-    }
-
     fun formatDigits(value: Long, indianGrouping: Boolean): String =
         formatDigits(abs(value).toString(), indianGrouping)
 
@@ -92,43 +84,47 @@ object CurrencyFormatter {
         formatDigits(value.abs().toString(), indianGrouping)
 
     fun formatDigits(digits: String, indianGrouping: Boolean): String {
-        if (digits.length <= 3) return digits
-        val cacheKey = if (indianGrouping) "I:$digits" else "G:$digits"
+        val len = digits.length
+        if (len <= 3) return digits
+        val cacheKey = if (indianGrouping) "I$digits" else "G$digits"
         synchronized(cacheLock) {
             digitsCache[cacheKey]?.let { return it }
+            val formatted = buildGroupedDigits(digits, indianGrouping)
+            digitsCache[cacheKey] = formatted
+            return formatted
         }
-        val sb = StringBuilder(digits.length + digits.length / 2)
+    }
+
+    /** Zero-substring grouped digit builder keeping heap churn minimal during live counting. */
+    private fun buildGroupedDigits(digits: String, indianGrouping: Boolean): String {
+        val len = digits.length
+        val sb = StringBuilder(len + len / 2)
         if (indianGrouping) {
             // Indian numbering groups the trailing 3 digits, then pairs to the left: 12,34,567.
-            val lastThree = digits.substring(digits.length - 3)
-            val rest = digits.substring(0, digits.length - 3)
-            var idx = rest.length % 2
+            val restLen = len - 3
+            var idx = restLen % 2
             if (idx > 0) {
-                sb.append(rest, 0, idx)
+                sb.append(digits, 0, idx)
                 sb.append(',')
             }
-            while (idx < rest.length) {
-                sb.append(rest, idx, idx + 2)
+            while (idx < restLen) {
+                sb.append(digits, idx, idx + 2)
                 sb.append(',')
                 idx += 2
             }
-            sb.append(lastThree)
+            sb.append(digits, restLen, len)
         } else {
-            var idx = digits.length % 3
+            var idx = len % 3
             if (idx > 0) {
                 sb.append(digits, 0, idx)
-                if (idx < digits.length) sb.append(',')
+                sb.append(',')
             }
-            while (idx < digits.length) {
+            while (idx < len) {
                 sb.append(digits, idx, idx + 3)
                 idx += 3
-                if (idx < digits.length) sb.append(',')
+                if (idx < len) sb.append(',')
             }
         }
-        val formatted = sb.toString()
-        synchronized(cacheLock) {
-            digitsCache[cacheKey] = formatted
-        }
-        return formatted
+        return sb.toString()
     }
 }

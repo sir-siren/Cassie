@@ -1,3 +1,15 @@
+/**
+ * Plain-text receipt formatter for shareable cash count slips.
+ *
+ * Formats denomination counts, totals, bank bundles, and spoken amounts for SMS,
+ * chat, or clipboard sharing without allocating intermediate lists unnecessarily.
+ *
+ * @module domain/counter/format/ReceiptFormatter
+ * @fileoverview Format shareable plain-text cash slips
+ * @version 3.3.0
+ * @since 1.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.domain.counter.format
 
 import com.cashcounter.ledger.core.common.CurrencyFormatter
@@ -22,7 +34,7 @@ object ReceiptFormatter {
         if (shopName.isNotBlank()) {
             sb.appendLine(shopName.trim().uppercase())
         }
-        sb.appendLine("CAISSE — CASH COUNT SLIP")
+        sb.appendLine("CAISSE - CASH COUNT SLIP")
         sb.appendLine("Date: ${DateFormatter.formatDateTime(record.timestamp)}")
         sb.appendLine("Type: ${record.flowType.label}")
         if (record.drawerName.isNotBlank() && record.drawerName != CashCountRecord.DEFAULT_DRAWER_NAME) {

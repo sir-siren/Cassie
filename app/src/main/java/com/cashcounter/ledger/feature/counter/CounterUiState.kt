@@ -1,3 +1,15 @@
+/**
+ * Immutable UI state models for the Counter tab and denomination rows.
+ *
+ * Declares `@Immutable` state holders plus cached per-currency empty defaults so
+ * Compose skips unchanged subtrees during high-frequency counting updates.
+ *
+ * @module feature/counter/CounterUiState
+ * @fileoverview Define immutable counter UI state
+ * @version 3.3.0
+ * @since 1.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.feature.counter
 
 import androidx.compose.runtime.Immutable
@@ -6,7 +18,6 @@ import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.CurrencyConfig
 import com.cashcounter.ledger.core.model.DenominationSpec
-import com.cashcounter.ledger.core.model.DrawerTemplate
 import com.cashcounter.ledger.core.model.ShiftTag
 import com.cashcounter.ledger.core.model.TillVarianceStatus
 import com.cashcounter.ledger.core.model.UserSettings
@@ -95,7 +106,6 @@ data class CashCounterUiState(
     val amountInWords: String = "Zero Rupees",
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
-    val drawerTemplates: List<DrawerTemplate> = emptyList(),
     val frequentParties: List<String> = emptyList(),
 ) {
     val rows: List<DenominationRowState> get() = noteRows + coinRows
@@ -105,17 +115,21 @@ data class CashCounterUiState(
     companion object {
         val BUNDLE_STEP_OPTIONS: List<Int> = listOf(1, 10, 50, 100)
 
-        private val DEFAULT_NOTE_ROWS: List<DenominationRowState> =
-            Currencies.INR.notes.map { zeroRow(it, Currencies.INR) }
+        private val DEFAULT_NOTE_ROWS_BY_CODE: Map<String, List<DenominationRowState>> =
+            Currencies.all.associate { currency ->
+                currency.code to currency.notes.map { zeroRow(it, currency) }
+            }
 
-        private val DEFAULT_COIN_ROWS: List<DenominationRowState> =
-            Currencies.INR.coins.map { zeroRow(it, Currencies.INR) }
+        private val DEFAULT_COIN_ROWS_BY_CODE: Map<String, List<DenominationRowState>> =
+            Currencies.all.associate { currency ->
+                currency.code to currency.coins.map { zeroRow(it, currency) }
+            }
 
         fun defaultNoteRows(currency: CurrencyConfig = Currencies.INR): List<DenominationRowState> =
-            if (currency.code == Currencies.INR.code) DEFAULT_NOTE_ROWS else currency.notes.map { zeroRow(it, currency) }
+            DEFAULT_NOTE_ROWS_BY_CODE[currency.code] ?: currency.notes.map { zeroRow(it, currency) }
 
         fun defaultCoinRows(currency: CurrencyConfig = Currencies.INR): List<DenominationRowState> =
-            if (currency.code == Currencies.INR.code) DEFAULT_COIN_ROWS else currency.coins.map { zeroRow(it, currency) }
+            DEFAULT_COIN_ROWS_BY_CODE[currency.code] ?: currency.coins.map { zeroRow(it, currency) }
 
         private fun zeroRow(spec: DenominationSpec, currency: CurrencyConfig): DenominationRowState = DenominationRowState(
             spec = spec,

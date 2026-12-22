@@ -1,3 +1,16 @@
+/**
+ * Hardware-backed Android Keystore vault key manager using AES-256-GCM.
+ *
+ * Stores no hardcoded keys or passphrases. Keeps the master key inside Android Keystore
+ * (StrongBox on API 28+ with TEE fallback) and wraps a 256-bit `SecureRandom` database
+ * key in private app storage. Callers must wipe unwrapped bytes via `fill(0)` after use.
+ *
+ * @module core/security/CryptoVault
+ * @fileoverview Wrap and unwrap database master keys
+ * @version 3.3.0
+ * @since 1.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.core.security
 
 import android.content.Context
@@ -16,17 +29,6 @@ import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * Hardware-backed Android Keystore (AES-256-GCM) Vault Key Manager.
- *
- * Security invariants:
- * - Zero hardcoded keys or passphrases anywhere in source or resources.
- * - Master key lives exclusively inside AndroidKeyStore (StrongBox HSM preferred on API 28+,
- *   falling back seamlessly to TEE hardware Keystore when StrongBox is unavailable).
- * - Database encryption key is 256-bit cryptographically random bytes generated via SecureRandom,
- *   wrapped with AES-256-GCM + fresh 12-byte IV, stored inside private app storage.
- * - Callers receive a freshly unwrapped ByteArray and MUST wipe it (`fill(0)`) immediately after use.
- */
 class CryptoVault(context: Context) {
 
     private val appContext = context.applicationContext
@@ -194,7 +196,7 @@ class CryptoVault(context: Context) {
             try {
                 return generateWithSpec(strongBox = true)
             } catch (_: StrongBoxUnavailableException) {
-                // Device lacks dedicated StrongBox chip; seamlessly fall back to TEE Keystore.
+                // Device lacks dedicated StrongBox chip; fall back to TEE Keystore.
             } catch (_: Exception) {
                 // OEM StrongBox driver error; fall back to standard hardware TEE Keystore.
             }

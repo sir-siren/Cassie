@@ -1,3 +1,15 @@
+/**
+ * Arbitrary-precision number-to-words converter across five languages and scales.
+ *
+ * Converts `BigInteger` amounts without overflow into Indian English, International
+ * English, Hindi, Malayalam, or Tamil.
+ *
+ * @module domain/counter/math/NumberToWordsConverter
+ * @fileoverview Convert cash totals into spoken words
+ * @version 3.3.0
+ * @since 1.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.domain.counter.math
 
 import com.cashcounter.ledger.core.model.Currencies
@@ -6,15 +18,6 @@ import com.cashcounter.ledger.core.model.WordsLanguage
 import java.math.BigInteger
 import kotlin.math.abs
 
-/**
- * Pure, allocation-light Number-to-Words converter supporting 5 languages/formats
- * and arbitrary-precision [BigInteger] amounts without overflow:
- * - English (Indian numbering: Thousand, Lakh, Crore)
- * - English (International numbering: Thousand, Million, Billion, Trillion)
- * - Hindi (हिन्दी — authentic 0..99 table + सौ, हज़ार, लाख, करोड़)
- * - Malayalam (മലയാളം — authentic നൂറ്, ആയിരം, ലക്ഷം, കോടി)
- * - Tamil (தமிழ் — authentic நூறு, ஆயிரம், லட்சம், கோடி)
- */
 object NumberToWordsConverter {
 
     private val BIG_LONG_MAX = BigInteger.valueOf(Long.MAX_VALUE)

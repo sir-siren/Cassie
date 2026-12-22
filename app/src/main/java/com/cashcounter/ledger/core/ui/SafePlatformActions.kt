@@ -1,3 +1,16 @@
+/**
+ * Android platform helpers for SAF pickers, staged URI writes, and Toasts.
+ *
+ * Centralizes bounded reads, FileProvider fallback sharing, and export cache cleanup.
+ * Logging records only operation tags and exception types: never financial contents,
+ * backup JSON, passphrases, or user remarks.
+ *
+ * @module core/ui/SafePlatformActions
+ * @fileoverview Isolate platform file IO and toasts
+ * @version 3.3.0
+ * @since 2.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.core.ui
 
 import android.content.Context
@@ -22,18 +35,11 @@ import java.io.IOException
 import java.io.OutputStream
 
 /**
- * Callback provided by [com.cashcounter.ledger.MainActivity] to suppress one ON_STOP App Lock
- * transition when Caisse intentionally launches a system file picker or share sheet.
+ * Suppresses one `ON_STOP` App Lock transition when Caisse intentionally opens a
+ * system file picker or share sheet.
  */
 val LocalExternalPickerGuard = compositionLocalOf<() -> Unit> { {} }
 
-/**
- * Centralized Android platform helpers for SAF pickers, FileProvider fallback sharing,
- * staged temp-file URI writes, bounded reads, and main-thread Toasts.
- *
- * Logging policy: log operation tag and exception metadata only — never log exported financial
- * contents, backup JSON, passphrases, or user remarks.
- */
 object SafePlatformActions {
 
     private const val TAG = "CaissePlatformIO"

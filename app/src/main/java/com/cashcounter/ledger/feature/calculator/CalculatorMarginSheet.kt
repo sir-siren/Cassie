@@ -15,8 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -46,6 +44,7 @@ import com.cashcounter.ledger.core.ui.RegisterBackdropBlurEffect
 import com.cashcounter.ledger.core.ui.caisseTextFieldColors
 import com.cashcounter.ledger.domain.calculator.math.CalculatorEngine
 import java.math.BigDecimal
+import com.cashcounter.ledger.core.designsystem.CaisseIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,7 +115,7 @@ fun CalculatorMarginSheet(
                     )
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close margin calculator")
+                    Icon(CaisseIcons.Close, contentDescription = "Close margin calculator")
                 }
             }
 

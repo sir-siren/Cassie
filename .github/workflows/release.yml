@@ -7,8 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Semantic release tag to publish (e.g. v3.0.2)'
+        description: 'Semantic release tag to publish (e.g. v3.3.0)'
         required: true
+        default: 'v3.3.0'
         type: string
       prerelease:
         description: 'Mark as pre-release (does not trigger in-app latest update)'
@@ -51,7 +52,7 @@ jobs:
                   esac
 
                   if ! [[ "${TAG}" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
-                    echo "::error::Invalid release tag '${RAW_TAG}'. Use Semantic Versioning like v2.10.0 (or v2.11.0-beta.1)."
+                    echo "::error::Invalid release tag '${RAW_TAG}'. Use Semantic Versioning like v3.3.0 (or v3.4.0-beta.1)."
                     exit 1
                   fi
 
@@ -111,7 +112,7 @@ jobs:
                   [ -z "${STORE_PASSWORD}" ] && MISSING="${MISSING} STORE_PASSWORD"
                   [ -z "${KEY_PASSWORD}" ] && MISSING="${MISSING} KEY_PASSWORD"
                   if [ -n "${MISSING}" ]; then
-                    echo "::error::Missing required GitHub Actions secrets:${MISSING}. See docs/action_release.md for setup steps."
+                    echo "::error::Missing required GitHub Actions secrets:${MISSING}. See docs/github-releases.md for setup steps."
                     exit 1
                   fi
                   printf '%s' "${KEYSTORE_BASE64}" | tr -d '[:space:]' | base64 -d > "${RUNNER_TEMP}/caisse-upload.jks"
@@ -119,7 +120,7 @@ jobs:
                     -keystore "${RUNNER_TEMP}/caisse-upload.jks" \
                     -alias upload \
                     -storepass "${STORE_PASSWORD}" >/dev/null 2>&1; then
-                    echo "::error::Could not unlock alias 'upload' in KEYSTORE_BASE64 with STORE_PASSWORD. Verify your keystore alias and password (see docs/action_release.md)."
+                    echo "::error::Could not unlock alias 'upload' in KEYSTORE_BASE64 with STORE_PASSWORD. Verify your keystore alias and password (see docs/github-releases.md)."
                     exit 1
                   fi
 

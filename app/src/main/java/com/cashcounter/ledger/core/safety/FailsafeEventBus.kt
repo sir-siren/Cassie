@@ -1,3 +1,15 @@
+/**
+ * Process-scoped event bus for recoverable runtime error notices.
+ *
+ * Emits bounded, human-readable messages so the UI can show a dismissible chip card
+ * instead of failing silently or exposing raw stack traces and financial inputs.
+ *
+ * @module core/safety/FailsafeEventBus
+ * @fileoverview Publish recoverable runtime safety notices
+ * @version 3.3.0
+ * @since 3.1.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.core.safety
 
 import androidx.compose.runtime.Immutable
@@ -14,12 +26,6 @@ data class FailsafeNotice(
     val detail: String,
 )
 
-/**
- * Zero-leak, process-safe failsafe notification bus.
- * Whenever a recoverable runtime issue is caught, it surfaces a calm, human-readable
- * info chip card with a Close button instead of crashing the app or failing silently.
- * Never records or exposes financial amounts, counts, or raw stack traces.
- */
 object FailsafeEventBus {
     private val nextId = AtomicLong(1L)
     private val _notice = MutableStateFlow<FailsafeNotice?>(null)
@@ -45,7 +51,7 @@ object FailsafeEventBus {
         throwable: Throwable,
     ) {
         val detail = when (throwable) {
-            is OutOfMemoryError -> "Device memory ran low during $actionLabel. Your saved data is safe—try again."
+            is OutOfMemoryError -> "Device memory ran low during $actionLabel. Your saved data is safe. Try again."
             is SecurityException -> "Permission was unavailable for $actionLabel. Please check access and retry."
             is IOException -> "Could not read or write the file during $actionLabel. Please check storage space."
             is ArithmeticException -> "Number was outside safe calculation limits during $actionLabel."

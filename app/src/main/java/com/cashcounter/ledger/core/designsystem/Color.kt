@@ -1,3 +1,15 @@
+/**
+ * Light and OLED Obsidian Dark Material 3 color palettes for Caisse.
+ *
+ * Defines warm cream light surfaces with ink borders and lime primary fills
+ * alongside matching OLED black dark surfaces and semantic accent tokens.
+ *
+ * @module core/designsystem/Color
+ * @fileoverview Define light and OLED dark palettes
+ * @version 3.3.0
+ * @since 1.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.core.designsystem
 
 import androidx.compose.material3.ColorScheme
@@ -7,11 +19,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// =========================================================================
-// Caisse v3.0.0 — Figma "Light Theme" page: warm cream surfaces, ink borders,
-// lime primary fills with dark-olive strokes. Source: Figma file Caisse,
-// page Light Theme (Counter/Calculator/History/Settings frames, 2026-12-10).
-// =========================================================================
+// Light theme palette: warm cream surfaces, ink borders, and lime primary fills
+// derived from the Caisse Figma Light Theme frames (2026-12-10).
 val LightBackground = Color(0xFFFFFBEE)
 val LightOnBackground = Color(0xFF141414)
 val LightSurface = Color(0xFFFFFBEE)
@@ -88,11 +97,8 @@ val LightOnError = Color(0xFFFFFFFF)
 val LightErrorContainer = Color(0xFFFF9A98)
 val LightOnErrorContainer = Color(0xFF57090F)
 
-// =========================================================================
-// Caisse v3.0.0 — OLED Obsidian Dark Theme (Unified Figma Design Language)
-// Mirrors Light Theme proportions, lime/lavender/coral accents, and crisp
-// bordered cards on pure OLED black + carbon obsidian surfaces.
-// =========================================================================
+// OLED Obsidian dark theme: mirrors light proportions and accents on black
+// and carbon surfaces to cut OLED pixel draw.
 val DarkBackground = Color(0xFF000000)
 val DarkOnBackground = Color(0xFFF7F5EE)
 val DarkSurface = Color(0xFF121214)

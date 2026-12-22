@@ -1,3 +1,15 @@
+/**
+ * Synchronous cold-start preference cache mirrored from DataStore.
+ *
+ * Holds under 150 bytes of non-sensitive launch flags so Frame 1 renders in the
+ * chosen theme without a blank flash while DataStore remains the canonical store.
+ *
+ * @module core/datastore/StartupSnapshotCache
+ * @fileoverview Cache launch settings for Frame 1
+ * @version 3.3.0
+ * @since 3.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.core.datastore
 
 import android.content.Context
@@ -6,11 +18,6 @@ import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.UserSettings
 import com.cashcounter.ledger.core.model.WordsLanguage
 
-/**
- * Tiny synchronous cold-start bootstrap snapshot (<150 bytes) mirroring non-sensitive
- * launch preferences so Frame 1 renders immediately on the user's chosen theme
- * with zero blank flash while DataStore remains the canonical source of truth.
- */
 class StartupSnapshotCache(
     context: Context,
     prefsName: String = PREFS_NAME,

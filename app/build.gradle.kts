@@ -1,10 +1,7 @@
-import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
-
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
   alias(libs.plugins.google.devtools.ksp)
-  alias(libs.plugins.google.services)
 }
 
 android {
@@ -15,14 +12,14 @@ android {
     applicationId = "com.cashcounter.ledger"
     minSdk = 24
     targetSdk = 36
-    val rawVersionName = (System.getenv("APP_VERSION_NAME") ?: "3.2.1").trim().removePrefix("v").removePrefix("V")
+    val rawVersionName = (System.getenv("APP_VERSION_NAME") ?: "3.3.0").trim().removePrefix("v").removePrefix("V")
     val semVerMatch = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)$").matchEntire(rawVersionName)
-    val resolvedVersionName = if (semVerMatch != null) rawVersionName else "3.2.1"
+    val resolvedVersionName = if (semVerMatch != null) rawVersionName else "3.3.0"
     val resolvedVersionCode = if (semVerMatch != null) {
       val (maj, min, pat) = semVerMatch.destructured
       (maj.toInt() * 10_000) + (min.toInt() * 100) + pat.toInt()
     } else {
-      30_201
+      30_300
     }
     versionCode = resolvedVersionCode
     versionName = resolvedVersionName
@@ -80,6 +77,16 @@ android {
     jniLibs {
       useLegacyPackaging = false
     }
+    resources {
+      excludes += setOf(
+        "/META-INF/{AL2.0,LGPL2.1}",
+        "/META-INF/LICENSE*",
+        "/META-INF/NOTICE*",
+        "/META-INF/*.kotlin_module",
+        "/META-INF/DEPENDENCIES",
+        "DebugProbesKt.bin",
+      )
+    }
   }
 
   testOptions {
@@ -119,12 +126,9 @@ composeCompiler {
   stabilityConfigurationFiles.add(layout.projectDirectory.file("compose_compiler_config.conf"))
 }
 
-googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
-
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.activity.compose)
-  implementation(libs.androidx.compose.material.icons.core)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.graphics)

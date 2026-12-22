@@ -1,3 +1,15 @@
+/**
+ * Native Android [PdfDocument] exporter for saved calculation history.
+ *
+ * Always renders paginated A4 (595 x 842 pt) tables in the light print palette
+ * across Android 7 to 16 using zero external PDF libraries and SAF CreateDocument.
+ *
+ * @module core/export/CalculationHistoryPdfExporter
+ * @fileoverview Export calculation history to A4 PDF
+ * @version 3.3.0
+ * @since 2.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.core.export
 
 import android.graphics.Canvas
@@ -13,15 +25,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Native Android [PdfDocument] exporter for Caisse saved calculation history.
- * Always renders in the crisp New White Theme (pure white page, signature lime header with
- * `#141414` ink border, warm sand `#F2EDDE` table headers, `#FFFBEE` zebra rows) regardless of
- * whether the app is in Light or Dark mode.
- *
- * Produces clean, paginated A4 (595 x 842 pt) financial reports compatible with Android 7–16
- * using zero external PDF libraries and zero runtime storage permissions (via SAF CreateDocument).
- */
 object CalculationHistoryPdfExporter {
 
     private const val PAGE_WIDTH = 595
@@ -445,7 +448,7 @@ object CalculationHistoryPdfExporter {
         canvas.drawRoundRect(headerRect, 14f, 14f, paints.headerBg)
         canvas.drawRoundRect(headerRect, 14f, 14f, paints.inkStroke)
 
-        val title = if (shopName.isNotBlank()) "${shopName.trim().take(28)} — Calculations" else "Caisse — Calculation History"
+        val title = if (shopName.isNotBlank()) "${shopName.trim().take(28)} - Calculations" else "Caisse - Calculation History"
         canvas.drawText(
             title,
             MARGIN_X + 18f,

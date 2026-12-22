@@ -21,3 +21,10 @@
     public static int d(...);
     public static int i(...);
 }
+
+# Strip Compose debug/trace marker calls in production release builds
+-assumenosideeffects class androidx.compose.runtime.ComposerKt {
+    public static void sourceInformation(androidx.compose.runtime.Composer, java.lang.String);
+    public static void sourceInformationMarkerStart(androidx.compose.runtime.Composer, int, java.lang.String);
+    public static void sourceInformationMarkerEnd(androidx.compose.runtime.Composer);
+}

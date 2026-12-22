@@ -285,7 +285,7 @@ object HistoryAnalyticsEngine {
         return List(weekCount) { idx ->
             val startDay = idx * 7 + 1
             val endDay = minOf(startDay + 6, daysInMonth)
-            val label = "$startDay–$endDay"
+            val label = "$startDay-$endDay"
             buckets[idx].toTrendBucket(label)
         }
     }

@@ -1,0 +1,6 @@
+name = "caisse_proofs"
+version = "0.1.0"
+defaultTargets = ["CaisseProofs"]
+
+[[lean_lib]]
+name = "CaisseProofs"

@@ -1,6 +1,19 @@
+/**
+ * Standalone recovery screen shown after an uncaught process exception.
+ *
+ * Avoids Room, SQLCipher, and DataStore so relaunching works even if storage failed.
+ * Offers copy-code, relaunch, and prefilled GitHub issue reporting without user data.
+ *
+ * @module core/safety/CrashRecoveryActivity
+ * @fileoverview Display crash summary and relaunch actions
+ * @version 3.3.0
+ * @since 3.2.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.core.safety
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,6 +24,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,13 +47,9 @@ import androidx.compose.ui.unit.dp
 import com.cashcounter.ledger.MainActivity
 import com.cashcounter.ledger.core.designsystem.CashLedgerTheme
 import com.cashcounter.ledger.core.designsystem.ExpressiveTheme
+import com.cashcounter.ledger.core.ui.SafePlatformActions
 import com.cashcounter.ledger.core.ui.ShareUtils
 
-/**
- * Standalone, minimal-dependency Recovery Activity shown by [CaisseCrashShield] if an
- * unexpected fatal exception occurs. Never opens Room, SQLCipher, or DataStore, ensuring the
- * user always has a safe one-tap relaunch and sanitized diagnostic code (zero financial data).
- */
 class CrashRecoveryActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,6 +78,22 @@ class CrashRecoveryActivity : ComponentActivity() {
                             text = diagnostic,
                             toastMessage = "Sanitized diagnostic copied",
                         )
+                    },
+                    onReportGitHub = {
+                        val issueUrl = CaisseCrashShield.buildGitHubIssueUrl(diagnosticSummary = diagnostic)
+                        val opened = runCatching {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(issueUrl)))
+                            true
+                        }.getOrDefault(false)
+                        if (!opened) {
+                            ShareUtils.copyToClipboard(
+                                context = this,
+                                label = "Caisse Diagnostic",
+                                text = diagnostic,
+                                toastMessage = "No browser found: diagnostic copied",
+                            )
+                            SafePlatformActions.safeToast(this, "Copied crash code. Open GitHub Issues to report.")
+                        }
                     },
                 )
             }
@@ -99,6 +125,7 @@ private fun CrashRecoveryScreen(
     diagnosticSummary: String,
     onRelaunch: () -> Unit,
     onCopyDiagnostic: () -> Unit,
+    onReportGitHub: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val palette = ExpressiveTheme.palette
@@ -126,7 +153,7 @@ private fun CrashRecoveryScreen(
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = "An unexpected error occurred. Your encrypted database and saved slips remain intact.",
+                text = "An unexpected error occurred. Your saved slips stay safe and your active draft was preserved for relaunch.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = cs.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -154,6 +181,7 @@ private fun CrashRecoveryScreen(
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
                         .testTag("crash_recovery_copy_button"),
                 ) {
                     Text("Copy Code")
@@ -163,10 +191,21 @@ private fun CrashRecoveryScreen(
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
                         .testTag("crash_recovery_relaunch_button"),
                 ) {
                     Text("Relaunch Caisse")
                 }
+            }
+            OutlinedButton(
+                onClick = onReportGitHub,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("crash_recovery_github_button"),
+            ) {
+                Text("Report Issue on GitHub")
             }
         }
     }

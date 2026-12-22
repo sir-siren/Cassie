@@ -22,9 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -220,7 +217,7 @@ fun CounterTotalCard(
                         palette.heroPillBg to palette.heroPillFg
                 }
                 val pillLeadingIcon = when {
-                    isMinimizedTarget && state.varianceStatus == TillVarianceStatus.EXACT_MATCH -> Icons.Filled.CheckCircle
+                    isMinimizedTarget && state.varianceStatus == TillVarianceStatus.EXACT_MATCH -> CaisseIcons.CheckCircle
                     isMinimizedTarget && state.varianceStatus == TillVarianceStatus.EXCESS -> CaisseIcons.TrendingUp
                     isMinimizedTarget && state.varianceStatus == TillVarianceStatus.SHORTAGE -> CaisseIcons.TrendingDown
                     else -> CaisseIcons.Flag
@@ -448,7 +445,7 @@ fun CounterTotalCard(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = Icons.Filled.Close,
+                                            imageVector = CaisseIcons.Close,
                                             contentDescription = stringResource(R.string.clear_expected_cash),
                                             tint = palette.heroAmountColor,
                                             modifier = Modifier.size(14.dp),
@@ -483,8 +480,8 @@ fun CounterTotalCard(
                             TillVarianceStatus.EXACT_MATCH -> Quad(
                                 palette.heroBadgeBg,
                                 palette.heroBadgeFg,
-                                Icons.Filled.CheckCircle,
-                                "Exact Match — Till Balanced",
+                                CaisseIcons.CheckCircle,
+                                "Exact Match: Till Balanced",
                             )
                             TillVarianceStatus.EXCESS -> Quad(
                                 palette.creditContainer,

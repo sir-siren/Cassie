@@ -91,7 +91,7 @@ class CaisseViewModelAndDbTest {
         assertEquals("₹130", stateLarge.formattedCoinsTotal)
         assertEquals(BigInteger.valueOf(50_018L), stateLarge.totalPieces)
 
-        // Per-row clear ₹500 only — ₹200 note and coins must remain intact
+        // Per-row clear ₹500 only: ₹200 note and coins must remain intact.
         counterVm.clearDenomination("N500")
         val afterRowClear = counterVm.uiState.first { it.grandTotal == BigInteger.valueOf(2_130L) }
         assertEquals(BigInteger.ZERO, afterRowClear.noteRows.first { it.spec.id == "N500" }.count)

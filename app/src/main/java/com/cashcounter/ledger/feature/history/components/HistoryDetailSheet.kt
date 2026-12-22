@@ -16,9 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -372,7 +369,7 @@ fun HistoryDetailContent(
                     .weight(1.25f)
                     .testTag("history_reload_button"),
             ) {
-                Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(CaisseIcons.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Load in Counter", style = ExpressiveTheme.typography.labelLargeEmphasized)
             }
@@ -402,7 +399,7 @@ fun HistoryDetailContent(
                 ),
                 ConnectedActionItem(
                     label = "Share",
-                    icon = Icons.Filled.Share,
+                    icon = CaisseIcons.Share,
                     containerColor = cs.tertiaryContainer,
                     contentColor = cs.onTertiaryContainer,
                     onClick = onShare,

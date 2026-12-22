@@ -1,3 +1,16 @@
+/**
+ * State holder for the business calculator and calculation history.
+ *
+ * Evaluates decimal-exact expressions via [CalculatorEngine], registers a weak
+ * emergency supplier with [EmergencyDraftStore], and forwards rounded totals to
+ * the Counter target when requested.
+ *
+ * @module feature/calculator/CalculatorViewModel
+ * @fileoverview Manage calculator math and history state
+ * @version 3.3.0
+ * @since 1.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.feature.calculator
 
 import androidx.lifecycle.ViewModel
@@ -6,7 +19,9 @@ import androidx.lifecycle.viewModelScope
 import com.cashcounter.ledger.core.common.runSuspendCatching
 import com.cashcounter.ledger.core.common.safeCoroutineExceptionHandler
 import com.cashcounter.ledger.core.model.CalculationRecord
+import com.cashcounter.ledger.core.safety.EmergencyDraftStore
 import com.cashcounter.ledger.core.safety.FailsafeEventBus
+import java.lang.ref.WeakReference
 import com.cashcounter.ledger.domain.calculator.math.CalculatorEngine
 import com.cashcounter.ledger.domain.calculator.repository.CalculatorHistoryRepository
 import com.cashcounter.ledger.domain.settings.repository.PreferencesRepository
@@ -36,6 +51,21 @@ class CalculatorViewModel(
     }
     private val draftFlow = MutableStateFlow(CalculatorDraft())
     private var saveJob: Job? = null
+
+    init {
+        val calcDraftRef = WeakReference(draftFlow)
+        EmergencyDraftStore.registerCalculatorSupplier {
+            calcDraftRef.get()?.value?.expression
+        }
+        viewModelScope.launch(Dispatchers.IO + safeHandler) {
+            val recoveredExpr = runCatching { EmergencyDraftStore.consumeCalculatorExpression() }.getOrNull()
+            if (!recoveredExpr.isNullOrBlank()) {
+                draftFlow.update { current ->
+                    if (current.expression.isNotEmpty()) current else current.copy(expression = recoveredExpr)
+                }
+            }
+        }
+    }
 
     val uiState: StateFlow<CalculatorUiState> = combine(
         preferencesRepository.settings,

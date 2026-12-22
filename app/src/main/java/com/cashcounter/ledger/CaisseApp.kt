@@ -1,3 +1,16 @@
+/**
+ * Root Compose shell coordinating onboarding, adaptive navigation, and lazy tabs.
+ *
+ * Instantiates each tab's ViewModel on first visit or cross-tab handoff, switches
+ * between bottom navigation bar and navigation rail by window width, and applies
+ * conditional backdrop blur when API 31+ and normal power mode allow it.
+ *
+ * @module app/CaisseApp
+ * @fileoverview Coordinate root shell and lazy tabs
+ * @version 3.3.0
+ * @since 3.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger
 
 import android.graphics.RenderEffect
@@ -130,39 +143,55 @@ fun CashLedgerAppShell(
     }
 
     val counterVmProvider: () -> CashCounterViewModel = remember(storeOwner, container) {
-        val factory = CashCounterViewModel.Factory(
-            cashCountRepository = container.cashCountRepository,
-            preferencesRepository = container.preferencesRepository,
-            drawerTemplateRepository = container.drawerTemplateRepository,
-        )
-        return@remember { ViewModelProvider(storeOwner, factory)[CashCounterViewModel::class.java] }
+        return@remember {
+            ViewModelProvider(
+                storeOwner,
+                CashCounterViewModel.Factory(
+                    cashCountRepository = container.cashCountRepository,
+                    preferencesRepository = container.preferencesRepository,
+                    drawerTemplateRepository = container.drawerTemplateRepository,
+                ),
+            )[CashCounterViewModel::class.java]
+        }
     }
     val calculatorVmProvider: () -> CalculatorViewModel = remember(storeOwner, container) {
-        val factory = CalculatorViewModel.Factory(
-            historyRepository = container.calculatorHistoryRepository,
-            preferencesRepository = container.preferencesRepository,
-            defaultDispatcher = Dispatchers.Default,
-        )
-        return@remember { ViewModelProvider(storeOwner, factory)[CalculatorViewModel::class.java] }
+        return@remember {
+            ViewModelProvider(
+                storeOwner,
+                CalculatorViewModel.Factory(
+                    historyRepository = container.calculatorHistoryRepository,
+                    preferencesRepository = container.preferencesRepository,
+                    defaultDispatcher = Dispatchers.Default,
+                ),
+            )[CalculatorViewModel::class.java]
+        }
     }
     val historyVmProvider: () -> HistoryViewModel = remember(storeOwner, container) {
-        val factory = HistoryViewModel.Factory(
-            cashCountRepository = container.cashCountRepository,
-            preferencesRepository = container.preferencesRepository,
-        )
-        return@remember { ViewModelProvider(storeOwner, factory)[HistoryViewModel::class.java] }
+        return@remember {
+            ViewModelProvider(
+                storeOwner,
+                HistoryViewModel.Factory(
+                    cashCountRepository = container.cashCountRepository,
+                    preferencesRepository = container.preferencesRepository,
+                ),
+            )[HistoryViewModel::class.java]
+        }
     }
     val settingsVmProvider: () -> SettingsViewModel = remember(storeOwner, container) {
-        val factory = SettingsViewModel.Factory(
-            preferencesRepository = container.preferencesRepository,
-            cashCountRepository = container.cashCountRepository,
-            calculatorHistoryRepository = container.calculatorHistoryRepository,
-            wipeAllAction = { container.wipeAllEncryptedData() },
-            drawerTemplateRepository = container.drawerTemplateRepository,
-            appUpdateRepository = container.appUpdateRepository,
-            backupRestoreExecutor = container.backupRestoreExecutor,
-        )
-        return@remember { ViewModelProvider(storeOwner, factory)[SettingsViewModel::class.java] }
+        return@remember {
+            ViewModelProvider(
+                storeOwner,
+                SettingsViewModel.Factory(
+                    preferencesRepository = container.preferencesRepository,
+                    cashCountRepository = container.cashCountRepository,
+                    calculatorHistoryRepository = container.calculatorHistoryRepository,
+                    wipeAllAction = { container.wipeAllEncryptedData() },
+                    drawerTemplateRepository = container.drawerTemplateRepository,
+                    appUpdateRepository = container.appUpdateRepository,
+                    backupRestoreExecutor = container.backupRestoreExecutor,
+                ),
+            )[SettingsViewModel::class.java]
+        }
     }
 
     CashLedgerAppContentLazy(
@@ -305,9 +334,6 @@ private fun CashLedgerAppContentLazy(
         }
     }
 
-    val counterListState = rememberLazyListState()
-    val historyListState = rememberLazyListState()
-    val settingsListState = rememberLazyListState()
     val context = LocalContext.current
     val view = LocalView.current
     val hapticsEnabled = LocalHapticsEnabled.current
@@ -364,19 +390,23 @@ private fun CashLedgerAppContentLazy(
     val failsafeNotice by FailsafeEventBus.notice.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val supportsRootBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !powerSaveMode
-    val targetBlurPx = if (supportsRootBlur && backdropBlurState.isBlurred) {
-        with(density) { 10.dp.toPx() }
+    val blurRadiusPxState = if (supportsRootBlur) {
+        val targetBlurPx = if (backdropBlurState.isBlurred) {
+            with(density) { 10.dp.toPx() }
+        } else {
+            0f
+        }
+        animateFloatAsState(
+            targetValue = targetBlurPx,
+            animationSpec = tween(
+                durationMillis = if (backdropBlurState.isBlurred) 190 else 260,
+                easing = ExpressiveEasing.EmphasizedDecelerate,
+            ),
+            label = "root_modal_backdrop_blur_px",
+        )
     } else {
-        0f
+        null
     }
-    val blurRadiusPxState = animateFloatAsState(
-        targetValue = targetBlurPx,
-        animationSpec = tween(
-            durationMillis = if (backdropBlurState.isBlurred) 190 else 260,
-            easing = ExpressiveEasing.EmphasizedDecelerate,
-        ),
-        label = "root_modal_backdrop_blur_px",
-    )
 
     val initialContainerPx = LocalWindowInfo.current.containerSize
     var rootSizePx by remember { mutableStateOf(initialContainerPx) }
@@ -397,7 +427,7 @@ private fun CashLedgerAppContentLazy(
                         }
                     }
                     .graphicsLayer {
-                        if (supportsRootBlur) {
+                        if (supportsRootBlur && blurRadiusPxState != null) {
                             val r = blurRadiusPxState.value
                             renderEffect = if (r > 0.25f) {
                                 RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP)
@@ -411,8 +441,10 @@ private fun CashLedgerAppContentLazy(
                     }
                     .then(keyboardShortcutModifier),
             ) {
-                val windowTier = WindowSizeTier.fromWidth(rootWidthDp)
-                val windowPosture = WindowPosture.resolve(rootWidthDp, rootHeightDp)
+                val windowTier = remember(rootWidthDp) { WindowSizeTier.fromWidth(rootWidthDp) }
+                val windowPosture = remember(rootWidthDp, rootHeightDp) {
+                    WindowPosture.resolve(rootWidthDp, rootHeightDp)
+                }
                 val palette = ExpressiveTheme.palette
                 val defaultBg = MaterialTheme.colorScheme.background
 
@@ -483,7 +515,7 @@ private fun CashLedgerAppContentLazy(
                                         viewModel = remember(counterViewModelProvider) { counterViewModelProvider() },
                                         windowTier = windowTier,
                                         modifier = Modifier.fillMaxSize(),
-                                        listState = counterListState,
+                                        listState = rememberLazyListState(),
                                         isActive = isSelected,
                                     )
                                     AppDestination.CALCULATOR -> CalculatorRoute(
@@ -508,7 +540,7 @@ private fun CashLedgerAppContentLazy(
                                             selectTab(AppDestination.COUNTER)
                                         },
                                         modifier = Modifier.fillMaxSize(),
-                                        listState = historyListState,
+                                        listState = rememberLazyListState(),
                                     )
                                     AppDestination.SETTINGS -> SettingsRoute(
                                         viewModel = remember(settingsViewModelProvider) { settingsViewModelProvider() },
@@ -522,7 +554,7 @@ private fun CashLedgerAppContentLazy(
                                             settingsVm.dismissPendingRestore()
                                         },
                                         modifier = Modifier.fillMaxSize(),
-                                        listState = settingsListState,
+                                        listState = rememberLazyListState(),
                                     )
                                 }
                             }

@@ -1,3 +1,15 @@
+/**
+ * Manual process-scoped dependency container for Caisse.
+ *
+ * Defers SQLCipher and Android Keystore initialization until the first IO call so
+ * cold start renders the first interactive frame without blocking the main thread.
+ *
+ * @module di/AppContainer
+ * @fileoverview Wire lazy repositories and encryption handles
+ * @version 3.3.0
+ * @since 3.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.di
 
 import android.content.Context
@@ -28,11 +40,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Process-scoped manual dependency container owned by [com.cashcounter.ledger.CaisseApplication].
- * All SQLCipher and AndroidKeyStore initialization is deferred until first I/O call so cold start
- * reaches the first interactive frame without blocking the main thread.
- */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
     private val maintenanceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

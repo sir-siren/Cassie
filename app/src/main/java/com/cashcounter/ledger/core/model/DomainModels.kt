@@ -1,9 +1,19 @@
+/**
+ * Pure Kotlin domain models and currency denomination tables for Caisse.
+ *
+ * Defines `INR`, `USD`, `GBP`, and `EUR` banknotes and coins (excluding discontinued
+ * `€500`) without Android or Compose imports; Compose stability is declared in
+ * `compose_compiler_config.conf`.
+ *
+ * @module core/model/DomainModels
+ * @fileoverview Define domain models and currency tables
+ * @version 3.3.0
+ * @since 1.0.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.core.model
 
 import java.math.BigInteger
-
-// Compose stability for all types in this package is declared in compose_compiler_config.conf,
-// keeping domain models completely free of Jetpack Compose or Android UI dependencies.
 
 data class DenominationSpec(
     val id: String,
@@ -49,7 +59,7 @@ object Currencies {
     private const val RARE_TENDER_NOTE = "*Valid legal tender, but rarely seen in everyday circulation."
 
     /**
-     * India — Indian Rupee (₹ INR) banknotes and coins.
+     * India: Indian Rupee (₹ INR) banknotes and coins.
      * Banknotes: ₹10, ₹20, ₹50, ₹100, ₹200, ₹500
      * Coins: ₹1, ₹2, ₹5, ₹10, ₹20
      */
@@ -79,7 +89,7 @@ object Currencies {
     )
 
     /**
-     * United States — US Dollar ($ USD) banknotes and coins.
+     * United States: US Dollar ($ USD) banknotes and coins.
      * Banknotes: $1, $2*, $5, $10, $20, $50, $100
      * Coins: 1¢, 5¢, 10¢, 25¢, 50¢*, $1*
      */
@@ -112,7 +122,7 @@ object Currencies {
     )
 
     /**
-     * United Kingdom — British Pound (£ GBP) banknotes and coins.
+     * United Kingdom: British Pound (£ GBP) banknotes and coins.
      * Banknotes: £5, £10, £20, £50
      * Coins: 1p, 2p, 5p, 10p, 20p, 50p, £1, £2
      */
@@ -143,7 +153,7 @@ object Currencies {
     )
 
     /**
-     * Eurozone — Euro (€ EUR) banknotes and coins.
+     * Eurozone: Euro (€ EUR) banknotes and coins.
      * Banknotes: €5, €10, €20, €50, €100, €200 (€500 discontinued)
      * Coins: 1c, 2c, 5c, 10c, 20c, 50c, €1, €2
      */

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability (private report)
+    url: https://github.com/sir-siren/Cassie/security/advisories/new
+    about: Report encryption, backup, SQLCipher, or updater vulnerabilities privately.
+  - name: Documentation and setup guides
+    url: https://github.com/sir-siren/Cassie/blob/main/docs/index.md
+    about: Read development, architecture, performance, and release guides before filing an issue.

@@ -18,9 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -244,7 +241,7 @@ fun RegisterEntryCard(
                         partyField.clear()
                     }) {
                         Icon(
-                            imageVector = Icons.Filled.Close,
+                            imageVector = CaisseIcons.Close,
                             contentDescription = "Clear party name",
                             modifier = Modifier.size(16.dp),
                         )
@@ -276,7 +273,7 @@ fun RegisterEntryCard(
                         remarkField.clear()
                     }) {
                         Icon(
-                            imageVector = Icons.Filled.Close,
+                            imageVector = CaisseIcons.Close,
                             contentDescription = "Clear remark",
                             modifier = Modifier.size(16.dp),
                         )
@@ -364,7 +361,7 @@ fun RegisterEntryCard(
                     .weight(1f)
                     .testTag("counter_share_button"),
             ) {
-                Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(CaisseIcons.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Share",

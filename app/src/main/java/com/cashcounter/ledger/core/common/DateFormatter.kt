@@ -93,11 +93,6 @@ object DateFormatter {
     fun formatDayHeader(timestamp: Long): String =
         formatDayHeader(timestamp, computeDayBounds())
 
-    fun isToday(timestamp: Long): Boolean {
-        val bounds = computeDayBounds()
-        return timestamp >= bounds.startOfTodayMillis && timestamp < bounds.startOfTomorrowMillis
-    }
-
     /**
      * Returns midnight local-time epoch millis for [daysBack] days ago
      * (`0` = start of today, `6` = 7-day window including today, `29` = 30-day window).

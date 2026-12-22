@@ -749,7 +749,7 @@ private fun CalculatorKeypad(
             CalcTextKey("+", opBg, opFg, { onOperator('+') }, keyRestingRadius, keyPressedRadius, Modifier.weight(1f).fillMaxHeight().testTag("calc_key_add"), isOperator = true, hapticStyle = HapticStyle.WAVE_SYMBOL, border = opBorder)
         }
         // Bottom row: Left half = full 2-column matte-black 0 key (pixel-aligned with columns 1-2);
-        // Right half = '.' and vibrant lavender-violet '=' (pixel-aligned with columns 3-4).
+        // Right half = '.' and lavender-violet '=' (pixel-aligned with columns 3-4).
         Row(
             modifier = Modifier.fillMaxWidth().weight(1f),
             horizontalArrangement = Arrangement.spacedBy(keyGap),

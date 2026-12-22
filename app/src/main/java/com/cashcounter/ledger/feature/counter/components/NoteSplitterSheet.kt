@@ -20,8 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -165,7 +163,7 @@ fun NoteSplitterSheet(
                     )
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close note splitter")
+                    Icon(CaisseIcons.Close, contentDescription = "Close note splitter")
                 }
             }
 
@@ -341,7 +339,7 @@ fun NoteSplitterSheet(
                         ExpressiveMorphButton(
                             onClick = {
                                 val text = buildString {
-                                    appendLine("EXACT CHANGE SPLIT — ${CurrencyFormatter.formatWhole(exactPlan.targetAmount, currency, useIndianGrouping)}")
+                                    appendLine("EXACT CHANGE SPLIT - ${CurrencyFormatter.formatWhole(exactPlan.targetAmount, currency, useIndianGrouping)}")
                                     exactPlan.breakdown.forEach { (id, qty) ->
                                         val spec = currency.denominations.firstOrNull { it.id == id } ?: return@forEach
                                         val subMinor = spec.subtotalMinor(qty)

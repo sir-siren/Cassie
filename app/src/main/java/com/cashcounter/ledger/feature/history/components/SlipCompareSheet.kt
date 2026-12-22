@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -152,14 +150,14 @@ fun SlipCompareSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.CheckCircle,
+                            imageVector = CaisseIcons.CheckCircle,
                             contentDescription = null,
                             tint = palette.onCreditContainer,
                             modifier = Modifier.size(22.dp),
                         )
                         Column {
                             Text(
-                                text = "Exact Match — Zero Variance",
+                                text = "Exact Match: Zero Variance",
                                 style = ExpressiveTheme.typography.titleSmallEmphasized,
                                 color = palette.onCreditContainer,
                             )

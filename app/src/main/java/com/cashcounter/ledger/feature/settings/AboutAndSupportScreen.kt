@@ -31,10 +31,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -500,7 +496,7 @@ private fun AboutTopAppBar(
                     .testTag("about_back_button"),
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    imageVector = CaisseIcons.ArrowBack,
                     contentDescription = "Back",
                     tint = cs.onSurface,
                 )
@@ -564,7 +560,7 @@ private fun AboutTopAppBar(
                     .testTag("about_search_button"),
             ) {
                 Icon(
-                    imageVector = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                    imageVector = if (searchExpanded) CaisseIcons.Close else CaisseIcons.Search,
                     contentDescription = if (searchExpanded) "Close search" else "Search",
                     tint = cs.onSurface,
                 )

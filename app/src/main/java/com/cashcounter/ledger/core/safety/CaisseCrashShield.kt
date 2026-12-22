@@ -1,3 +1,16 @@
+/**
+ * Process-level uncaught exception shield with sanitized crash reporting.
+ *
+ * Flushes active drafts via [EmergencyDraftStore], persists a 10-second crash-loop breaker
+ * in app-private `no_backup` storage, and launches [CrashRecoveryActivity] with only
+ * exception class, top stack frames, app version, and API level (never user financial data).
+ *
+ * @module core/safety/CaisseCrashShield
+ * @fileoverview Catch fatal crashes and sanitize reports
+ * @version 3.3.0
+ * @since 3.2.0
+ * @license MIT
+ */
 package com.cashcounter.ledger.core.safety
 
 import android.content.Context
@@ -7,31 +20,23 @@ import android.os.Process
 import android.util.Log
 import com.cashcounter.ledger.BuildConfig
 import java.io.File
+import java.net.URLEncoder
 import kotlin.system.exitProcess
 
-/**
- * Process-level Failsafe "No-Crash" Shield for Caisse.
- *
- * Security & reliability invariants:
- * - Zero financial amounts, party names, remarks, counts, or encryption keys are EVER written
- *   into diagnostic payloads. Only exception class name, top sanitized stack frames inside
- *   `com.cashcounter.ledger.*`, app version, and Android API level are retained.
- * - Includes a strict 10-second crash-loop breaker persisted in app-private `no_backup` storage
- *   so if an OS/device fault triggers back-to-back crashes, Caisse delegates immediately to the
- *   default Android handler instead of trapping the user in an infinite recovery loop.
- * - Idempotent `install(context)` so Robolectric or repeated initialization never double-wraps.
- */
 object CaisseCrashShield {
 
     private const val TAG = "CaisseCrashShield"
     private const val LOOP_MARKER_FILE = "caisse_crash_ts.txt"
     private const val CRASH_LOOP_WINDOW_MS = 10_000L
     private const val MAX_STACK_FRAMES = 8
+    private const val MAX_ISSUE_URL_LENGTH = 1_800
+    private val SAFE_REPO_REGEX = Regex("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
 
     @Volatile
     private var installed = false
 
     fun install(context: Context) {
+        EmergencyDraftStore.attachContext(context)
         if (Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) return
         if (installed) return
         synchronized(this) {
@@ -65,6 +70,8 @@ object CaisseCrashShield {
             return false
         }
         recordCrashTimestamp(appContext, now)
+        // Flush active Counter / Calculator work before process exit so zero input is lost.
+        EmergencyDraftStore.flushFromSuppliers(appContext)
 
         val summary = buildSanitizedDiagnostic(
             throwable = throwable,
@@ -118,6 +125,57 @@ object CaisseCrashShield {
                 append(frames)
             }
         }.trimEnd()
+    }
+
+    /**
+     * Builds a strictly validated, length-capped GitHub new-issue URL containing ONLY the
+     * sanitized diagnostic summary (never financial amounts, names, remarks, or keys).
+     */
+    fun buildGitHubIssueUrl(
+        diagnosticSummary: String,
+        repo: String = BuildConfig.GITHUB_REPO,
+        versionName: String = BuildConfig.VERSION_NAME,
+    ): String {
+        val safeRepo = repo.trim().takeIf { SAFE_REPO_REGEX.matches(it) } ?: "sir-siren/Cassie"
+        val safeDiagnostic = diagnosticSummary
+            .filter { ch -> ch == '\n' || (!ch.isISOControl() && ch != '\u0000') }
+            .trim()
+            .take(900)
+        val exceptionType = safeDiagnostic
+            .lineSequence()
+            .firstOrNull { it.startsWith("Type:") }
+            ?.removePrefix("Type:")
+            ?.trim()
+            ?.filter { it.isLetterOrDigit() || it == '_' || it == '$' }
+            ?.take(48)
+            ?.ifEmpty { "UnexpectedError" }
+            ?: "UnexpectedError"
+
+        val title = "Crash: $exceptionType (v$versionName)"
+        val body = buildString {
+            appendLine("## Crash Report (Sanitized)")
+            appendLine()
+            appendLine("```text")
+            appendLine(safeDiagnostic)
+            appendLine("```")
+            appendLine()
+            appendLine("## What I was doing")
+            appendLine("_Please describe the steps right before the crash (do not include real cash amounts or customer names)._")
+        }.trimEnd()
+
+        val encodedTitle = URLEncoder.encode(title, "UTF-8")
+        val encodedBody = URLEncoder.encode(body, "UTF-8")
+        val base = "https://github.com/$safeRepo/issues/new?title=$encodedTitle&body="
+        val remaining = (MAX_ISSUE_URL_LENGTH - base.length).coerceAtLeast(0)
+        val safeBody = if (encodedBody.length <= remaining) {
+            encodedBody
+        } else {
+            // Avoid slicing inside a `%XX` escape sequence.
+            val cut = encodedBody.take(remaining)
+            val lastPct = cut.lastIndexOf('%')
+            if (lastPct >= 0 && lastPct > cut.length - 3) cut.substring(0, lastPct) else cut
+        }
+        return base + safeBody
     }
 
     internal fun isWithinCrashLoopWindow(

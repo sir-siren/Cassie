@@ -23,9 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -279,7 +276,7 @@ internal fun CaisseBrandAndUpdateCard(
                             modifier = Modifier.weight(1f),
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.CheckCircle,
+                                imageVector = CaisseIcons.CheckCircle,
                                 contentDescription = null,
                                 tint = palette.heroCardFg,
                                 modifier = Modifier.size(18.dp),
@@ -865,7 +862,7 @@ private fun WordsLanguageButton(
         ) {
             if (selected) {
                 Icon(
-                    imageVector = Icons.Filled.Check,
+                    imageVector = CaisseIcons.Check,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
                 )
