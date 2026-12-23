@@ -49,7 +49,8 @@ All unit and UI suites run via `./gradlew :app:testDebugUnitTest --console=plain
 
 | Suite | What it proves |
 | --- | --- |
-| Domain and migration tests | Exact minor-unit counting, Indian and short-scale words, GST/margin math, Room `MIGRATION_2_3` and `MIGRATION_3_4`, and `DenominationRowState` reuse |
+| Domain and migration tests | Exact minor-unit counting, Indian and short-scale words, GST/margin math, Room `MIGRATION_2_3`, `MIGRATION_3_4`, `MIGRATION_4_5`, and `DenominationRowState` reuse |
+| `ExpectedCashVarianceTest` | Expected cash target persistence, backup round-trip, receipt, CSV, PDF fallback, and PNG reconciliation rendering |
 | Security and backup tests | `.caisse` v3 encryption round-trip, wrong passphrase/tamper rejection, atomic Room restore, sanitized platform logging, and path-traversal rejection |
 | UI and E2E tests | Onboarding jargon check, multi-currency counting, Expected Cash minimize/expand, Calculator quick bar, Ledger/Analytics split, and Settings exports |
 | `BattleAndStressTest` | 10,000-cycle `CountCodec` fuzzing, 100-digit `BigInteger` words in 5 languages, adversarial expressions/backups, 5,000-slip analytics, and 8-thread LRU contention |

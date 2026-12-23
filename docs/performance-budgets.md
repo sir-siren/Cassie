@@ -1,6 +1,6 @@
 ---
 title: Performance budgets
-description: Review Caisse v3.3.0 device tiers, startup and frame budgets, binary size limits, and profiling commands.
+description: Review Caisse v3.4.0 device tiers, startup and frame budgets, binary size limits, and profiling commands.
 last_reviewed: 2026-12-21
 owner: sir-siren
 status: active
@@ -8,7 +8,7 @@ status: active
 
 # Performance budgets
 
-These targets define hardware tiers, startup and rendering budgets, active engineering guardrails, and verification steps for Caisse `v3.3.0` (`minSdk = 24`, `targetSdk = 36`).
+These targets define hardware tiers, startup and rendering budgets, active engineering guardrails, and verification steps for Caisse `v3.4.0` (`minSdk = 24`, `targetSdk = 36`).
 
 ## Target device tiers
 
@@ -75,8 +75,8 @@ Requires a physical phone or local emulator:
 
 ```bash
 android profiler
-android analyze release/caisse-v3.3.0-release.apk
-android analyze release/caisse-v3.3.0-release.aab
+android analyze release/caisse-v3.4.0-release.apk
+android analyze release/caisse-v3.4.0-release.aab
 adb shell am start-activity -W -n com.cashcounter.ledger/.MainActivity
 ```
 

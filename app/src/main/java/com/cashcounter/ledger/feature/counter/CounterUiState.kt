@@ -6,7 +6,7 @@
  *
  * @module feature/counter/CounterUiState
  * @fileoverview Define immutable counter UI state
- * @version 3.3.0
+ * @version 3.4.0
  * @since 1.0.0
  * @license MIT
  */
@@ -88,6 +88,7 @@ data class CashCounterUiState(
     val variance: BigInteger? = null,
     val varianceStatus: TillVarianceStatus = TillVarianceStatus.NONE,
     val formattedVariance: String = "",
+    val formattedPillVariance: String = "",
     val noteStepSize: Int = 1,
     val coinStepSize: Int = 1,
     val editingRecordId: Long = 0L,

@@ -11,6 +11,7 @@ import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.FlowPeriodSummary
+import com.cashcounter.ledger.core.model.TillVarianceStatus
 import com.cashcounter.ledger.core.safety.FailsafeEventBus
 import com.cashcounter.ledger.domain.counter.repository.CashCountRepository
 import com.cashcounter.ledger.domain.history.AnalyticsRange
@@ -182,6 +183,14 @@ class HistoryViewModel(
                 rec.hasDigitalSettlement -> "Digital +${CurrencyFormatter.formatWhole(rec.digitalTotal, recCurrency, recIndianGrouping)}"
                 else -> null
             }
+            val recStatus = rec.varianceStatus()
+            val recVarianceMinor = rec.varianceMinor()
+            val recBadge = when (recStatus) {
+                TillVarianceStatus.EXACT_MATCH -> "Match"
+                TillVarianceStatus.EXCESS -> "Excess +${CurrencyFormatter.formatMinorUnits(recVarianceMinor ?: java.math.BigInteger.ZERO, recCurrency, recIndianGrouping)}"
+                TillVarianceStatus.SHORTAGE -> "Shortage −${CurrencyFormatter.formatMinorUnits((recVarianceMinor ?: java.math.BigInteger.ZERO).abs(), recCurrency, recIndianGrouping)}"
+                TillVarianceStatus.NONE -> null
+            }
             grouped.getOrPut(dayKey) { ArrayList(8) }.add(
                 HistoryItemDisplay(
                     record = rec,
@@ -190,6 +199,8 @@ class HistoryViewModel(
                     formattedTime = DateFormatter.formatTime(rec.timestamp),
                     displayTitle = title,
                     displaySubtitle = subtitle,
+                    reconciliationBadge = recBadge,
+                    reconciliationStatus = recStatus,
                 ),
             )
         }

@@ -16,7 +16,7 @@ The diagram below traces a tagged release from GitHub Actions through Caisse's v
 
 ```mermaid
 flowchart TD
-  tag["Push SemVer tag (v3.3.0)"]
+  tag["Push SemVer tag (v3.4.0)"]
   wf[".github/workflows/release.yml"]
   sign["Unlock keystore from GitHub Secrets"]
   build["Build ARM-only R8 APK and AAB"]
@@ -102,7 +102,7 @@ Windows (PowerShell):
 ### Option A: push a semantic version tag
 
 1. Run local checks first: `./gradlew :app:testDebugUnitTest :app:lintDebug --console=plain`.
-2. Bump the version in `app/build.gradle.kts` (for example `3.3.0` to `3.3.1` and `30_300` to `30_301`), `.github/workflows/release.yml` example tags, `README.md`, and `docs/changelog.md`.
+2. Bump the version in `app/build.gradle.kts` (for example `3.4.0` to `3.4.1` and `30_400` to `30_401`), `.github/workflows/release.yml` example tags, `README.md`, and `docs/changelog.md`.
 3. Commit, push, and tag:
 
 ```bash
@@ -117,8 +117,8 @@ git push origin v3.2.2
 ### Option B: manual dispatch on GitHub
 
 1. Open **Actions > Build & Publish Android Release**.
-2. Click **Run workflow** and enter a SemVer tag (for example `v3.3.0` or `v3.3.1`).
-3. Leave **Mark as pre-release** unchecked for a stable production update, or check it for beta tags like `v3.4.0-beta.1`.
+2. Click **Run workflow** and enter a SemVer tag (for example `v3.4.0` or `v3.4.1`).
+3. Leave **Mark as pre-release** unchecked for a stable production update, or check it for beta tags like `v3.5.0-beta.1`.
 
 ### Published artifacts
 
@@ -129,7 +129,7 @@ Each run publishes four files under GitHub Releases:
 - `caisse-v<VERSION>-mapping.txt`: R8 deobfuscation mapping file.
 - `SHA256SUMS.txt`: SHA-256 digests verified by Caisse before installing any update.
 
-`app/build.gradle.kts` derives `versionCode` automatically using `(MAJOR * 10000) + (MINOR * 100) + PATCH` (for example `3.3.0` maps to `30300`).
+`app/build.gradle.kts` derives `versionCode` automatically using `(MAJOR * 10000) + (MINOR * 100) + PATCH` (for example `3.4.0` maps to `30400`).
 
 ## Step 5: update installed phones in place
 
@@ -137,7 +137,7 @@ If a phone currently runs a local test APK signed with a different key, uninstal
 
 1. Open **Caisse > Settings > App Updates**.
 2. Tap **Check for Updates**.
-3. Tap **Download & Update** when a newer tag is available (for example `v3.3.1` while running `3.3.0`).
+3. Tap **Download & Update** when a newer tag is available (for example `v3.4.1` while running `3.4.0`).
 4. Approve **Allow from this source** once if Android 8+ prompts, then tap **Install**.
 
 Updater guardrails allow only official GitHub HTTPS hosts (`api.github.com`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`, `uploads.github.com`), revalidate every redirect hop, enforce a `120 MB` cap, delete files on any SHA-256 mismatch, write strictly to `cacheDir/updates/caisse-update.apk`, and never poll in the background.
@@ -150,5 +150,5 @@ Updater guardrails allow only official GitHub HTTPS hosts (`api.github.com`, `gi
 | `Could not unlock alias 'upload'` | Wrong password or key alias | Confirm password matches Step 1 and alias is `upload` |
 | `App not installed as package conflicts with an existing package` | Existing APK uses a different signing key | Uninstall the old test build once, then install the GitHub Release APK |
 | `No published GitHub release found yet` | No non-draft, non-prerelease release | Publish with **Pre-release** unchecked so GitHub marks it **Latest** |
-| `You're up to date` after publishing | Tag version is not higher than installed `versionName` | Push a higher SemVer tag (for example `v3.3.1` above `3.3.0`) |
+| `You're up to date` after publishing | Tag version is not higher than installed `versionName` | Push a higher SemVer tag (for example `v3.4.1` above `3.4.0`) |
 | `GitHub rate limit reached` | Shared IP hit 60 unauthenticated requests/hour | Wait a few minutes or switch off shared Wi-Fi/VPN |

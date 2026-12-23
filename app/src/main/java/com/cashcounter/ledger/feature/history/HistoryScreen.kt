@@ -82,6 +82,7 @@ import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.designsystem.LocalCompactDensity
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
+import com.cashcounter.ledger.core.model.TillVarianceStatus
 import com.cashcounter.ledger.core.ui.AutoSizeAmountText
 import com.cashcounter.ledger.core.ui.CaisseHaptics
 import com.cashcounter.ledger.core.ui.EmptyStateBox
@@ -1118,6 +1119,28 @@ private fun HistorySlipRow(
                     style = MaterialTheme.typography.labelSmall,
                     color = cs.onSurfaceVariant,
                 )
+                val badge = item.reconciliationBadge
+                if (badge != null && item.reconciliationStatus != TillVarianceStatus.NONE) {
+                    val (badgeBg, badgeFg) = when (item.reconciliationStatus) {
+                        TillVarianceStatus.EXACT_MATCH -> palette.heroBadgeBg to palette.heroBadgeFg
+                        TillVarianceStatus.EXCESS -> palette.creditContainer to palette.onCreditContainer
+                        TillVarianceStatus.SHORTAGE -> palette.debitContainer to palette.onDebitContainer
+                        TillVarianceStatus.NONE -> cs.surfaceContainerLow to cs.onSurfaceVariant
+                    }
+                    Surface(
+                        shape = ChipShape4,
+                        color = badgeBg,
+                        modifier = Modifier.padding(top = 2.dp),
+                    ) {
+                        Text(
+                            text = styledNumericText(badge),
+                            style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 10.sp),
+                            color = badgeFg,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                        )
+                    }
+                }
             }
         }
     }

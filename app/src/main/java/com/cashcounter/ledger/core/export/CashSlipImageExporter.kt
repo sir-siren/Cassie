@@ -16,6 +16,7 @@ import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.DenominationSpec
+import com.cashcounter.ledger.core.model.TillVarianceStatus
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.domain.counter.math.NumberToWordsConverter
 import java.io.File
@@ -122,8 +123,15 @@ object CashSlipImageExporter {
             else -> 74f
         }
         val metaBottomGap = if (hasMeta) 28f else 0f
+        val expectedMinor = record.exactExpectedAmountMinor()
+        val varianceMinor = record.varianceMinor()
+        val varianceStatus = record.varianceStatus()
+        val hasReconciliation = expectedMinor != null && varianceMinor != null && varianceStatus != TillVarianceStatus.NONE
+
         val digitalCardHeight = if (record.hasDigitalSettlement) 104f else 0f
         val digitalBottomGap = if (record.hasDigitalSettlement) 28f else 0f
+        val reconciliationCardHeight = if (hasReconciliation) 104f else 0f
+        val reconciliationBottomGap = if (hasReconciliation) 28f else 0f
 
         val tableHeaderHeight = 62f
         val rowHeight = 82f
@@ -140,6 +148,8 @@ object CashSlipImageExporter {
                 metaBottomGap +
                 digitalCardHeight +
                 digitalBottomGap +
+                reconciliationCardHeight +
+                reconciliationBottomGap +
                 tableHeaderHeight +
                 rowsHeight +
                 footerSectionHeight
@@ -371,6 +381,49 @@ object CashSlipImageExporter {
             y += digitalCardHeight + digitalBottomGap
         }
 
+        // 6b. Optional Expected Cash Reconciliation Card
+        if (hasReconciliation && expectedMinor != null && varianceMinor != null) {
+            val reconStyle = reconciliationBadgeStyle(varianceStatus)
+            val reconFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = reconStyle.fill
+                style = Paint.Style.FILL
+            }
+            val reconStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = reconStyle.stroke
+                style = Paint.Style.STROKE
+                strokeWidth = 2.5f
+            }
+            val reconLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = reconStyle.text
+                textSize = 22f
+                letterSpacing = 0.05f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            }
+            val reconDeltaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = reconStyle.text
+                textSize = 30f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.RIGHT
+            }
+            val reconRect = RectF(left, y, right, y + reconciliationCardHeight)
+            canvas.drawRoundRect(reconRect, 18f, 18f, reconFill)
+            canvas.drawRoundRect(reconRect, 18f, 18f, reconStroke)
+
+            val varianceText = when (varianceStatus) {
+                TillVarianceStatus.EXACT_MATCH -> CurrencyFormatter.formatMinorUnits(BigInteger.ZERO, currency, useIndianGrouping)
+                TillVarianceStatus.EXCESS -> "+${CurrencyFormatter.formatMinorUnits(varianceMinor, currency, useIndianGrouping)}"
+                TillVarianceStatus.SHORTAGE -> "−${CurrencyFormatter.formatMinorUnits(varianceMinor.abs(), currency, useIndianGrouping)}"
+                TillVarianceStatus.NONE -> ""
+            }
+            val expectedText = CurrencyFormatter.formatMinorUnits(expectedMinor, currency, useIndianGrouping)
+            val countedLabel = if (record.hasDigitalSettlement) "Shift Total" else "Counted"
+            val countedText = CurrencyFormatter.formatMinorUnits(record.exactGrandTotalMinor(), currency, useIndianGrouping)
+            canvas.drawText("RECONCILIATION  •  ${varianceStatus.label.uppercase()}", left + 26f, y + 40f, reconLabelPaint)
+            canvas.drawText(varianceText, right - 26f, y + 44f, reconDeltaPaint)
+            canvas.drawText("Expected: $expectedText  •  $countedLabel: $countedText".take(64), left + 26f, y + 80f, bodyBoldPaint)
+            y += reconciliationCardHeight + reconciliationBottomGap
+        }
+
         // 7. Denomination Table Header (warm sand #F2EDDE + crisp ink border)
         val tableHeaderRect = RectF(left, y, right, y + tableHeaderHeight)
         canvas.drawRoundRect(tableHeaderRect, 16f, 16f, tableHeaderFill)
@@ -454,6 +507,29 @@ object CashSlipImageExporter {
             fill = Color.rgb(186, 154, 255),   // #BA9AFF
             stroke = Color.rgb(41, 1, 102),    // #290166
             text = Color.rgb(41, 1, 102),      // #290166
+        )
+    }
+
+    private fun reconciliationBadgeStyle(status: TillVarianceStatus): BadgeStyle = when (status) {
+        TillVarianceStatus.EXACT_MATCH -> BadgeStyle(
+            fill = Color.rgb(235, 246, 200),   // #EBF6C8
+            stroke = Color.rgb(62, 80, 4),     // #3E5004
+            text = Color.rgb(62, 80, 4),       // #3E5004
+        )
+        TillVarianceStatus.EXCESS -> BadgeStyle(
+            fill = Color.rgb(220, 252, 231),   // #DCFCE7
+            stroke = Color.rgb(22, 101, 52),   // #166534
+            text = Color.rgb(22, 101, 52),     // #166534
+        )
+        TillVarianceStatus.SHORTAGE -> BadgeStyle(
+            fill = Color.rgb(254, 226, 226),   // #FEE2E2
+            stroke = Color.rgb(153, 27, 27),   // #991B1B
+            text = Color.rgb(153, 27, 27),     // #991B1B
+        )
+        TillVarianceStatus.NONE -> BadgeStyle(
+            fill = COLOR_CANVAS_CREAM,
+            stroke = COLOR_INK,
+            text = COLOR_INK,
         )
     }
 

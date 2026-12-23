@@ -6,7 +6,7 @@
  *
  * @module core/datastore/StartupSnapshotCache
  * @fileoverview Cache launch settings for Frame 1
- * @version 3.3.0
+ * @version 3.4.0
  * @since 3.0.0
  * @license MIT
  */

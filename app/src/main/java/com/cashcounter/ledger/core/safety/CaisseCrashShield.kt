@@ -7,7 +7,7 @@
  *
  * @module core/safety/CaisseCrashShield
  * @fileoverview Catch fatal crashes and sanitize reports
- * @version 3.3.0
+ * @version 3.4.0
  * @since 3.2.0
  * @license MIT
  */

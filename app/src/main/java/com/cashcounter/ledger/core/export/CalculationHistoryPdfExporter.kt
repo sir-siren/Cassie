@@ -6,7 +6,7 @@
  *
  * @module core/export/CalculationHistoryPdfExporter
  * @fileoverview Export calculation history to A4 PDF
- * @version 3.3.0
+ * @version 3.4.0
  * @since 2.0.0
  * @license MIT
  */

@@ -33,29 +33,29 @@ object ChangelogParser {
     // BEGIN_BUNDLED_CHANGELOG
     const val BUNDLED_V3_CHANGELOG: String = """
 ### New Features
-- Complete Currency Denominations: updated banknote and coin sets for India (INR ₹), United States (USD $), Eurozone (EUR €), and United Kingdom (GBP £) including cents and pence coins with exact totals and words.
-- Rare Legal Tender Footnote: clearly marks less common US tender ($2, 50¢, and $1 coin) with a subtle reference note in Counter and Settings.
-- Discontinued Note Removed: removed the discontinued €500 note from Eurozone registers to match current circulation.
+- Saved Expected Cash & Variance: every saved cash slip now stores its expected cash target so excess, shortage, and exact match status stay attached across History, slip editing, and backups.
+- Variance in All Exports: PNG slip cards, single-slip PDFs, multi-page register report PDFs, plain-text receipts, and CSV exports now display expected cash targets and variance whenever a target is set.
+- Live Minimized Target Pill: collapsing the Expected Cash bar on the Counter keeps the live delta visible right on the pill (for example Target ₹5,000 · +₹200, −₹200, or Match).
 
 ### Visual Upgrades
-- Smooth Backdrop Blur Exit: moved popup background blur onto a single GPU render layer so dialogs and sheets fade out cleanly without snapping or lag.
-- Focused Analytics View: removed the duplicate Net Flow card from History Analytics so the tab cleanly highlights your period selector, dates, and trend graph.
-- Consistent Calculator History Labels: renamed all Calculator popup labels, empty states, and exports from "Tape" to "History".
+- History Reconciliation Cues: ledger rows display a subtle semantic status badge when a slip has an expected target, and the slip detail sheet adds a dedicated Reconciliation summary card.
+- Tinted Export Reconciliation Cards: PNG and PDF slips highlight Exact Match, Excess, and Shortage with crisp bordered cards adapted to the light print layout.
+- Narrow-Screen Pill Fit: long target and variance labels truncate gracefully with ellipsis while keeping the Counter header aligned.
 
 ### Performance & Security
-- Complete Data Reset (Backups Safe): Clear All Saved Data now wipes all slips, templates, calculator history, counter drafts, undo/previous tally stacks, and active filters while keeping your saved backup files intact.
-- Exact Minor-Unit Precision: updated slip receipts, comparison diffs, PDF/image cards, CSV exports, and widgets to calculate and format cents and pence with zero rounding drift.
+- Lossless Upgrade & Legacy Backups: existing saved slips upgrade safely with no target loss, and older backup files without expected cash continue to import cleanly with strict digit validation.
+- Spreadsheet-Safe CSV Exports: reconciliation status labels pass through formula-injection guards, while numeric expected and variance columns stay ready for sums and filters.
 
 ### Fixes & Polish
-- Removed redundant currency note wording in Settings and Onboarding for a cleaner setup experience.
-- Verified multi-currency math, UI flows, analytics, and data reset safeguards across automated checks.
+- Editing a saved slip now restores both its denomination tally and saved expected cash target back into the Counter.
+- Slips without an expected target keep the exact original layout height and omit reconciliation sections cleanly.
 """
     // END_BUNDLED_CHANGELOG
 
     fun bundledRelease(versionName: String): ChangelogRelease = parse(
         markdown = BUNDLED_V3_CHANGELOG,
         version = versionName,
-        subtitle = "Release v$versionName • Updated Denominations, Smooth Blur & Clean Analytics",
+        subtitle = "Release v$versionName • Expected Cash Variance in Exports & Live Target Pill",
     )
 
     fun parse(

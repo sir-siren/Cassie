@@ -1,5 +1,5 @@
 /-
-  Caisse v3.3.0 - Formal Verification of Core Financial & Security Invariants (Lean 4)
+  Caisse v3.4.0 - Formal Verification of Core Financial & Security Invariants (Lean 4)
 
   These proofs mathematically model the pure kernels inside `com.cashcounter.ledger.domain`:
     1. Exact integer minor-unit denomination totals (non-negativity, zero identity, additivity)

@@ -7,7 +7,7 @@
  *
  * @module core/ui/SafePlatformActions
  * @fileoverview Isolate platform file IO and toasts
- * @version 3.3.0
+ * @version 3.4.0
  * @since 2.0.0
  * @license MIT
  */

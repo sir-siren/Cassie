@@ -292,9 +292,9 @@ class CaisseViewModelAndDbTest {
             sqliteDb.close()
         }
 
-        // Open through Room v4 with MIGRATION_2_3 + MIGRATION_3_4 and verify zero data loss
+        // Open through Room v5 with MIGRATION_2_3 + MIGRATION_3_4 + MIGRATION_4_5 and verify zero data loss
         val migratedDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
+            .addMigrations(AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
         try {
@@ -307,6 +307,7 @@ class CaisseViewModelAndDbTest {
             assertEquals("", row.shiftTag)
             assertEquals("Main Counter", row.drawerName)
             assertEquals("0", row.upiAmount)
+            assertEquals("", row.expectedAmount)
             assertEquals(0, runBlocking { migratedDb.drawerTemplateDao().getAllOnce() }.size)
         } finally {
             migratedDb.close()
@@ -342,24 +343,30 @@ class CaisseViewModelAndDbTest {
             it.varianceStatus == TillVarianceStatus.EXACT_MATCH
         }
         assertEquals("₹0", exactState.formattedVariance)
+        assertEquals("Match", exactState.formattedPillVariance)
 
         counterVm.setExpectedAmount("12500")
         val shortageState = counterVm.uiState.first {
             it.varianceStatus == TillVarianceStatus.SHORTAGE
         }
         assertEquals("−₹2,500", shortageState.formattedVariance)
+        assertEquals("−₹2,500", shortageState.formattedPillVariance)
 
         counterVm.applyExpectedFromCalculator(BigInteger.valueOf(8_000L))
         val excessState = counterVm.uiState.first {
             it.varianceStatus == TillVarianceStatus.EXCESS
         }
         assertEquals("+₹2,000", excessState.formattedVariance)
+        assertEquals("+₹2,000", excessState.formattedPillVariance)
+        val builtWithTarget = counterVm.buildCurrentRecord()
+        assertEquals(BigInteger.valueOf(8_000L), builtWithTarget.expectedAmount)
 
         counterVm.clearExpectedAmount()
         val clearedVariance = counterVm.uiState.first {
             it.varianceStatus == TillVarianceStatus.NONE
         }
         assertNull(clearedVariance.expectedAmount)
+        assertEquals("", clearedVariance.formattedPillVariance)
 
         // Shift tag selection & toggle (disable auto-detect so selection is deterministic at any hour)
         prefsRepo.updateSettings { it.copy(autoDetectShift = false) }
@@ -376,6 +383,14 @@ class CaisseViewModelAndDbTest {
         val stored = cashRepo.getAllSnapshot().firstOrNull()
         assertTrue(saved)
         assertEquals("Morning Shift", stored?.shiftTag)
+
+        // Edit round-trip restores saved expectedAmount and live minimized pill delta
+        counterVm.loadRecordForEdit(builtWithTarget)
+        val restoredTargetState = counterVm.uiState.first {
+            it.expectedAmount == BigInteger.valueOf(8_000L)
+        }
+        assertEquals("8000", restoredTargetState.expectedAmountText)
+        assertEquals("+₹2,000", restoredTargetState.formattedPillVariance)
 
         collector.cancel()
     }

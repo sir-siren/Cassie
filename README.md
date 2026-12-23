@@ -1,6 +1,6 @@
 # Caisse
 
-Caisse (`v3.3.0`, `versionCode = 30300`) is an offline-first Android cash counter, till reconciler, and business calculator for Indian Rupee (`INR`), US Dollar (`USD`), British Pound (`GBP`), and Euro (`EUR`) notes and coins.
+Caisse (`v3.4.0`, `versionCode = 30400`) is an offline-first Android cash counter, till reconciler, and business calculator for Indian Rupee (`INR`), US Dollar (`USD`), British Pound (`GBP`), and Euro (`EUR`) notes and coins.
 It keeps every cash slip, calculation, and drawer template encrypted on disk with Room and SQLCipher, with no ads, no accounts, and no telemetry.
 Release builds target ARM (`arm64-v8a` and `armeabi-v7a`) on Android API 24 to 36 using Kotlin 2.4, Jetpack Compose, and Material 3.
 
@@ -8,7 +8,7 @@ Release builds target ARM (`arm64-v8a` and `armeabi-v7a`) on Android API 24 to 3
 
 - **Counts cash across four currencies.** Supports `INR`, `USD`, `GBP`, and `EUR` banknotes and coins (discontinued `€500` excluded) with `BigInteger` totals, `±1`/`+10`/`+50`/`+100` step presets, 20-step undo/redo, and amount-in-words output in five formats (`Indian English`, `International English`, `Hindi`, `Malayalam`, `Tamil`).
 - **Reconciles tills and computes GST.** Compares counted cash against an expected target for Exact Match, Excess, or Shortage status, runs `BigDecimal` percentage and GST math (`5%`, `12%`, `18%`, `28%`), and sends calculator totals straight to the Counter target.
-- **Protects records and recovers from crashes.** Encrypts the Room v4 database via SQLCipher with StrongBox-preferred Android Keystore keys, exports passphrase-protected `.caisse` v3 backups (`v2` compatible), saves emergency drafts before process exit, and launches a crash report screen with a prefilled GitHub issue button.
+- **Protects records and recovers from crashes.** Encrypts the Room v5 database via SQLCipher with StrongBox-preferred Android Keystore keys, exports passphrase-protected `.caisse` v3 backups (`v2` compatible), saves emergency drafts before process exit, and launches a crash report screen with a prefilled GitHub issue button.
 
 ## Run locally
 
@@ -20,7 +20,7 @@ cd Cassie
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --console=plain
 ```
 
-Expected result: unit and Robolectric tests report `107` passing tests (`0` failed), Android Lint exits `0`, and Gradle writes `app/build/outputs/apk/debug/app-debug.apk`.
+Expected result: unit and Robolectric tests report `114` passing tests (`0` failed), Android Lint exits `0`, and Gradle writes `app/build/outputs/apk/debug/app-debug.apk`.
 
 To install a debug build on a connected Android phone or run the optional Lean 4 proofs (`verification/lean/`):
 
@@ -38,9 +38,9 @@ For full Windows, macOS, and Linux setup plus signed ARM release builds, read [d
 
 | Area | Value | Source |
 | :--- | :--- | :--- |
-| Version and SDK | `3.3.0` (`30300`), API `24` to `36` | `app/build.gradle.kts` |
+| Version and SDK | `3.4.0` (`30400`), API `24` to `36` | `app/build.gradle.kts` |
 | Release ABIs | `arm64-v8a`, `armeabi-v7a` | `app/build.gradle.kts` |
-| Local database | Room `version = 4` + SQLCipher | `app/src/main/java/com/cashcounter/ledger/core/database/AppDatabase.kt` |
+| Local database | Room `version = 5` + SQLCipher | `app/src/main/java/com/cashcounter/ledger/core/database/AppDatabase.kt` |
 | Backup format | `.caisse` schema `v3` (`v2` compatible), AES-256-GCM | `app/src/main/java/com/cashcounter/ledger/domain/settings/backup/BackupCodec.kt` |
 | Formatter cache | Bounded `128`-entry LRU | `app/src/main/java/com/cashcounter/ledger/core/common/CurrencyFormatter.kt` |
 | History paging | `50` slips per page | `app/src/main/java/com/cashcounter/ledger/feature/history/HistoryViewModel.kt` |

@@ -1,4 +1,4 @@
-# Caisse v3.3.0 Tight Baseline Profile (Startup & Hot User Journeys Only)
+# Caisse v3.4.0 Tight Baseline Profile (Startup & Hot User Journeys Only)
 # Scoped strictly to Frame 1 launch, Counter counting, and primary tab entry points
 # so ART avoids wasting install time and cache footprint compiling cold export/backup paths.
 

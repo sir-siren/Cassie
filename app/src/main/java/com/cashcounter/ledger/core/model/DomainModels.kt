@@ -7,7 +7,7 @@
  *
  * @module core/model/DomainModels
  * @fileoverview Define domain models and currency tables
- * @version 3.3.0
+ * @version 3.4.0
  * @since 1.0.0
  * @license MIT
  */
@@ -284,6 +284,7 @@ data class CashCountRecord(
     val cardAmount: BigInteger = BigInteger.ZERO,
     val bankAmount: BigInteger = BigInteger.ZERO,
     val drawerName: String = DEFAULT_DRAWER_NAME,
+    val expectedAmount: BigInteger? = null,
 ) {
     val digitalTotal: BigInteger
         get() = upiAmount.add(cardAmount).add(bankAmount)
@@ -293,6 +294,9 @@ data class CashCountRecord(
 
     val hasDigitalSettlement: Boolean
         get() = digitalTotal.signum() > 0
+
+    val hasExpectedAmount: Boolean
+        get() = expectedAmount != null
 
     val hasSubUnitCounts: Boolean
         get() = counts.entries.any { (id, qty) -> qty.signum() > 0 && id.startsWith("P") }
@@ -317,6 +321,24 @@ data class CashCountRecord(
         } else {
             exactCashTotalMinor().add(digitalTotal.multiply(BIG_HUNDRED))
         }
+
+    /** Exact expected cash target in minor units, or null when no target was set. */
+    fun exactExpectedAmountMinor(): BigInteger? =
+        expectedAmount?.coerceAtLeast(BigInteger.ZERO)?.multiply(BIG_HUNDRED)
+
+    /** Signed variance (shift grand total minus expected cash) in minor units, or null when no target was set. */
+    fun varianceMinor(): BigInteger? =
+        exactExpectedAmountMinor()?.let { exactGrandTotalMinor().subtract(it) }
+
+    /** Reconciliation status comparing shift grand total against the saved expected cash target. */
+    fun varianceStatus(): TillVarianceStatus {
+        val diff = varianceMinor() ?: return TillVarianceStatus.NONE
+        return when {
+            diff.signum() == 0 -> TillVarianceStatus.EXACT_MATCH
+            diff.signum() > 0 -> TillVarianceStatus.EXCESS
+            else -> TillVarianceStatus.SHORTAGE
+        }
+    }
 
     companion object {
         const val DEFAULT_DRAWER_NAME = "Main Counter"

@@ -1,6 +1,6 @@
 ---
 title: Development guide
-description: Set up Caisse v3.3.0 on Windows, macOS, or Linux, run dev builds on a phone, test, and build signed releases.
+description: Set up Caisse v3.4.0 on Windows, macOS, or Linux, run dev builds on a phone, test, and build signed releases.
 last_reviewed: 2026-12-21
 owner: sir-siren
 status: active
@@ -8,7 +8,7 @@ status: active
 
 # Development guide
 
-Set up Caisse `v3.3.0` (`versionCode = 30300`) on Windows, macOS, or Linux to run dev builds, execute tests, and package signed ARM-only (`arm64-v8a`, `armeabi-v7a`) releases. GitHub Actions publishes releases only, so run tests and lint locally before tagging.
+Set up Caisse `v3.4.0` (`versionCode = 30400`) on Windows, macOS, or Linux to run dev builds, execute tests, and package signed ARM-only (`arm64-v8a`, `armeabi-v7a`) releases. GitHub Actions publishes releases only, so run tests and lint locally before tagging.
 
 ## Required tools
 
@@ -261,7 +261,7 @@ $env:KEY_PASSWORD = "<your-key-password>"
 ```bash
 ./gradlew :app:assembleRelease :app:bundleRelease --console=plain
 
-VERSION="3.3.0"
+VERSION="3.4.0"
 mkdir -p release
 cp -f app/build/outputs/apk/release/app-release.apk "release/caisse-v${VERSION}-release.apk"
 cp -f app/build/outputs/bundle/release/app-release.aab "release/caisse-v${VERSION}-release.aab"
@@ -277,15 +277,15 @@ cp -f app/build/outputs/mapping/release/mapping.txt "release/caisse-v${VERSION}-
 
 ```bash
 (cd release && sha256sum -c SHA256SUMS.txt)
-apksigner verify --verbose --print-certs release/caisse-v3.3.0-release.apk
-android analyze release/caisse-v3.3.0-release.apk
-android analyze release/caisse-v3.3.0-release.aab
+apksigner verify --verbose --print-certs release/caisse-v3.4.0-release.apk
+android analyze release/caisse-v3.4.0-release.apk
+android analyze release/caisse-v3.4.0-release.aab
 adb shell am start-activity -W -n com.cashcounter.ledger/.MainActivity
 ```
 
 ## Bump version and publish a GitHub release
 
-Update these three locations whenever bumping Caisse (for example, `3.3.0` to `3.3.1`):
+Update these three locations whenever bumping Caisse (for example, `3.4.0` to `3.4.1`):
 
 1. `app/build.gradle.kts` (`defaultConfig` fallback `versionName` and `versionCode = MAJOR * 10000 + MINOR * 100 + PATCH`)
 2. `.github/workflows/release.yml` (example tags in `workflow_dispatch` and validation error text)

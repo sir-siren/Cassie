@@ -1,12 +1,12 @@
 /**
  * Encrypted Room database holding cash counts, calculations, and drawer templates.
  *
- * Runs on SQLCipher (`version = 4`) with explicit non-destructive migrations from
- * schema v2 to v3 and v3 to v4 so saved slips stay intact across upgrades.
+ * Runs on SQLCipher (`version = 5`) with explicit non-destructive migrations from
+ * schema v2 through v5 so saved slips stay intact across upgrades.
  *
  * @module core/database/AppDatabase
  * @fileoverview Configure encrypted Room database schema
- * @version 3.3.0
+ * @version 3.4.0
  * @since 1.0.0
  * @license MIT
  */
@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicBoolean
         CalculationEntity::class,
         DrawerTemplateEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -80,6 +80,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Explicit non-destructive migration from schema v4 to v5:
+         * adds the `expectedAmount` text column defaulting to empty string so saved slips
+         * retain expected cash targets without modifying existing rows.
+         */
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE cash_counts ADD COLUMN expectedAmount TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -110,7 +121,7 @@ abstract class AppDatabase : RoomDatabase() {
                 Room.databaseBuilder(appContext, AppDatabase::class.java, DB_NAME)
                     .openHelperFactory(factory)
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .addCallback(PerformancePragmaCallback)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()

@@ -10,6 +10,18 @@ status: active
 
 All notable changes to Caisse are documented here using Semantic Versioning (`MAJOR.MINOR.PATCH`).
 
+## [3.4.0] - 2026-12-23
+
+### Added
+
+- **Expected cash variance in slips, history, backups, and exports:** Upgraded Room to schema v5 (`MIGRATION_4_5`) with a lossless `expectedAmount` column, derived variance and status helpers on `CashCountRecord`, kept `.caisse` v3 backups backward-compatible with optional validated targets, restored targets when editing saved slips, added semantic reconciliation cues and a detail card in History, and rendered expected cash and excess/shortage/match variance across PNG slips, native and fallback PDFs (single slip and multi-page report), plain-text receipts, and CSV exports (`Expected`, `Variance`, `Reconciliation_Status`).
+- **Live variance delta on minimized Expected Cash pill:** Displays `Target <amount> · +<delta> / −<delta> / Match` with semantic color tinting, leading icon, and narrow-screen ellipsis while collapsed on the Counter hero card.
+- **Automated reconciliation test coverage:** Added `ExpectedCashVarianceTest` covering arbitrary-precision variance math, Room entity mapping, backup round-trip and legacy compatibility, receipt, CSV, PDF fallback, and PNG height assertions, and updated `CaisseViewModelAndDbTest` to verify `MIGRATION_4_5`, pill delta labels, and edit round-trips.
+
+### Changed
+
+- **Version bump to `3.4.0` (`versionCode = 30400`):** Updated `app/build.gradle.kts`, `.github/workflows/release.yml` (default `workflow_dispatch` tag `v3.4.0`), `mise.toml`, `README.md`, `ChangelogParser` What's New notes, `docs/`, `baseline-prof.txt`, `startup-prof.txt`, `verification/lean/CaisseProofs.lean`, and `@version` KDoc headers.
+
 ## [3.3.0] - 2026-12-21
 
 ### Changed

@@ -6,7 +6,7 @@
  *
  * @module domain/counter/format/ReceiptFormatter
  * @fileoverview Format shareable plain-text cash slips
- * @version 3.3.0
+ * @version 3.4.0
  * @since 1.0.0
  * @license MIT
  */
@@ -16,6 +16,7 @@ import com.cashcounter.ledger.core.common.CurrencyFormatter
 import com.cashcounter.ledger.core.common.DateFormatter
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.Currencies
+import com.cashcounter.ledger.core.model.TillVarianceStatus
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.domain.counter.math.BankBundleFormatter
 import com.cashcounter.ledger.domain.counter.math.NumberToWordsConverter
@@ -96,6 +97,19 @@ object ReceiptFormatter {
         } else {
             sb.appendLine("GRAND TOTAL: ${CurrencyFormatter.formatMinorUnits(cashTotalMinor, currency, useIndianGrouping)}")
             sb.appendLine("In Words: ${NumberToWordsConverter.convertMinorUnits(cashTotalMinor, currency, wordsLanguage)}")
+        }
+        val expectedMinor = record.exactExpectedAmountMinor()
+        val varianceMinor = record.varianceMinor()
+        val varianceStatus = record.varianceStatus()
+        if (expectedMinor != null && varianceMinor != null && varianceStatus != TillVarianceStatus.NONE) {
+            val varianceText = when (varianceStatus) {
+                TillVarianceStatus.EXACT_MATCH -> CurrencyFormatter.formatMinorUnits(BigInteger.ZERO, currency, useIndianGrouping)
+                TillVarianceStatus.EXCESS -> "+${CurrencyFormatter.formatMinorUnits(varianceMinor, currency, useIndianGrouping)}"
+                TillVarianceStatus.SHORTAGE -> "-${CurrencyFormatter.formatMinorUnits(varianceMinor.abs(), currency, useIndianGrouping)}"
+                TillVarianceStatus.NONE -> ""
+            }
+            sb.appendLine("Expected Cash: ${CurrencyFormatter.formatMinorUnits(expectedMinor, currency, useIndianGrouping)}")
+            sb.appendLine("Reconciliation: ${varianceStatus.label} ($varianceText)")
         }
         return sb.toString().trim()
     }

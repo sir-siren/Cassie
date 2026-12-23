@@ -6,7 +6,7 @@
  *
  * @module core/safety/FailsafeEventBus
  * @fileoverview Publish recoverable runtime safety notices
- * @version 3.3.0
+ * @version 3.4.0
  * @since 3.1.0
  * @license MIT
  */

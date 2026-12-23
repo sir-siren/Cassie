@@ -1,4 +1,4 @@
-# Caisse v3.3.0 DEX Startup Profile
+# Caisse v3.4.0 DEX Startup Profile
 # Guides R8 / D8 to pack the exact Frame-1 Counter graph into primary classes.dex
 # for minimal cold-start page faults.
 Lcom/cashcounter/ledger/CaisseApplication;

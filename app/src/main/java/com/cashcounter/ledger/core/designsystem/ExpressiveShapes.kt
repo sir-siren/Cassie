@@ -6,7 +6,7 @@
  *
  * @module core/designsystem/ExpressiveShapes
  * @fileoverview Hoist reusable corner shape tokens
- * @version 3.3.0
+ * @version 3.4.0
  * @since 2.0.0
  * @license MIT
  */

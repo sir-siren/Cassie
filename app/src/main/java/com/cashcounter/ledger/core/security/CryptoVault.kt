@@ -7,7 +7,7 @@
  *
  * @module core/security/CryptoVault
  * @fileoverview Wrap and unwrap database master keys
- * @version 3.3.0
+ * @version 3.4.0
  * @since 1.0.0
  * @license MIT
  */

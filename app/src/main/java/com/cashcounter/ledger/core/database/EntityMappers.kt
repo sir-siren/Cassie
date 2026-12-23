@@ -44,6 +44,12 @@ object EntityMappers {
         val bank = parseNonNegativeBigInt(bankAmount)
         val shiftTotal = exactCashTotal.add(upi).add(card).add(bank)
         val resolvedCurrencyCode = Currencies.byCode(currencyCode).code
+        val trimmedExpected = expectedAmount.trim()
+        val parsedExpected = if (trimmedExpected.isNotEmpty() && trimmedExpected.all { it in '0'..'9' }) {
+            runCatching { BigInteger(trimmedExpected) }.getOrNull()
+        } else {
+            null
+        }
         return CashCountRecord(
             id = id,
             currencyCode = resolvedCurrencyCode,
@@ -60,6 +66,7 @@ object EntityMappers {
             cardAmount = card,
             bankAmount = bank,
             drawerName = drawerName.ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME },
+            expectedAmount = parsedExpected,
         )
     }
 
@@ -81,6 +88,7 @@ object EntityMappers {
             cardAmount = cardAmount.coerceAtLeast(BigInteger.ZERO).toString(),
             bankAmount = bankAmount.coerceAtLeast(BigInteger.ZERO).toString(),
             drawerName = drawerName.trim().ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME },
+            expectedAmount = expectedAmount?.coerceAtLeast(BigInteger.ZERO)?.toString().orEmpty(),
         )
     }
 

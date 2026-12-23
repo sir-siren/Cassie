@@ -104,7 +104,7 @@ class SpeedAndCrashSafetyTest {
     @Test
     fun crashShield_gitHubIssueUrlIsValidatedCappedAndSanitized() {
         val diagnostic = """
-            Caisse v3.3.0 (API 36) [main]
+            Caisse v3.4.0 (API 36) [main]
             Type: IllegalStateException
               at MainActivity.onCreate(:90)
         """.trimIndent()
@@ -112,7 +112,7 @@ class SpeedAndCrashSafetyTest {
         val url = CaisseCrashShield.buildGitHubIssueUrl(
             diagnosticSummary = diagnostic,
             repo = "sir-siren/Cassie",
-            versionName = "3.3.0",
+            versionName = "3.4.0",
         )
         assertTrue(url.startsWith("https://github.com/sir-siren/Cassie/issues/new?title="))
         assertTrue(url.contains("IllegalStateException"))
@@ -122,7 +122,7 @@ class SpeedAndCrashSafetyTest {
         val fallbackUrl = CaisseCrashShield.buildGitHubIssueUrl(
             diagnosticSummary = diagnostic,
             repo = "evil.com/phish?x=1",
-            versionName = "3.3.0",
+            versionName = "3.4.0",
         )
         assertTrue(fallbackUrl.startsWith("https://github.com/sir-siren/Cassie/issues/new?"))
 
@@ -130,7 +130,7 @@ class SpeedAndCrashSafetyTest {
         val hugeUrl = CaisseCrashShield.buildGitHubIssueUrl(
             diagnosticSummary = "Type: RuntimeException\n" + "%!@#".repeat(600),
             repo = "sir-siren/Cassie",
-            versionName = "3.3.0",
+            versionName = "3.4.0",
         )
         assertTrue(hugeUrl.length <= 1_800)
         assertFalse(hugeUrl.endsWith("%"))

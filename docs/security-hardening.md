@@ -1,6 +1,6 @@
 ---
 title: Security hardening summary
-description: Review Caisse v3.3.0 logging sanitization, storage encryption, backup cryptography, crash recovery, and updater verification.
+description: Review Caisse v3.4.0 logging sanitization, storage encryption, backup cryptography, crash recovery, and updater verification.
 last_reviewed: 2026-12-21
 owner: sir-siren
 status: active
@@ -8,7 +8,7 @@ status: active
 
 # Security hardening summary
 
-Caisse `v3.3.0` keeps all financial slips, calculation history, settings, and encrypted keys on the user's device with zero cloud sync, telemetry, or ad SDKs. This summary records the active security controls and how automated tests verify them.
+Caisse `v3.4.0` keeps all financial slips, calculation history, settings, and encrypted keys on the user's device with zero cloud sync, telemetry, or ad SDKs. This summary records the active security controls and how automated tests verify them.
 
 ## Active security controls
 

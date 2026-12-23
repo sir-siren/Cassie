@@ -423,20 +423,22 @@ object BackupCodec {
                     countsObj.put(denomId, qty.toString())
                 }
             }
-            countsArray.put(
-                JSONObject()
-                    .put("currencyCode", rec.currencyCode)
-                    .put("counts", countsObj)
-                    .put("flowType", rec.flowType.name)
-                    .put("shiftTag", rec.shiftTag.take(40))
-                    .put("partyName", rec.partyName.take(60))
-                    .put("remark", rec.remark.take(120))
-                    .put("timestamp", rec.timestamp)
-                    .put("upiAmount", rec.upiAmount.coerceAtLeast(BigInteger.ZERO).toString())
-                    .put("cardAmount", rec.cardAmount.coerceAtLeast(BigInteger.ZERO).toString())
-                    .put("bankAmount", rec.bankAmount.coerceAtLeast(BigInteger.ZERO).toString())
-                    .put("drawerName", rec.drawerName.take(48).ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME }),
-            )
+            val recordJson = JSONObject()
+                .put("currencyCode", rec.currencyCode)
+                .put("counts", countsObj)
+                .put("flowType", rec.flowType.name)
+                .put("shiftTag", rec.shiftTag.take(40))
+                .put("partyName", rec.partyName.take(60))
+                .put("remark", rec.remark.take(120))
+                .put("timestamp", rec.timestamp)
+                .put("upiAmount", rec.upiAmount.coerceAtLeast(BigInteger.ZERO).toString())
+                .put("cardAmount", rec.cardAmount.coerceAtLeast(BigInteger.ZERO).toString())
+                .put("bankAmount", rec.bankAmount.coerceAtLeast(BigInteger.ZERO).toString())
+                .put("drawerName", rec.drawerName.take(48).ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME })
+            if (rec.expectedAmount != null) {
+                recordJson.put("expectedAmount", rec.expectedAmount.coerceAtLeast(BigInteger.ZERO).toString())
+            }
+            countsArray.put(recordJson)
         }
 
         val calcsArray = JSONArray()
@@ -560,6 +562,16 @@ object BackupCodec {
                 48,
             ).ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME }
 
+            val expectedRaw = item.optString("expectedAmount", "").trim()
+            if (expectedRaw.isNotEmpty() && !isValidBackupAmount(expectedRaw)) {
+                return BackupImportResult.Error("Backup contains an invalid expected cash value.")
+            }
+            val expectedAmount = if (expectedRaw.isNotEmpty()) {
+                CountCodec.parseNonNegativeBigInt(expectedRaw)
+            } else {
+                null
+            }
+
             parsedCounts.add(
                 CashCountRecord(
                     id = 0L,
@@ -577,6 +589,7 @@ object BackupCodec {
                     cardAmount = card,
                     bankAmount = bank,
                     drawerName = drawerName,
+                    expectedAmount = expectedAmount,
                 ),
             )
         }

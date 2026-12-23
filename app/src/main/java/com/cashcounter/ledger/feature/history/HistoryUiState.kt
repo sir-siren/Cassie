@@ -5,6 +5,7 @@ import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.CurrencyConfig
+import com.cashcounter.ledger.core.model.TillVarianceStatus
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.domain.history.HistoryAnalyticsSnapshot
 import java.math.BigInteger
@@ -37,6 +38,8 @@ data class HistoryItemDisplay(
     val formattedTime: String,
     val displayTitle: String,
     val displaySubtitle: String?,
+    val reconciliationBadge: String? = null,
+    val reconciliationStatus: TillVarianceStatus = TillVarianceStatus.NONE,
 )
 
 @Immutable

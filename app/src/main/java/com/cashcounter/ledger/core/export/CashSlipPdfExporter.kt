@@ -7,7 +7,7 @@
  *
  * @module core/export/CashSlipPdfExporter
  * @fileoverview Export cash slips and ledger PDFs
- * @version 3.3.0
+ * @version 3.4.0
  * @since 1.0.0
  * @license MIT
  */
@@ -25,6 +25,7 @@ import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
 import com.cashcounter.ledger.core.model.DenominationSpec
+import com.cashcounter.ledger.core.model.TillVarianceStatus
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.domain.counter.math.NumberToWordsConverter
 import java.io.ByteArrayOutputStream
@@ -167,6 +168,9 @@ object CashSlipPdfExporter {
         var totalInMinor = BigInteger.ZERO
         var totalOutMinor = BigInteger.ZERO
         var totalDigital = BigInteger.ZERO
+        var matchCount = 0
+        var excessCount = 0
+        var shortageCount = 0
         for (rec in records) {
             val recGrandMinor = rec.exactGrandTotalMinor()
             when (rec.flowType) {
@@ -175,13 +179,23 @@ object CashSlipPdfExporter {
                 CashFlowType.COUNT_ONLY -> Unit
             }
             totalDigital = totalDigital.add(rec.digitalTotal)
+            when (rec.varianceStatus()) {
+                TillVarianceStatus.EXACT_MATCH -> matchCount++
+                TillVarianceStatus.EXCESS -> excessCount++
+                TillVarianceStatus.SHORTAGE -> shortageCount++
+                TillVarianceStatus.NONE -> Unit
+            }
         }
+        val reconciledCount = matchCount + excessCount + shortageCount
         val summaryLine = buildString {
             append("Cash In: ${CurrencyFormatter.formatMinorUnits(totalInMinor, currency, useIndian)}")
             append("  •  Cash Out: ${CurrencyFormatter.formatMinorUnits(totalOutMinor, currency, useIndian)}")
             append("  •  Net: ${CurrencyFormatter.formatMinorUnits(totalInMinor.subtract(totalOutMinor), currency, useIndian)}")
             if (totalDigital.signum() > 0) {
                 append("  •  Digital: ${CurrencyFormatter.formatWhole(totalDigital, currency, useIndian)}")
+            }
+            if (reconciledCount > 0) {
+                append("  •  Targets: $reconciledCount ($matchCount OK, $excessCount +, $shortageCount -)")
             }
         }
 
@@ -231,6 +245,22 @@ object CashSlipPdfExporter {
         val fill: Int,
         val stroke: Int,
         val text: Int,
+    )
+
+    private data class FallbackReconPalette(
+        val fillR: Float,
+        val fillG: Float,
+        val fillB: Float,
+        val textR: Float,
+        val textG: Float,
+        val textB: Float,
+    )
+
+    private data class FallbackVarianceStyle(
+        val label: String,
+        val r: Float,
+        val g: Float,
+        val b: Float,
     )
 
     private fun writeSingleSlipNative(
@@ -391,6 +421,55 @@ object CashSlipPdfExporter {
                 )
             }
 
+            // Optional Expected Cash Reconciliation Card
+            val expectedMinor = record.exactExpectedAmountMinor()
+            val varianceMinor = record.varianceMinor()
+            val varianceStatus = record.varianceStatus()
+            if (expectedMinor != null && varianceMinor != null && varianceStatus != TillVarianceStatus.NONE) {
+                val reconY = y + boxHeight + 12f
+                val reconH = 44f
+                val (fillRgb, strokeRgb) = when (varianceStatus) {
+                    TillVarianceStatus.EXACT_MATCH -> Color.rgb(235, 246, 200) to Color.rgb(62, 80, 4)
+                    TillVarianceStatus.EXCESS -> Color.rgb(220, 252, 231) to Color.rgb(22, 101, 52)
+                    TillVarianceStatus.SHORTAGE -> Color.rgb(254, 226, 226) to Color.rgb(153, 27, 27)
+                    TillVarianceStatus.NONE -> Color.WHITE to Color.BLACK
+                }
+                val reconFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = fillRgb
+                    style = Paint.Style.FILL
+                }
+                val reconStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = strokeRgb
+                    style = Paint.Style.STROKE
+                    strokeWidth = 1.1f
+                }
+                val reconTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = strokeRgb
+                    textSize = 9.5f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                }
+                val reconRight = Paint(reconTitle).apply {
+                    textSize = 11f
+                    textAlign = Paint.Align.RIGHT
+                }
+                val reconRect = RectF(MARGIN_X, reconY, MARGIN_X + CONTENT_WIDTH, reconY + reconH)
+                canvas.drawRoundRect(reconRect, 10f, 10f, reconFill)
+                canvas.drawRoundRect(reconRect, 10f, 10f, reconStroke)
+
+                val varianceText = when (varianceStatus) {
+                    TillVarianceStatus.EXACT_MATCH -> CurrencyFormatter.formatMinorUnits(BigInteger.ZERO, currency, useIndianGrouping)
+                    TillVarianceStatus.EXCESS -> "+${CurrencyFormatter.formatMinorUnits(varianceMinor, currency, useIndianGrouping)}"
+                    TillVarianceStatus.SHORTAGE -> "−${CurrencyFormatter.formatMinorUnits(varianceMinor.abs(), currency, useIndianGrouping)}"
+                    TillVarianceStatus.NONE -> ""
+                }
+                val expectedText = CurrencyFormatter.formatMinorUnits(expectedMinor, currency, useIndianGrouping)
+                val countedLabel = if (record.hasDigitalSettlement) "Shift Total" else "Counted"
+                val countedText = CurrencyFormatter.formatMinorUnits(record.exactGrandTotalMinor(), currency, useIndianGrouping)
+                canvas.drawText("RECONCILIATION  •  ${varianceStatus.label.uppercase()}", MARGIN_X + 16f, reconY + 18f, reconTitle)
+                canvas.drawText(varianceText, MARGIN_X + CONTENT_WIDTH - 16f, reconY + 19f, reconRight)
+                canvas.drawText("Expected: $expectedText  •  $countedLabel: $countedText", MARGIN_X + 16f, reconY + 34f, paints.boldBody)
+            }
+
             drawFooter(canvas, paints, "Caisse  •  Generated $generatedLabel", 1, 1)
             document.finishPage(page)
             activePage = null
@@ -448,14 +527,19 @@ object CashSlipPdfExporter {
                 canvas.drawRoundRect(thRect, 8f, 8f, paints.tableHeaderBg)
                 canvas.drawRoundRect(thRect, 8f, 8f, paints.thinInkStroke)
                 canvas.drawText("DATE", MARGIN_X + 10f, y + 18f, paints.tableHeader)
-                canvas.drawText("TYPE / SHIFT", MARGIN_X + 115f, y + 18f, paints.tableHeader)
-                canvas.drawText("PARTY / NOTE", MARGIN_X + 235f, y + 18f, paints.tableHeader)
+                canvas.drawText("TYPE / SHIFT", MARGIN_X + 105f, y + 18f, paints.tableHeader)
+                canvas.drawText("PARTY / NOTE", MARGIN_X + 215f, y + 18f, paints.tableHeader)
+                canvas.drawText("VARIANCE", MARGIN_X + 348f, y + 18f, paints.tableHeader)
                 canvas.drawText("TOTAL", MARGIN_X + CONTENT_WIDTH - 12f, y + 18f, paints.tableHeaderRight)
                 y += TABLE_HEADER_HEIGHT + 4f
 
                 if (pageRecords.isEmpty()) {
                     canvas.drawText("No saved cash slips in this period.", MARGIN_X + 12f, y + 24f, paints.mutedBody)
                 } else {
+                    val reconCellPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        textSize = 8.5f
+                        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    }
                     pageRecords.forEachIndexed { idx, rec ->
                         val rowH = 27f
                         if (y + rowH > MAX_CONTENT_Y) return@forEachIndexed
@@ -464,14 +548,26 @@ object CashSlipPdfExporter {
                         }
                         canvas.drawText(DateFormatter.formatDate(rec.timestamp), MARGIN_X + 10f, y + 17f, paints.mutedBody)
                         val typeShift = if (rec.shiftTag.isNotBlank()) {
-                            "${rec.flowType.label} (${rec.shiftTag.take(12)})"
+                            "${rec.flowType.label} (${rec.shiftTag.take(10)})"
                         } else {
                             rec.flowType.label
                         }
-                        canvas.drawText(typeShift, MARGIN_X + 115f, y + 17f, paints.body)
-                        val desc = rec.partyName.ifBlank { rec.remark.ifBlank { "${rec.totalPieces} pcs" } }.take(28)
-                        canvas.drawText(desc, MARGIN_X + 235f, y + 17f, paints.body)
+                        canvas.drawText(typeShift, MARGIN_X + 105f, y + 17f, paints.body)
+                        val desc = rec.partyName.ifBlank { rec.remark.ifBlank { "${rec.totalPieces} pcs" } }.take(20)
+                        canvas.drawText(desc, MARGIN_X + 215f, y + 17f, paints.body)
                         val recCurrency = Currencies.byCode(rec.currencyCode)
+                        val recStatus = rec.varianceStatus()
+                        val recVarMinor = rec.varianceMinor()
+                        if (recVarMinor != null && recStatus != TillVarianceStatus.NONE) {
+                            val (varLabel, varColor) = when (recStatus) {
+                                TillVarianceStatus.EXACT_MATCH -> "Match" to Color.rgb(62, 80, 4)
+                                TillVarianceStatus.EXCESS -> "+${CurrencyFormatter.formatMinorUnits(recVarMinor, recCurrency, recCurrency.useIndianGrouping)}" to Color.rgb(22, 101, 52)
+                                TillVarianceStatus.SHORTAGE -> "−${CurrencyFormatter.formatMinorUnits(recVarMinor.abs(), recCurrency, recCurrency.useIndianGrouping)}" to Color.rgb(153, 27, 27)
+                                TillVarianceStatus.NONE -> "" to Color.DKGRAY
+                            }
+                            reconCellPaint.color = varColor
+                            canvas.drawText(varLabel.take(14), MARGIN_X + 348f, y + 17f, reconCellPaint)
+                        }
                         canvas.drawText(
                             CurrencyFormatter.formatMinorUnits(rec.exactGrandTotalMinor(), recCurrency, recCurrency.useIndianGrouping),
                             MARGIN_X + CONTENT_WIDTH - 12f,
@@ -579,6 +675,31 @@ object CashSlipPdfExporter {
                 0.078f,
             )
         }
+        val expectedMinor = record.exactExpectedAmountMinor()
+        val varianceMinor = record.varianceMinor()
+        val varianceStatus = record.varianceStatus()
+        if (expectedMinor != null && varianceMinor != null && varianceStatus != TillVarianceStatus.NONE) {
+            val reconY = y + boxHeight + 12f
+            val reconH = 44f
+            val reconStyle = when (varianceStatus) {
+                TillVarianceStatus.EXACT_MATCH -> FallbackReconPalette(0.922f, 0.965f, 0.784f, 0.243f, 0.314f, 0.016f)
+                TillVarianceStatus.EXCESS -> FallbackReconPalette(0.863f, 0.988f, 0.906f, 0.086f, 0.396f, 0.204f)
+                TillVarianceStatus.SHORTAGE -> FallbackReconPalette(0.996f, 0.886f, 0.886f, 0.600f, 0.106f, 0.106f)
+                TillVarianceStatus.NONE -> FallbackReconPalette(1.0f, 1.0f, 1.0f, 0.078f, 0.078f, 0.078f)
+            }
+            val varianceText = when (varianceStatus) {
+                TillVarianceStatus.EXACT_MATCH -> CurrencyFormatter.formatMinorUnits(BigInteger.ZERO, currency, useIndianGrouping)
+                TillVarianceStatus.EXCESS -> "+${CurrencyFormatter.formatMinorUnits(varianceMinor, currency, useIndianGrouping)}"
+                TillVarianceStatus.SHORTAGE -> "-${CurrencyFormatter.formatMinorUnits(varianceMinor.abs(), currency, useIndianGrouping)}"
+                TillVarianceStatus.NONE -> ""
+            }
+            val expectedText = CurrencyFormatter.formatMinorUnits(expectedMinor, currency, useIndianGrouping)
+            val countedLabel = if (record.hasDigitalSettlement) "Shift Total" else "Counted"
+            val countedText = CurrencyFormatter.formatMinorUnits(record.exactGrandTotalMinor(), currency, useIndianGrouping)
+            appendFallbackRect(sb, MARGIN_X, reconY, CONTENT_WIDTH, reconH, reconStyle.fillR, reconStyle.fillG, reconStyle.fillB, strokeInk = true)
+            appendFallbackText(sb, "RECONCILIATION (${varianceStatus.label.uppercase()}): $varianceText", MARGIN_X + 16f, reconY + 18f, "F2", 10f, reconStyle.textR, reconStyle.textG, reconStyle.textB)
+            appendFallbackText(sb, "Expected: $expectedText | $countedLabel: $countedText", MARGIN_X + 16f, reconY + 34f, "F1", 9.5f, 0.078f, 0.078f, 0.078f)
+        }
         appendFallbackText(sb, "Caisse | Generated $generatedLabel", MARGIN_X, FOOTER_Y, "F1", 8.5f, 0.349f, 0.349f, 0.349f)
         appendFallbackText(sb, "Page 1 / 1", MARGIN_X + CONTENT_WIDTH - 56f, FOOTER_Y, "F1", 8.5f, 0.349f, 0.349f, 0.349f)
 
@@ -615,9 +736,10 @@ object CashSlipPdfExporter {
             var y = MARGIN_X + HEADER_HEIGHT + 18f
             appendFallbackRect(sb, MARGIN_X, y, CONTENT_WIDTH, 26f, 0.949f, 0.929f, 0.871f, strokeInk = true)
             appendFallbackText(sb, "DATE", MARGIN_X + 8f, y + 17f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
-            appendFallbackText(sb, "TYPE / SHIFT", MARGIN_X + 115f, y + 17f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
-            appendFallbackText(sb, "PARTY / NOTE", MARGIN_X + 235f, y + 17f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
-            appendFallbackText(sb, "TOTAL", MARGIN_X + 410f, y + 17f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
+            appendFallbackText(sb, "TYPE / SHIFT", MARGIN_X + 102f, y + 17f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
+            appendFallbackText(sb, "PARTY / NOTE", MARGIN_X + 210f, y + 17f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
+            appendFallbackText(sb, "VAR", MARGIN_X + 332f, y + 17f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
+            appendFallbackText(sb, "TOTAL", MARGIN_X + 414f, y + 17f, "F2", 9.5f, 0.078f, 0.078f, 0.078f)
             y += 28f
 
             if (pageRecords.isEmpty()) {
@@ -628,12 +750,23 @@ object CashSlipPdfExporter {
                         appendFallbackRect(sb, MARGIN_X, y, CONTENT_WIDTH, 25f, 1.000f, 0.984f, 0.933f)
                     }
                     appendFallbackText(sb, DateFormatter.formatDate(rec.timestamp), MARGIN_X + 8f, y + 16f, "F1", 9.5f, 0.349f, 0.349f, 0.349f)
-                    val typeShift = if (rec.shiftTag.isNotBlank()) "${rec.flowType.label} (${rec.shiftTag.take(10)})" else rec.flowType.label
-                    appendFallbackText(sb, typeShift, MARGIN_X + 115f, y + 16f, "F1", 9.5f, 0.078f, 0.078f, 0.078f)
-                    val desc = rec.partyName.ifBlank { rec.remark.ifBlank { "${rec.totalPieces} pcs" } }.take(26)
-                    appendFallbackText(sb, desc, MARGIN_X + 235f, y + 16f, "F1", 9.5f, 0.078f, 0.078f, 0.078f)
+                    val typeShift = if (rec.shiftTag.isNotBlank()) "${rec.flowType.label} (${rec.shiftTag.take(8)})" else rec.flowType.label
+                    appendFallbackText(sb, typeShift, MARGIN_X + 102f, y + 16f, "F1", 9f, 0.078f, 0.078f, 0.078f)
+                    val desc = rec.partyName.ifBlank { rec.remark.ifBlank { "${rec.totalPieces} pcs" } }.take(18)
+                    appendFallbackText(sb, desc, MARGIN_X + 210f, y + 16f, "F1", 9f, 0.078f, 0.078f, 0.078f)
                     val recCurrency = Currencies.byCode(rec.currencyCode)
-                    appendFallbackText(sb, CurrencyFormatter.formatMinorUnits(rec.exactGrandTotalMinor(), recCurrency, recCurrency.useIndianGrouping), MARGIN_X + 410f, y + 16f, "F2", 10.5f, 0.078f, 0.078f, 0.078f)
+                    val recStatus = rec.varianceStatus()
+                    val recVarMinor = rec.varianceMinor()
+                    if (recVarMinor != null && recStatus != TillVarianceStatus.NONE) {
+                        val varStyle = when (recStatus) {
+                            TillVarianceStatus.EXACT_MATCH -> FallbackVarianceStyle("Match", 0.243f, 0.314f, 0.016f)
+                            TillVarianceStatus.EXCESS -> FallbackVarianceStyle("+${CurrencyFormatter.formatMinorUnits(recVarMinor, recCurrency, recCurrency.useIndianGrouping)}", 0.086f, 0.396f, 0.204f)
+                            TillVarianceStatus.SHORTAGE -> FallbackVarianceStyle("-${CurrencyFormatter.formatMinorUnits(recVarMinor.abs(), recCurrency, recCurrency.useIndianGrouping)}", 0.600f, 0.106f, 0.106f)
+                            TillVarianceStatus.NONE -> FallbackVarianceStyle("", 0.349f, 0.349f, 0.349f)
+                        }
+                        appendFallbackText(sb, varStyle.label.take(13), MARGIN_X + 332f, y + 16f, "F2", 8.5f, varStyle.r, varStyle.g, varStyle.b)
+                    }
+                    appendFallbackText(sb, CurrencyFormatter.formatMinorUnits(rec.exactGrandTotalMinor(), recCurrency, recCurrency.useIndianGrouping), MARGIN_X + 414f, y + 16f, "F2", 10f, 0.078f, 0.078f, 0.078f)
                     y += 25f
                 }
             }

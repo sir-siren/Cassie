@@ -7,7 +7,7 @@
  *
  * @module app/CaisseApp
  * @fileoverview Coordinate root shell and lazy tabs
- * @version 3.3.0
+ * @version 3.4.0
  * @since 3.0.0
  * @license MIT
  */

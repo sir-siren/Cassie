@@ -7,7 +7,7 @@
  *
  * @module feature/counter/CashCounterViewModel
  * @fileoverview Manage counter counts and slip saves
- * @version 3.3.0
+ * @version 3.4.0
  * @since 1.0.0
  * @license MIT
  */
@@ -231,6 +231,11 @@ class CashCounterViewModel(
             TillVarianceStatus.EXCESS -> "+${CurrencyFormatter.formatMinorUnits(varianceMinor ?: BigInteger.ZERO, currency, useIndianGrouping)}"
             TillVarianceStatus.SHORTAGE -> "−${CurrencyFormatter.formatMinorUnits((varianceMinor ?: BigInteger.ZERO).abs(), currency, useIndianGrouping)}"
         }
+        val formattedPillVariance = when (varianceStatus) {
+            TillVarianceStatus.NONE -> ""
+            TillVarianceStatus.EXACT_MATCH -> "Match"
+            TillVarianceStatus.EXCESS, TillVarianceStatus.SHORTAGE -> formattedVariance
+        }
 
         CashCounterUiState(
             settings = settings,
@@ -259,6 +264,7 @@ class CashCounterViewModel(
             variance = variance,
             varianceStatus = varianceStatus,
             formattedVariance = formattedVariance,
+            formattedPillVariance = formattedPillVariance,
             noteStepSize = draft.noteStepSize,
             coinStepSize = draft.coinStepSize,
             editingRecordId = draft.editingRecordId,
@@ -624,6 +630,8 @@ class CashCounterViewModel(
             upiAmountText = if (record.upiAmount.signum() > 0) record.upiAmount.toString() else "",
             cardAmountText = if (record.cardAmount.signum() > 0) record.cardAmount.toString() else "",
             bankAmountText = if (record.bankAmount.signum() > 0) record.bankAmount.toString() else "",
+            expectedAmountText = record.expectedAmount?.toString().orEmpty(),
+            expectedAmount = record.expectedAmount,
             noteStepSize = current.noteStepSize,
             coinStepSize = current.coinStepSize,
             editingRecordId = record.id,
@@ -655,6 +663,7 @@ class CashCounterViewModel(
             cardAmount = state.cardAmount,
             bankAmount = state.bankAmount,
             drawerName = state.drawerName.trim().ifBlank { CashCountRecord.DEFAULT_DRAWER_NAME },
+            expectedAmount = state.expectedAmount,
         )
     }
 

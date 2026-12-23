@@ -8,7 +8,7 @@ status: active
 
 # Caisse architecture overview
 
-Caisse `v3.3.0` (`versionCode = 30300`) ships as a single `:app` Gradle module under package `com.cashcounter.ledger`. It uses Kotlin, Jetpack Compose, Material 3, Room with SQLCipher, and DataStore preferences.
+Caisse `v3.4.0` (`versionCode = 30400`) ships as a single `:app` Gradle module under package `com.cashcounter.ledger`. It uses Kotlin, Jetpack Compose, Material 3, Room with SQLCipher, and DataStore preferences.
 
 ## Layer boundaries and dependency direction
 
@@ -58,7 +58,7 @@ Every package has one primary job. Only `di/AppContainer.kt`, `MainActivity.kt`,
 | Domain | `domain/{calculator,counter,history,settings,update}` | Pure business math, codecs, analytics, and repository interfaces |
 | Domain models | `core/model/DomainModels.kt` | Currencies (`INR`, `USD`, `GBP`, `EUR`), records, and settings types |
 | Data | `data/{calculator,counter,settings,update}` | Room, DataStore, and HTTPS updater repository implementations |
-| Persistence | `core/database/*`, `core/datastore/*` | Room schema v4, migrations, DataStore, and `StartupSnapshotCache` |
+| Persistence | `core/database/*`, `core/datastore/*` | Room schema v5, migrations, DataStore, and `StartupSnapshotCache` |
 | Design system | `core/designsystem/*` | Warm cream light / OLED dark palettes, typography, motion, and `CaisseIcons` |
 | Features | `feature/{counter,calculator,history,settings,onboarding}` | Stateless screens, route bindings, ViewModels, and UI state |
 | Safety and export | `core/{safety,security,export,ui}` | Crash shield, emergency draft store, Keystore vault, PDF/CSV exporters |
@@ -68,7 +68,7 @@ Every package has one primary job. Only `di/AppContainer.kt`, `MainActivity.kt`,
 
 Read the focused guides below for each subsystem:
 
-- [Data and storage](data-and-storage.md): Room v4 schema, SQLCipher encryption, DataStore, and startup snapshot caching.
+- [Data and storage](data-and-storage.md): Room v5 schema, SQLCipher encryption, DataStore, and startup snapshot caching.
 - [Startup and performance](startup-and-performance.md): Cold launch sequence, GPU UI vs CPU math split, profiles, and Battery Saver rules.
 - [Security and backups](security-and-backups.md): `.caisse` v3 backups, crash shield with GitHub issue reporting, and fail-closed updates.
 - [Features and navigation](features-and-navigation.md): Tab shell, lazy mounting, Counter, Calculator, History, Settings, Onboarding, and widget.

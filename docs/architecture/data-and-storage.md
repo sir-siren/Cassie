@@ -1,18 +1,18 @@
 ---
 title: Data and storage architecture
-description: Inspect Caisse Room schema v4, SQLCipher encryption, DataStore preferences, and startup snapshot caching.
-last_reviewed: 2026-12-21
+description: Inspect Caisse Room schema v5, SQLCipher encryption, DataStore preferences, and startup snapshot caching.
+last_reviewed: 2026-12-23
 owner: sir-siren
 status: active
 ---
 
 # Data and storage architecture
 
-Caisse keeps all user records on the device with zero cloud database or account system. Financial records live inside a SQLCipher-encrypted Room database (schema v4), while settings live in DataStore mirrored by a small non-sensitive startup snapshot.
+Caisse keeps all user records on the device with zero cloud database or account system. Financial records live inside a SQLCipher-encrypted Room database (schema v5), while settings live in DataStore mirrored by a small non-sensitive startup snapshot.
 
-## Room schema v4 entities
+## Room schema v5 entities
 
-The entity diagram below lists all three tables inside `cash_counter_vault.db`. Each table stands alone with no foreign keys; `drawer_templates` remains in schema v4 so `.caisse` v3 backups and older databases migrate cleanly.
+The entity diagram below lists all three tables inside `cash_counter_vault.db`. Each table stands alone with no foreign keys; `drawer_templates` remains in schema v5 so `.caisse` v3 backups and older databases migrate cleanly.
 
 ```mermaid
 erDiagram
@@ -32,6 +32,7 @@ erDiagram
     string cardAmount
     string bankAmount
     string drawerName
+    string expectedAmount
   }
   CALCULATIONS {
     long id PK
@@ -55,9 +56,9 @@ Room maintains targeted indexes for fast history browsing and non-destructive up
 
 | Table | Indexes | Migration notes |
 | --- | --- | --- |
-| `cash_counts` | `timestamp`, `flowType` | `MIGRATION_2_3` adds `shiftTag`; `MIGRATION_3_4` adds `upiAmount`, `cardAmount`, `bankAmount`, and `drawerName` |
+| `cash_counts` | `timestamp`, `flowType` | `MIGRATION_2_3` adds `shiftTag`; `MIGRATION_3_4` adds `upiAmount`, `cardAmount`, `bankAmount`, and `drawerName`; `MIGRATION_4_5` adds `expectedAmount` |
 | `calculations` | `timestamp` | Stores Calculator history entries ordered by newest first |
-| `drawer_templates` | `updatedAtMillis` | Created in `MIGRATION_3_4` for backup and schema v4 compatibility |
+| `drawer_templates` | `updatedAtMillis` | Created in `MIGRATION_3_4` for backup and schema v5 compatibility |
 
 ## Encryption and preference layering
 

@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,6 +48,7 @@ import com.cashcounter.ledger.core.designsystem.styledNumericText
 import com.cashcounter.ledger.core.model.CashCountRecord
 import com.cashcounter.ledger.core.model.CashFlowType
 import com.cashcounter.ledger.core.model.Currencies
+import com.cashcounter.ledger.core.model.TillVarianceStatus
 import com.cashcounter.ledger.core.model.WordsLanguage
 import com.cashcounter.ledger.core.ui.ApplyWindowBlurBehind
 import com.cashcounter.ledger.core.ui.AutoSizeAmountText
@@ -289,6 +291,115 @@ fun HistoryDetailContent(
             }
         }
 
+        // Reconciliation Summary Card (only when an expected cash target was saved)
+        val expectedMinor = record.exactExpectedAmountMinor()
+        val varianceMinor = record.varianceMinor()
+        val varianceStatus = record.varianceStatus()
+        if (expectedMinor != null && varianceMinor != null && varianceStatus != TillVarianceStatus.NONE) {
+            val badgeStyle = when (varianceStatus) {
+                TillVarianceStatus.EXACT_MATCH -> ReconciliationBadgeStyle(
+                    bg = palette.heroBadgeBg,
+                    fg = palette.heroBadgeFg,
+                    icon = CaisseIcons.CheckCircle,
+                    deltaText = "${currency.symbol}0",
+                )
+                TillVarianceStatus.EXCESS -> ReconciliationBadgeStyle(
+                    bg = palette.creditContainer,
+                    fg = palette.onCreditContainer,
+                    icon = CaisseIcons.TrendingUp,
+                    deltaText = "+${CurrencyFormatter.formatMinorUnits(varianceMinor, currency, useIndianGrouping)}",
+                )
+                TillVarianceStatus.SHORTAGE -> ReconciliationBadgeStyle(
+                    bg = palette.debitContainer,
+                    fg = palette.onDebitContainer,
+                    icon = CaisseIcons.TrendingDown,
+                    deltaText = "−${CurrencyFormatter.formatMinorUnits(varianceMinor.abs(), currency, useIndianGrouping)}",
+                )
+                TillVarianceStatus.NONE -> ReconciliationBadgeStyle(
+                    bg = cs.surfaceContainerLow,
+                    fg = cs.onSurfaceVariant,
+                    icon = CaisseIcons.Flag,
+                    deltaText = "",
+                )
+            }
+            val bgColor = badgeStyle.bg
+            val fgColor = badgeStyle.fg
+            val iconVec = badgeStyle.icon
+            val deltaText = badgeStyle.deltaText
+
+            Surface(
+                shape = BreakdownCardShape,
+                color = cs.surfaceContainerLowest,
+                border = BorderStroke(1.dp, palette.border),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("history_detail_reconciliation_card"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "RECONCILIATION",
+                            style = ExpressiveTheme.typography.labelSmallEmphasized,
+                            color = cs.onSurfaceVariant,
+                        )
+                        Surface(
+                            shape = ChipShape4,
+                            color = bgColor,
+                            contentColor = fgColor,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = iconVec,
+                                    contentDescription = varianceStatus.label,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    text = varianceStatus.label,
+                                    style = ExpressiveTheme.typography.labelSmallEmphasized,
+                                )
+                            }
+                        }
+                    }
+                    SettlementRow(
+                        "Expected Cash",
+                        CurrencyFormatter.formatMinorUnits(expectedMinor, currency, useIndianGrouping),
+                    )
+                    SettlementRow(
+                        if (record.hasDigitalSettlement) "Shift Grand Total" else "Counted Total",
+                        CurrencyFormatter.formatMinorUnits(record.exactGrandTotalMinor(), currency, useIndianGrouping),
+                    )
+                    HorizontalDivider(color = palette.border)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Variance (${varianceStatus.label})",
+                            style = ExpressiveTheme.typography.titleSmallEmphasized,
+                            color = cs.onSurface,
+                        )
+                        Text(
+                            text = styledNumericText(deltaText),
+                            style = ExpressiveTheme.typography.numericBody,
+                            color = fgColor,
+                        )
+                    }
+                }
+            }
+        }
+
         // Visual Denomination Breakdown Card
         Surface(
             shape = BreakdownCardShape,
@@ -441,6 +552,13 @@ fun HistoryDetailContent(
         Spacer(modifier = Modifier.height(14.dp))
     }
 }
+
+private data class ReconciliationBadgeStyle(
+    val bg: Color,
+    val fg: Color,
+    val icon: ImageVector,
+    val deltaText: String,
+)
 
 @Composable
 private fun SettlementRow(label: String, value: String) {

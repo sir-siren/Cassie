@@ -1,6 +1,6 @@
 ---
 title: Bundled font licenses
-description: Verify offline font assets and licensing terms bundled in Caisse v3.3.0.
+description: Verify offline font assets and licensing terms bundled in Caisse v3.4.0.
 last_reviewed: 2026-12-21
 owner: sir-siren
 status: active

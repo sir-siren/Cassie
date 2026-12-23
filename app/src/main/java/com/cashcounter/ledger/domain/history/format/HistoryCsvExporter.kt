@@ -12,7 +12,7 @@ import java.util.Locale
  * RFC 4180 compliant CSV exporter for Caisse cash count history.
  * - Prepends UTF-8 BOM so Excel / Sheets render ₹ and Unicode text cleanly.
  * - Neutralizes spreadsheet formula injection (=, +, -, @, |, %, leading control/whitespace) on user text fields.
- * - Exports Drawer, Shift, Cash Total, UPI/Card/Bank digital totals, Grand Total, and all Notes & Coins.
+ * - Exports Drawer, Shift, Cash Total, UPI/Card/Bank digital totals, Grand Total, Expected Cash, Variance, Status, and all Notes & Coins.
  */
 object HistoryCsvExporter {
 
@@ -54,14 +54,14 @@ object HistoryCsvExporter {
         sb.append('\uFEFF')
         if (singleCurrency != null) {
             val code = singleCurrency.code
-            sb.append("ID,Date,Time,Type,Drawer,Shift,Party,Remark,Total_Pieces,Cash_Total_${code},UPI_${code},Card_${code},Bank_${code},Grand_Total_${code}")
+            sb.append("ID,Date,Time,Type,Drawer,Shift,Party,Remark,Total_Pieces,Cash_Total_${code},UPI_${code},Card_${code},Bank_${code},Grand_Total_${code},Expected_${code},Variance_${code},Reconciliation_Status")
             for (spec in activeDenominations) {
                 val suffix = if (spec.isCoin) "Coin" else "Note"
                 val key = if (spec.isSubUnit) spec.id else spec.value.toString()
                 sb.append(',').append(code).append('_').append(key).append('_').append(suffix)
             }
         } else {
-            sb.append("ID,Date,Time,Type,Currency,Drawer,Shift,Party,Remark,Total_Pieces,Cash_Total,UPI,Card,Bank,Grand_Total")
+            sb.append("ID,Date,Time,Type,Currency,Drawer,Shift,Party,Remark,Total_Pieces,Cash_Total,UPI,Card,Bank,Grand_Total,Expected_Amount,Variance,Reconciliation_Status")
             for (spec in activeDenominations) {
                 val suffix = if (spec.isCoin) "Coin" else "Note"
                 val key = if (spec.isSubUnit) spec.id else spec.value.toString()
@@ -88,6 +88,15 @@ object HistoryCsvExporter {
             sb.append(record.cardAmount.toString()).append(',')
             sb.append(record.bankAmount.toString()).append(',')
             sb.append(formatMinorPlain(record.exactGrandTotalMinor()))
+            val expectedMinor = record.exactExpectedAmountMinor()
+            val varianceMinor = record.varianceMinor()
+            if (expectedMinor != null && varianceMinor != null) {
+                sb.append(',').append(formatMinorPlain(expectedMinor))
+                sb.append(',').append(formatMinorPlain(varianceMinor))
+                sb.append(',').append(escapeCsvField(sanitizeSpreadsheetCell(record.varianceStatus().label)))
+            } else {
+                sb.append(",,,")
+            }
             for (spec in activeDenominations) {
                 val qty = record.counts[spec.id] ?: BigInteger.ZERO
                 sb.append(',').append(qty.toString())

@@ -7,7 +7,7 @@
  *
  * @module core/safety/EmergencyDraftStore
  * @fileoverview Persist unsaved drafts during crashes
- * @version 3.3.0
+ * @version 3.4.0
  * @since 3.2.1
  * @license MIT
  */

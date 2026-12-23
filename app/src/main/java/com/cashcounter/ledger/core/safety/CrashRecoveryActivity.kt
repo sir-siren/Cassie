@@ -6,7 +6,7 @@
  *
  * @module core/safety/CrashRecoveryActivity
  * @fileoverview Display crash summary and relaunch actions
- * @version 3.3.0
+ * @version 3.4.0
  * @since 3.2.0
  * @license MIT
  */

@@ -8,7 +8,7 @@
  *
  * @module core/ui/BiometricLockController
  * @fileoverview Authenticate users with biometric or PIN
- * @version 3.3.0
+ * @version 3.4.0
  * @since 2.0.0
  * @license MIT
  */

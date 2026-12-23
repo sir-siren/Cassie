@@ -6,7 +6,7 @@
  *
  * @module core/designsystem/ExpressiveMotion
  * @fileoverview Define springs, easings, and battery-saver snaps
- * @version 3.3.0
+ * @version 3.4.0
  * @since 2.0.0
  * @license MIT
  */

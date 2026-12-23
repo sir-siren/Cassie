@@ -192,7 +192,7 @@ fun CounterTotalCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
             ) {
                 Text(
                     text = "LIVE REGISTER",
@@ -203,6 +203,8 @@ fun CounterTotalCard(
                     color = palette.heroCardFg,
                     maxLines = 1,
                 )
+
+                Spacer(modifier = Modifier.weight(1f))
 
                 val hasTarget = state.expectedAmount != null
                 val isMinimizedTarget = hasTarget && !showTargetInput
@@ -227,6 +229,12 @@ fun CounterTotalCard(
                     animationSpec = motion.fastSpatialSpec(),
                     label = "expected_toggle_chevron",
                 )
+                val pillText = when {
+                    isMinimizedTarget && state.formattedPillVariance.isNotEmpty() ->
+                        "Target ${state.formattedExpectedAmount} · ${state.formattedPillVariance}"
+                    hasTarget -> "Target ${state.formattedExpectedAmount}"
+                    else -> "Expected Cash"
+                }
 
                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                     Surface(
@@ -247,16 +255,11 @@ fun CounterTotalCard(
                                 modifier = Modifier.size(13.dp),
                             )
                             Text(
-                                text = styledNumericText(
-                                    if (hasTarget) {
-                                        "Target ${state.formattedExpectedAmount}"
-                                    } else {
-                                        "Expected Cash"
-                                    },
-                                ),
+                                text = styledNumericText(pillText),
                                 style = ExpressiveTheme.typography.labelSmallEmphasized.copy(fontSize = 11.sp),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
                             if (showTargetInput || hasTarget) {
                                 Icon(
